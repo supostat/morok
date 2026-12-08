@@ -1,5 +1,5 @@
 use morok::core::{Point, ScrollInput, ScrollPhase, Size};
-use morok_catalog::{Gallery, styles};
+use morok_catalog::{Gallery, PageWork, styles};
 use morok_platform::Renderer;
 
 use crate::frame_budget::FrameBudget;
@@ -36,10 +36,13 @@ impl CollectionScroll {
         let gallery = Gallery::new(
             |encoded| renderer.add_image(encoded),
             |pixels| renderer.add_pixels(pixels),
+            |svg| renderer.add_icon(svg),
             move |encoded| Some(dropping.add_image(encoded)),
             |_| None,
         );
-        let pipeline = SurfacePipeline::new(renderer, styles(), VIEWPORT, None, |mount| page.mount(mount, &gallery));
+        let pipeline = SurfacePipeline::new(renderer, styles(), VIEWPORT, None, |mount| {
+            page.mount(mount, &gallery, &PageWork::detached())
+        });
         let parts = collection.parts(pipeline.tree());
         let shown_in = pipeline.tree().surface_box(parts.viewport);
         Self {

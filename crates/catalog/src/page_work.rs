@@ -1,0 +1,45 @@
+use std::time::Duration;
+
+use morok::{MainSender, Runtime, Timer};
+
+use crate::catalog::CatalogLink;
+
+/// What a page starts beside its components: threads that hand their results to the main
+/// thread, and work by time. It reaches the application of the catalog without keeping it, so
+/// a page gets none of it once the catalog has closed, and none where it is mounted without an
+/// application. A clone is another handle to the same application.
+#[derive(Clone, Debug)]
+pub struct PageWork {
+    catalog: CatalogLink,
+}
+
+impl PageWork {
+    pub(crate) fn of(catalog: CatalogLink) -> Self {
+        Self { catalog }
+    }
+
+    /// The work of a page mounted without an application, as the bench mounts the pages it
+    /// measures: no page that starts work is among them.
+    pub fn detached() -> Self {
+        Self {
+            catalog: CatalogLink::detached(),
+        }
+    }
+
+    /// A sender a thread of the page hands its results through; `receive` writes each into
+    /// the signals on the main thread. None once the catalog has closed.
+    pub(crate) fn sender<Message: Send + 'static>(
+        &self,
+        receive: impl Fn(&mut Runtime, Message) + 'static,
+    ) -> Option<MainSender<Message>> {
+        self.catalog.main_sender(receive)
+    }
+
+    /// Runs `work` on the signals every `interval` until the timer returned is dropped. None
+    /// once the catalog has closed.
+    pub(crate) fn every(&self, interval: Duration, mut work: impl FnMut(&mut Runtime) + 'static) -> Option<Timer> {
+        let updating = self.catalog.clone();
+        self.catalog
+            .every(interval, move || updating.update(|runtime| work(runtime)))
+    }
+}

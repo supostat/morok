@@ -17,7 +17,7 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
 | `Appearance` | Whether the application follows the system or shows itself light or dark. | `crates/catalog/src/catalog_window.rs` | `crates/platform/src/appearance.rs` |
 | `RendererError` | Why `Application::new` could not create the renderer. | `crates/catalog/src/catalog.rs` | `crates/platform/src/renderer_error.rs` |
-| `register_font` | Registers the fonts of a file for the process, before the first window, so that a `--font-…` token names them by their family. | — | `crates/platform/src/text/font_registration.rs` |
+| `register_font` | Registers the fonts of a file for the process, before the first window, so that a `--font-…` token names them by their family. | `crates/catalog/src/main.rs` | `crates/platform/src/text/font_registration.rs` |
 | `FontError` | Why `register_font` registered no font: nothing lies at the path, the file is no font, or the system refused it. | — | `crates/platform/src/text/font_error.rs` |
 | `CanvasPainter` | The trait of what draws the canvases of an application. | `crates/catalog/src/disk_map_painter.rs` | `crates/platform/src/canvas/canvas_painter.rs` |
 | `CanvasEncoder` | What a painter draws one canvas through: fills, the theme, the Metal encoder. | `crates/catalog/src/disk_map_painter.rs` | `crates/platform/src/canvas/canvas_encoder.rs` |
@@ -33,8 +33,8 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `FrameStatistics` | What the frame loop of a window has done, as `Window::frame_statistics` gives it. | — | `crates/platform/src/frame_statistics.rs` |
 | `AtlasStatistics` | The state of the glyph atlases, as `Application::atlas_statistics` gives it. | — | `crates/platform/src/atlas_statistics.rs` |
 | `AtlasUsage` | How full one glyph atlas is: a part of `AtlasStatistics`. | — | `crates/platform/src/atlas_usage.rs` |
-| `MainSender` | What a thread of the application hands its results to the main thread through, as `Application::main_sender` gives it. | — | `crates/platform/src/main_sender.rs` |
-| `Timer` | Work by time, as `Application::after` and `Application::every` give it: it runs while the value lives. | — | `crates/platform/src/timer.rs` |
+| `MainSender` | What a thread of the application hands its results to the main thread through, as `Application::main_sender` gives it. | `crates/catalog/src/pages/rows_page.rs` | `crates/platform/src/main_sender.rs` |
+| `Timer` | Work by time, as `Application::after` and `Application::every` give it: it runs while the value lives. | `crates/catalog/src/page_work.rs` | `crates/platform/src/timer.rs` |
 | `components` | The module of the components and the view. | `crates/catalog/src/pages` | `crates/components/src/lib.rs` |
 | `core` | The module of the element tree and its vocabulary: IDs, events, keys, geometry. | `crates/catalog/src/catalog_window.rs` | `crates/core/src/lib.rs` |
 | `reactive` | The module of the signal graph. | `crates/catalog/src/catalog.rs` | `crates/reactive/src/lib.rs` |
@@ -63,7 +63,7 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Select` | A box that holds one of several options and drops a list of them down. | `crates/catalog/src/pages/pickers_page.rs` | `crates/components/src/select.rs` |
 | `Combobox` | A text field with a list of options that narrows to what is typed. | `crates/catalog/src/pages/pickers_page.rs` | `crates/components/src/combobox.rs` |
 | `List` | Rows of text the user selects from, as many as there may be. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/list.rs` |
-| `RowList` | Rows the application composes and the user opens, as many as there may be. | — | `crates/components/src/row_list.rs` |
+| `RowList` | Rows the application composes and the user opens, as many as there may be. | `crates/catalog/src/pages/rows_page.rs` | `crates/components/src/row_list.rs` |
 | `RowSelection` | Whether a list or a table selects one row or several. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/row_selection.rs` |
 | `Tree` | Items in levels that open and close. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |
 | `TreeItem` | An item of a tree: a key, a label and the items under it. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |

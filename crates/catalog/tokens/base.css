@@ -77,6 +77,15 @@
   --motion-ease: cubic-bezier(0.2, 0, 0, 1);
   --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
 
+  /* rows · the plates of the rows the catalog composes: the code lays a row out as high
+     as --size-row, so every set of values keeps it */
+  --size-row: 44px;
+  --border-hairline: 1px;
+  --border-focus: 2px;
+  --opacity-note: 0.72;
+  --text-tracking-note: 0.02em;
+  --font-rows: "Golos Text", -apple-system, system-ui, sans-serif;
+
   /* color · chart: the folders of the disk map, in their order */
   --color-chart-1: #148F78;
   --color-chart-2: #2FB89C;
@@ -153,6 +162,13 @@
     --motion-slow: 280ms;
     --motion-ease: cubic-bezier(0.2, 0, 0, 1);
     --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
+
+    --size-row: 44px;
+    --border-hairline: 1px;
+    --border-focus: 2px;
+    --opacity-note: 0.72;
+    --text-tracking-note: 0.02em;
+    --font-rows: "Golos Text", -apple-system, system-ui, sans-serif;
 
     --color-chart-1: #5ADBBC;
     --color-chart-2: #2FB89C;

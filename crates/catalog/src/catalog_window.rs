@@ -11,6 +11,7 @@ use morok::reactive::Signal;
 use crate::catalog::Catalog;
 use crate::gallery::Gallery;
 use crate::page::Page;
+use crate::page_work::PageWork;
 use crate::styles::CLASSES;
 use crate::token_set::TokenSet;
 
@@ -33,6 +34,7 @@ pub(crate) fn mount(mount: &mut Mount<'_>, catalog: &Catalog, first_page: Page) 
     let appearance = catalog.appearance();
     let token_set = catalog.token_set();
     let gallery = catalog.gallery().clone();
+    let work = catalog.page_work();
     let opening = catalog.link();
     mount
         .surface_root()
@@ -70,7 +72,9 @@ pub(crate) fn mount(mount: &mut Mount<'_>, catalog: &Catalog, first_page: Page) 
         .pane(SplitPane::sized(sidebar_width, SIDEBAR_LIMITS, move |mount| {
             pages_sidebar(mount, page)
         }))
-        .pane(SplitPane::flexible(move |mount| page_room(mount, page, &gallery)))
+        .pane(SplitPane::flexible(move |mount| {
+            page_room(mount, page, &gallery, &work)
+        }))
         .label("Catalog")
         .mount(mount);
     let body = mount.element().class(CLASSES.catalog_body).child(split_view).id();
@@ -105,9 +109,9 @@ fn pages_sidebar(mount: &mut Mount<'_>, page: Signal<Page>) -> ElementId {
     sidebar.label("Pages").mount(mount)
 }
 
-/// The room of the open page: a page is built when it opens and goes, with its signals, when
-/// another opens.
-fn page_room(mount: &mut Mount<'_>, page: Signal<Page>, gallery: &Gallery) -> ElementId {
+/// The room of the open page: a page is built when it opens and goes, with its signals and its
+/// work, when another opens.
+fn page_room(mount: &mut Mount<'_>, page: Signal<Page>, gallery: &Gallery, work: &PageWork) -> ElementId {
     let is_open = Page::FAMILIES
         .into_iter()
         .chain(Page::SCREENS)
@@ -116,8 +120,8 @@ fn page_room(mount: &mut Mount<'_>, page: Signal<Page>, gallery: &Gallery) -> El
     let mut room = mount.element();
     room.class(CLASSES.catalog_page);
     for (shown, is_open) in is_open {
-        let gallery = gallery.clone();
-        room.show(is_open, move |mount| shown.mount(mount, &gallery));
+        let (gallery, work) = (gallery.clone(), work.clone());
+        room.show(is_open, move |mount| shown.mount(mount, &gallery, &work));
     }
     room.id()
 }

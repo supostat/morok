@@ -1,6 +1,6 @@
 use morok::core::{ElementId, ElementTree};
 use morok::style::States;
-use morok_catalog::{DiskMap, Gallery, Page, WINDOW_SIZE, styles};
+use morok_catalog::{DiskMap, Gallery, Page, PageWork, WINDOW_SIZE, styles};
 use morok_platform::Renderer;
 
 use crate::frame_budget::FrameBudget;
@@ -30,6 +30,7 @@ impl ScreenFrames {
         let gallery = Gallery::new(
             |encoded| renderer.add_image(encoded),
             |pixels| renderer.add_pixels(pixels),
+            |svg| renderer.add_icon(svg),
             move |encoded| Some(dropping.add_image(encoded)),
             |_| None,
         );
@@ -38,7 +39,7 @@ impl ScreenFrames {
             styles(),
             WINDOW_SIZE,
             Some(Box::new(DiskMap::painter())),
-            |mount| screen.mount(mount, &gallery),
+            |mount| screen.mount(mount, &gallery, &PageWork::detached()),
         );
         let elements = elements_of(pipeline.tree());
         let changes_per_frame = ((elements.len() as f64 * CHANGED_SHARE) as usize).max(1);

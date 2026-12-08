@@ -272,3 +272,54 @@
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
+
+/* The rows of the Rows page: a list in the room its section leaves, each row a plate as high as
+   the row token that holds a glyph and a name over a note. The ring of the keyboard row lies
+   along the inner edge of its plate, so the plates around it do not cover it. */
+.page-section.filled > .scroll-view {
+  flex-grow: 1;
+  min-height: 0;
+  border: var(--border-hairline) solid var(--color-line);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.track-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-row);
+  padding: 0 var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--color-line);
+}
+
+.track-row:focus-visible {
+  outline: var(--border-focus) solid var(--color-focus);
+  outline-offset: calc(0px - var(--border-focus));
+}
+
+.track-glyph {
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent);
+}
+
+.track-texts {
+  display: flex;
+  flex-direction: column;
+}
+
+.track-title {
+  color: var(--color-text);
+  font-family: var(--font-rows);
+  font-size: var(--text-md);
+  font-weight: var(--text-weight-medium);
+}
+
+.track-note {
+  color: var(--color-text-2);
+  font-family: var(--font-rows);
+  font-size: var(--text-xs);
+  letter-spacing: var(--text-tracking-note);
+  opacity: var(--opacity-note);
+}

@@ -1,15 +1,20 @@
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
+use std::time::Duration;
 
 use morok::core::Size;
 use morok::reactive::Signal;
-use morok::{Appearance, Application, Picture, RendererError, Styles, VideoStream, Window, WindowOptions};
+use morok::{
+    Appearance, Application, MainSender, Picture, RendererError, Runtime, Styles, Timer, VideoStream, Window,
+    WindowOptions,
+};
 
 use crate::catalog_window;
 use crate::disk_map::DiskMap;
 use crate::gallery::Gallery;
 use crate::gradient_source::GradientSource;
 use crate::page::Page;
+use crate::page_work::PageWork;
 use crate::styles::STYLE_SHEET;
 use crate::token_set::TokenSet;
 use crate::tokens::{DARK, LIGHT};
@@ -19,6 +24,14 @@ pub const WINDOW_SIZE: Size = Size {
     width: 1120.0,
     height: 720.0,
 };
+/// The smallest size a window of the catalog keeps when the user resizes it.
+pub const WINDOW_MIN_SIZE: Size = Size {
+    width: 720.0,
+    height: 520.0,
+};
+/// The font file of the catalog, whose family the rows of tracks are set in. The catalog runs
+/// from its sources, so the file is read where they lie.
+pub const FONT_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/GolosText-Variable.ttf");
 /// The title of the first window; the windows opened after it carry their number after it.
 pub const WINDOW_TITLE: &str = "MOROK catalog";
 
@@ -48,6 +61,11 @@ pub(crate) struct CatalogLink {
 }
 
 impl CatalogLink {
+    /// A link to no catalog, for what is mounted without one.
+    pub(crate) fn detached() -> Self {
+        Self { shared: Weak::new() }
+    }
+
     /// Opens a further window on `page` once the event the application is handling is over;
     /// nothing opens once the catalog has closed.
     pub(crate) fn open_window_later(&self, page: Page) {
@@ -77,6 +95,33 @@ impl CatalogLink {
         self.shared
             .upgrade()
             .map(|shared| shared.application.add_video_source(source))
+    }
+
+    /// A sender to the application of the catalog whose messages `receive` writes into the
+    /// signals; none once the catalog has closed.
+    pub(crate) fn main_sender<Message: Send + 'static>(
+        &self,
+        receive: impl Fn(&mut Runtime, Message) + 'static,
+    ) -> Option<MainSender<Message>> {
+        self.shared
+            .upgrade()
+            .map(|shared| shared.application.main_sender(receive))
+    }
+
+    /// Runs `work` every `interval` until the timer returned is dropped; none once the catalog
+    /// has closed.
+    pub(crate) fn every(&self, interval: Duration, work: impl FnMut() + 'static) -> Option<Timer> {
+        self.shared
+            .upgrade()
+            .map(|shared| shared.application.every(interval, work))
+    }
+
+    /// Changes the signals of the application of the catalog; nothing once the catalog has
+    /// closed.
+    pub(crate) fn update(&self, change: impl FnOnce(&mut Runtime)) {
+        if let Some(shared) = self.shared.upgrade() {
+            shared.application.update(change);
+        }
     }
 
     /// Runs `work` with the application of the catalog once the event the application is
@@ -120,6 +165,7 @@ impl Catalog {
                 gallery: Gallery::new(
                     |encoded| application.add_image(encoded),
                     |pixels| application.add_pixels(pixels),
+                    |svg| application.add_icon(svg),
                     move |encoded| dropping.add_image(encoded),
                     move |source| playing.add_video_source(source),
                 ),
@@ -132,6 +178,7 @@ impl Catalog {
         });
         let catalog = Self { shared };
         catalog.follow_settings();
+        catalog.reopen_from_the_dock(first_page);
         catalog.open_window(first_page);
         Ok(catalog)
     }
@@ -184,9 +231,15 @@ impl Catalog {
             .shared
             .application
             .open_window(&options, |mount| catalog_window::mount(mount, self, page));
+        window.set_content_min_size(WINDOW_MIN_SIZE);
         let closing = self.link();
         window.on_closed(move || closing.forget_closed_windows());
         self.shared.windows.borrow_mut().push(window);
+    }
+
+    /// What the pages of the windows of the catalog start their work through.
+    pub(crate) fn page_work(&self) -> PageWork {
+        PageWork::of(self.link())
     }
 
     /// What the handlers and the effects of the catalog reach it by.
@@ -205,6 +258,15 @@ impl Catalog {
     /// Runs the event loop until the catalog quits.
     pub fn run(&self) {
         self.shared.application.run();
+    }
+
+    /// Opens a window on `page` again when the user clicks the icon of the catalog in the Dock
+    /// after its last window closed: the catalog runs on without windows.
+    fn reopen_from_the_dock(&self, page: Page) {
+        let reopening = self.link();
+        self.shared
+            .application
+            .on_reopen(move || reopening.open_window_later(page));
     }
 
     /// Shows the appearance and the token set the signals hold in every window, from now on.

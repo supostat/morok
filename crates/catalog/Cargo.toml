@@ -18,6 +18,7 @@ morok-components.workspace = true
 morok-css.workspace = true
 
 [dev-dependencies]
+dispatch2 = { workspace = true, features = ["objc2"] }
 morok-components.workspace = true
 morok-css.workspace = true
 objc2.workspace = true
@@ -36,7 +37,17 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 objc2-core-foundation = { workspace = true, features = ["CFCGTypes"] }
 objc2-core-graphics = { workspace = true, features = ["CGEvent", "CGEventTypes"] }
-objc2-foundation = { workspace = true, features = ["NSArray", "NSDate", "NSGeometry", "NSRunLoop", "NSString", "NSValue"] }
+objc2-foundation = { workspace = true, features = [
+  "NSAppleEventDescriptor",
+  "NSArray",
+  "NSDate",
+  "NSError",
+  "NSGeometry",
+  "NSNotification",
+  "NSRunLoop",
+  "NSString",
+  "NSValue",
+] }
 png.workspace = true
 
 [[test]]
@@ -49,4 +60,8 @@ harness = false
 
 [[test]]
 name = "wire_media"
+harness = false
+
+[[test]]
+name = "wire_desktop"
 harness = false

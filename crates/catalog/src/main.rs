@@ -2,9 +2,13 @@
 
 use std::process::ExitCode;
 
-use morok_catalog::{Catalog, Page};
+use morok_catalog::{Catalog, FONT_FILE, Page};
 
 fn main() -> ExitCode {
+    if let Err(error) = morok::register_font(FONT_FILE) {
+        eprintln!("morok-catalog: {error}");
+        return ExitCode::FAILURE;
+    }
     match Catalog::launch(Page::Buttons) {
         Ok(catalog) => {
             catalog.run();

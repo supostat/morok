@@ -120,7 +120,7 @@ Both drop their list down in an overlay of their own; the application opens noth
 
 ## Collections
 
-`collections_page.rs` and `table_page.rs`.
+`collections_page.rs`, `rows_page.rs` and `table_page.rs`.
 
 | Component | Built with |
 |---|---|
@@ -205,6 +205,12 @@ fn files(mount: &mut Mount<'_>) -> ElementId {
 - The element `row` returns takes the presses of the row and the role of an item of a list: a
   handler of its own on that element gives way to the list's, while an element inside it, a «…»
   button, handles its own presses first.
+
+The page Rows of the catalog, `crates/catalog/src/pages/rows_page.rs`, holds ten thousand tracks
+a thread reads and hands to the main thread, each row a glyph of the catalog, a title and a note
+set in the font the catalog registers. Its rows take their height, their borders, the opacity and
+the letter spacing of the note from tokens, and `.track-row:focus-visible` in
+`crates/catalog/styles/pages.css` draws the ring inside the plate of the keyboard row.
 
 ## The scaffolding of a window
 

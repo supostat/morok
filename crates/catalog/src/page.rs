@@ -6,8 +6,9 @@ use crate::chart_view::ChartView;
 use crate::disk_map::DiskMap;
 use crate::file_manager::FileManager;
 use crate::gallery::Gallery;
+use crate::page_work::PageWork;
 use crate::pages::{
-    buttons_page, collections_page, controls_page, icons_page, images_page, overlays_page, pickers_page,
+    buttons_page, collections_page, controls_page, icons_page, images_page, overlays_page, pickers_page, rows_page,
     scaffolding_page, table_page, text_fields_page,
 };
 use crate::volume::Volume;
@@ -21,6 +22,7 @@ pub enum Page {
     TextFields,
     Controls,
     Collections,
+    Rows,
     Table,
     Overlays,
     Pickers,
@@ -31,13 +33,14 @@ pub enum Page {
 
 impl Page {
     /// The pages of the component families, in the order of the sidebar.
-    pub const FAMILIES: [Self; 10] = [
+    pub const FAMILIES: [Self; 11] = [
         Self::Buttons,
         Self::Icons,
         Self::Images,
         Self::TextFields,
         Self::Controls,
         Self::Collections,
+        Self::Rows,
         Self::Table,
         Self::Overlays,
         Self::Pickers,
@@ -54,6 +57,7 @@ impl Page {
             Self::TextFields => "Text fields",
             Self::Controls => "Controls",
             Self::Collections => "Collections",
+            Self::Rows => "Rows",
             Self::Table => "Table",
             Self::Overlays => "Overlays",
             Self::Pickers => "Select and combobox",
@@ -72,6 +76,7 @@ impl Page {
             Self::TextFields => "TextField · SearchField · TextArea",
             Self::Controls => "Checkbox · RadioGroup · Switch · Slider · SegmentedControl · ProgressBar · Spinner",
             Self::Collections => "List · Tree · Tabs",
+            Self::Rows => "RowList with rows a thread reads and a clock",
             Self::Table => "Table",
             Self::Overlays => "Popover · Tooltip · Menu · ContextMenu · Dialog · Sheet · Toast",
             Self::Pickers => "Select · Combobox",
@@ -89,6 +94,7 @@ impl Page {
             Self::TextFields => KitIcon::Search,
             Self::Controls => KitIcon::Gear,
             Self::Collections => KitIcon::Grid,
+            Self::Rows => KitIcon::File,
             Self::Table => KitIcon::Sort,
             Self::Overlays => KitIcon::Copy,
             Self::Pickers => KitIcon::Down,
@@ -98,9 +104,10 @@ impl Page {
         }
     }
 
-    /// Builds the page, which shows the pictures of `gallery`. A page of a family taller than
-    /// the room it has scrolls inside it; the table and the screens fill that room.
-    pub fn mount(self, mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
+    /// Builds the page, which shows the pictures of `gallery` and starts its work through
+    /// `work`. A page of a family taller than the room it has scrolls inside it; the rows, the
+    /// table and the screens fill that room.
+    pub fn mount(self, mount: &mut Mount<'_>, gallery: &Gallery, work: &PageWork) -> ElementId {
         let scrolled = |build: fn(&mut Mount<'_>) -> ElementId, mount: &mut Mount<'_>| {
             ScrollView::new(build).label(self.title()).mount(mount)
         };
@@ -116,6 +123,7 @@ impl Page {
             Self::TextFields => scrolled(text_fields_page::mount, mount),
             Self::Controls => scrolled(controls_page::mount, mount),
             Self::Collections => scrolled(collections_page::mount, mount),
+            Self::Rows => rows_page::mount(mount, gallery, work),
             Self::Table => table_page::mount(mount),
             Self::Overlays => overlays_page::mount(mount),
             Self::Pickers => scrolled(pickers_page::mount, mount),

@@ -1,22 +1,34 @@
 #![allow(dead_code)]
 
+use std::cell::Cell;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use dispatch2::{DispatchQueue, DispatchTime, MainThreadBound};
 use morok::core::{Point, Size};
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
-use objc2::{MainThreadMarker, msg_send};
+use objc2::runtime::{AnyObject, NSObject};
+use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSAccessibilityOrientation, NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
-    NSFloatingWindowLevel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior,
+    NSAccessibilityOrientation, NSApplication, NSApplicationWillTerminateNotification, NSEvent, NSEventMask,
+    NSEventModifierFlags, NSEventType, NSFloatingWindowLevel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGEvent, CGScrollEventUnit};
-use objc2_foundation::{NSArray, NSDate, NSDefaultRunLoopMode, NSNumber, NSPoint, NSRect, NSString};
+use objc2_foundation::{
+    NSAppleEventDescriptor, NSAppleEventSendOptions, NSArray, NSDate, NSDefaultRunLoopMode, NSError, NSNotification,
+    NSNotificationCenter, NSNumber, NSPoint, NSRect, NSString,
+};
 
 /// How long the system has at most to bring the application to the front.
 const COMING_TO_FRONT: Duration = Duration::from_secs(3);
+/// The Apple Event the Dock sends when the user clicks the icon of a running application.
+const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
+const REOPEN_APPLICATION: u32 = u32::from_be_bytes(*b"rapp");
+const AUTO_GENERATE_RETURN_ID: i16 = -1;
+const ANY_TRANSACTION_ID: i32 = 0;
+/// How long the Apple Event Manager waits for the event to be handled.
+const EVENT_TIMEOUT_SECONDS: f64 = 5.0;
 
 /// What a test that runs on the main thread expected and did not see. Such a test checks
 /// everything it can in one run of the application and reports at the end.
@@ -61,6 +73,7 @@ impl KeyStroke {
     }
 
     pub(crate) const RETURN: Self = Self::plain(0x24, "\r");
+    pub(crate) const TAB: Self = Self::plain(0x30, "\t");
     pub(crate) const ESCAPE: Self = Self::plain(0x35, "\u{1b}");
     pub(crate) const DOWN: Self = Self::plain(0x7D, "\u{f701}");
     pub(crate) const HOME: Self = Self::plain(0x73, "\u{f729}");
@@ -301,6 +314,99 @@ pub(crate) fn window_titled(main_thread: MainThreadMarker, title: &str) -> Optio
     visible_windows(main_thread)
         .into_iter()
         .find(|window| window.title().to_string() == title)
+}
+
+define_class!(
+    /// Ends the test with a failure when the application is about to quit: `terminate` would
+    /// end the process with success, and a gate would read that as a pass.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    pub(crate) struct TerminationWatch;
+
+    impl TerminationWatch {
+        #[unsafe(method(applicationWillTerminate:))]
+        fn application_will_terminate(&self, _notification: &NSNotification) {
+            eprintln!("the window test failed:\nthe application quits after its last window closed");
+            std::process::exit(1);
+        }
+    }
+);
+
+impl TerminationWatch {
+    pub(crate) fn start(main_thread: MainThreadMarker) -> Retained<Self> {
+        let watch = Self::alloc(main_thread).set_ivars(());
+        // SAFETY: the superclass is initialized without arguments.
+        let watch: Retained<Self> = unsafe { msg_send![super(watch), init] };
+        let observer: &AnyObject = &watch;
+        // SAFETY: the watch implements the selector, which takes the notification, and lives
+        // until the process ends. The name is a constant of `AppKit`.
+        unsafe {
+            NSNotificationCenter::defaultCenter().addObserver_selector_name_object(
+                observer,
+                sel!(applicationWillTerminate:),
+                Some(NSApplicationWillTerminateNotification),
+                None,
+            );
+        }
+        watch
+    }
+}
+
+/// Runs `step` on the main thread `delay` from now, inside the event loop of `run`, where
+/// `AppKit` decides about the last window.
+pub(crate) fn later(delay: Duration, step: impl FnOnce() + 'static, main_thread: MainThreadMarker) {
+    let step = MainThreadBound::new(Cell::new(Some(Box::new(step) as Box<dyn FnOnce()>)), main_thread);
+    let when = DispatchTime::try_from(delay).expect("the delay is short enough for a dispatch time");
+    DispatchQueue::main()
+        .after(when, move || {
+            let main_thread = MainThreadMarker::new().expect("the main queue runs on the main thread");
+            if let Some(step) = step.get(main_thread).take() {
+                step();
+            }
+        })
+        .expect("the main queue takes work for later");
+}
+
+/// Ends the event loop of `run`. `stop` takes effect once the loop has handled an event, so an
+/// event is posted after it.
+pub(crate) fn stop_the_event_loop(main_thread: MainThreadMarker) {
+    let application = NSApplication::sharedApplication(main_thread);
+    application.stop(None);
+    let wake = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+        NSEventType::ApplicationDefined,
+        NSPoint::ZERO,
+        NSEventModifierFlags::empty(),
+        0.0,
+        0,
+        None,
+        0,
+        0,
+        0,
+    )
+    .expect("the event is made");
+    application.postEvent_atStart(&wake, true);
+}
+
+/// Sends the process the Apple Event the Dock sends when the user clicks the icon of a running
+/// application. The Apple Event Manager hands it straight to the handler `AppKit` installed for
+/// it when `run` finished the launch.
+pub(crate) fn send_reopen_event() -> Result<(), Retained<NSError>> {
+    let own_process = NSAppleEventDescriptor::currentProcessDescriptor();
+    // SAFETY: the class method takes two four-character codes, the target, a return id and a
+    // transaction id, and returns a new event.
+    let event: Retained<NSAppleEventDescriptor> = unsafe {
+        msg_send![
+            NSAppleEventDescriptor::class(),
+            appleEventWithEventClass: CORE_EVENT_CLASS,
+            eventID: REOPEN_APPLICATION,
+            targetDescriptor: &*own_process,
+            returnID: AUTO_GENERATE_RETURN_ID,
+            transactionID: ANY_TRANSACTION_ID
+        ]
+    };
+    event
+        .sendEventWithOptions_timeout_error(NSAppleEventSendOptions::NoReply, EVENT_TIMEOUT_SECONDS)
+        .map(drop)
 }
 
 /// An accessibility element of the system, asked as an assistive technology asks it.
