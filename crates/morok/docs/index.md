@@ -31,6 +31,8 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `FrameStatistics` | What the frame loop of a window has done, as `Window::frame_statistics` gives it. | — | `crates/platform/src/frame_statistics.rs` |
 | `AtlasStatistics` | The state of the glyph atlases, as `Application::atlas_statistics` gives it. | — | `crates/platform/src/atlas_statistics.rs` |
 | `AtlasUsage` | How full one glyph atlas is: a part of `AtlasStatistics`. | — | `crates/platform/src/atlas_usage.rs` |
+| `MainSender` | What a thread of the application hands its results to the main thread through, as `Application::main_sender` gives it. | — | `crates/platform/src/main_sender.rs` |
+| `Timer` | Work by time, as `Application::after` and `Application::every` give it: it runs while the value lives. | — | `crates/platform/src/timer.rs` |
 | `components` | The module of the components and the view. | `crates/catalog/src/pages` | `crates/components/src/lib.rs` |
 | `core` | The module of the element tree and its vocabulary: IDs, events, keys, geometry. | `crates/catalog/src/catalog_window.rs` | `crates/core/src/lib.rs` |
 | `reactive` | The module of the signal graph. | `crates/catalog/src/catalog.rs` | `crates/reactive/src/lib.rs` |

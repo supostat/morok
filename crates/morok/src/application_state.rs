@@ -26,4 +26,17 @@ impl ApplicationState {
             styles,
         }
     }
+
+    /// Hands the signal graph to `change`; what the change leaves for the effects to do shows
+    /// in the next frame of the surfaces.
+    pub(crate) fn change_signals<Outcome>(
+        &mut self,
+        change: impl FnOnce(&mut Runtime<Surfaces>) -> Outcome,
+    ) -> Outcome {
+        let outcome = change(&mut self.runtime);
+        if self.runtime.has_queued_effects() {
+            self.surfaces.request_frames();
+        }
+        outcome
+    }
 }

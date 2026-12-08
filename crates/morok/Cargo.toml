@@ -73,6 +73,10 @@ name = "images"
 harness = false
 
 [[test]]
+name = "main_thread_work"
+harness = false
+
+[[test]]
 name = "multiple_windows"
 harness = false
 

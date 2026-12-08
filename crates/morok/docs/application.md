@@ -229,3 +229,54 @@ does with `CatalogLink` in `crates/catalog/src/catalog.rs`.
 several windows share before any of them opens, or to write a signal from a timer or a callback
 of the application. What a write changes shows in the next frame. [Signals](signals.md) has the
 example.
+
+## Work from other threads and by time
+
+`Application` lives on the main thread. A thread of the application hands its results there
+through a `MainSender`: `Application::main_sender` takes the receiver, and every message a thread
+sends is handed to it on the main thread, on a later turn of the run loop. The receiver writes the
+message into the signals as `update` does, and what it changes shows in the next frame. The
+messages of one thread arrive in the order it sent them. A sender is `Clone`, `Send` and `Sync`;
+it does not keep the application, and a message that arrives after the application is gone is
+dropped.
+
+Work by time runs on the main thread too, while no event is handled:
+
+- `Application::after` runs work once a delay has passed.
+- `Application::every` runs work again and again, each interval counted from the end of the run
+  before, so the time the work takes delays the runs after it.
+
+Both return a `Timer`: the work runs only while the value lives, and dropping it cancels every
+run still to come. The work of a timer is a plain closure; one that changes signals calls `update`.
+
+```rust,no_run
+use std::thread;
+use std::time::Duration;
+
+use morok::{Application, RendererError, Styles};
+
+fn main() -> Result<(), RendererError> {
+    let application = Application::new(Styles::of_kit())?;
+    let files = application.update(|runtime| runtime.signal(Vec::<String>::new()));
+    let ticks = application.update(|runtime| runtime.signal(0_u64));
+
+    let sender = application.main_sender(move |runtime, name: String| {
+        runtime.update(files, |files| files.push(name));
+    });
+    thread::spawn(move || {
+        for index in 0..3 {
+            sender.send(format!("file {index}"));
+        }
+    });
+
+    let counting = application.clone();
+    let _clock = application.every(Duration::from_secs(1), move || {
+        counting.update(|runtime| runtime.update(ticks, |ticks| *ticks += 1));
+    });
+    application.run();
+    Ok(())
+}
+```
+
+The test `crates/morok/tests/main_thread_work.rs` sends from three threads at once and checks the
+order, the delays and the cancelling.

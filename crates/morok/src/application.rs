@@ -5,8 +5,8 @@ use std::time::Duration;
 use morok_components::view::{Mount, Surfaces};
 use morok_core::{ElementId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
-    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, PasteboardClipboard, Picture, RendererError, VideoSource,
-    WindowOptions,
+    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, MainSender, PasteboardClipboard, Picture, RendererError,
+    Timer, VideoSource, WindowOptions,
 };
 use morok_reactive::Runtime;
 use morok_style::Theme;
@@ -123,12 +123,38 @@ impl Application {
     /// Reads or writes the signals of the application from outside its components. What a
     /// write changes on the surfaces shows in their next frame.
     pub fn update<Outcome>(&self, change: impl FnOnce(&mut Runtime<Surfaces>) -> Outcome) -> Outcome {
-        let state = &mut *self.state.borrow_mut();
-        let outcome = change(&mut state.runtime);
-        if state.runtime.has_queued_effects() {
-            state.surfaces.request_frames();
-        }
-        outcome
+        self.state.borrow_mut().change_signals(change)
+    }
+
+    /// A sender the threads of the application hand their results to the main thread through.
+    /// `receive` is called there with every message, on a later turn of the run loop, and
+    /// writes it into the signals as [`update`](Self::update) does: what it changes shows in
+    /// the next frame. The messages of one thread arrive in the order it sent them. The sender
+    /// does not keep the application: a message that arrives after the application is gone is
+    /// dropped, and `receive` is not called.
+    pub fn main_sender<Message: Send + 'static>(
+        &self,
+        receive: impl Fn(&mut Runtime<Surfaces>, Message) + 'static,
+    ) -> MainSender<Message> {
+        let state = Rc::downgrade(&self.state);
+        self.platform.main_sender(move |message| {
+            if let Some(state) = state.upgrade() {
+                state.borrow_mut().change_signals(|runtime| receive(runtime, message));
+            }
+        })
+    }
+
+    /// Runs `work` on the main thread once `delay` has passed, while no event is handled. The
+    /// work runs only while the [`Timer`] returned lives: dropping it cancels the work.
+    pub fn after(&self, delay: Duration, work: impl FnOnce() + 'static) -> Timer {
+        self.platform.after(delay, work)
+    }
+
+    /// Runs `work` on the main thread every `interval`, while no event is handled, until the
+    /// [`Timer`] returned is dropped. Each interval is counted from the end of the run before,
+    /// so the time the work takes delays the runs after it.
+    pub fn every(&self, interval: Duration, work: impl FnMut() + 'static) -> Timer {
+        self.platform.every(interval, work)
     }
 
     /// Runs `work` once the event the application is handling is over. A handler of a

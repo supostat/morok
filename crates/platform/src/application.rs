@@ -11,9 +11,11 @@ use objc2_foundation::{NSDate, NSRunLoop};
 use crate::appearance::{Appearance, color_scheme_of};
 use crate::application_delegate::ApplicationDelegate;
 use crate::main_queue;
+use crate::main_sender::MainSender;
 use crate::render::renderer::Renderer;
 use crate::renderer_error::RendererError;
 use crate::surface_settings::SurfaceSettings;
+use crate::timer::Timer;
 
 /// The running application: the event loop of `AppKit` and the GPU resources its windows share.
 /// It runs on after its last window closes, until it quits.
@@ -97,6 +99,24 @@ impl Application {
     /// the application is in the middle of telling it of the event.
     pub fn run_soon(&self, work: impl FnOnce() + 'static) {
         main_queue::run_soon(Box::new(work), self.main_thread);
+    }
+
+    /// A sender other threads hand messages to `receive` through: it is called on the main
+    /// thread with every message, on a later turn of the run loop.
+    pub fn main_sender<Message: Send + 'static>(&self, receive: impl Fn(Message) + 'static) -> MainSender<Message> {
+        MainSender::new(Box::new(receive), self.main_thread)
+    }
+
+    /// Runs `work` on the main thread once `delay` has passed, unless the timer returned is
+    /// dropped before.
+    pub fn after(&self, delay: Duration, work: impl FnOnce() + 'static) -> Timer {
+        Timer::once(delay, work, self.main_thread)
+    }
+
+    /// Runs `work` on the main thread every `interval`, counted from the end of the run before,
+    /// until the timer returned is dropped.
+    pub fn every(&self, interval: Duration, work: impl FnMut() + 'static) -> Timer {
+        Timer::repeating(interval, work, self.main_thread)
     }
 
     pub(crate) fn main_thread(&self) -> MainThreadMarker {
