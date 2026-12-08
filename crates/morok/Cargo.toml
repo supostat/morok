@@ -57,6 +57,10 @@ objc2-foundation = { workspace = true, features = [
 ] }
 
 [[test]]
+name = "app_icons"
+harness = false
+
+[[test]]
 name = "application_lifecycle"
 harness = false
 

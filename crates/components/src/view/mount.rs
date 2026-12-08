@@ -1,4 +1,4 @@
-use morok_core::{CanvasId, ElementId, ElementTree, ImageId, Role, VideoId};
+use morok_core::{CanvasId, ElementId, ElementTree, IconId, ImageId, Role, VideoId};
 use morok_reactive::{Effect, Runtime, Scope, Signal};
 
 use crate::kit_icon::KitIcon;
@@ -93,6 +93,14 @@ impl<'a> Mount<'a> {
     pub fn kit_icon(&mut self, icon: KitIcon) -> ElementBuilder<'_, 'a> {
         let element = self.surface.tree.create(Role::Icon);
         self.surface.show_kit_icon(element, icon);
+        self.build(element)
+    }
+
+    /// Creates an element that shows an icon the application added to the renderer of its host,
+    /// and builds on it.
+    pub fn icon(&mut self, icon: IconId) -> ElementBuilder<'_, 'a> {
+        let element = self.surface.tree.create(Role::Icon);
+        self.surface.tree.set_icon(element, icon);
         self.build(element)
     }
 

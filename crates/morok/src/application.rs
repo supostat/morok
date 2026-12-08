@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use morok_components::view::{Mount, Surfaces};
-use morok_core::{ElementId, ImageId, ImageStatus, VideoId};
+use morok_core::{ElementId, IconId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
     Appearance, AtlasStatistics, BgraPixels, CanvasPainter, MainSender, PasteboardClipboard, Picture, RendererError,
     Timer, VideoSource, WindowOptions,
@@ -171,6 +171,14 @@ impl Application {
     /// handler takes the place of a handler named before.
     pub fn on_reopen(&self, handler: impl Fn() + 'static) {
         self.platform.on_reopen(handler);
+    }
+
+    /// Takes an icon of the application as SVG, for [`Mount::icon`] to show in any window.
+    /// `currentColor` in it is the `color` of the element that shows it, so an icon drawn in
+    /// `currentColor` alone follows the theme like a text, and an icon with colors of its own
+    /// keeps them. The icon stays while the application runs.
+    pub fn add_icon(&self, svg: &str) -> Result<IconId, RendererError> {
+        self.platform.renderer().add_icon(svg)
     }
 
     /// Takes an encoded picture — PNG, JPEG, HEIC or any format the system reads — and decodes

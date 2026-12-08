@@ -1,8 +1,8 @@
 # Pictures
 
 Four kinds of element show something that is no box and no text: an image the application
-loaded, a video whose frames the application hands in, an icon of the kit, and a canvas the
-application draws itself.
+loaded, a video whose frames the application hands in, an icon of the kit or of the application,
+and a canvas the application draws itself.
 
 ## Images
 
@@ -198,9 +198,52 @@ fn folder_icon(mount: &mut Mount<'_>) -> ElementId {
   a text.
 - The components take an icon as a `KitIcon`: `IconButton::new(icon, label)`,
   `SidebarItem::icon`, `MenuItem::icon`.
-- The set is closed: an application shows a picture of its own as an image or draws it on a
-  canvas. The icons are the SVG files of `design/icons`, and the catalog shows them by name in
-  `crates/catalog/src/pages/icons_page.rs`.
+- The icons of the kit are the SVG files of `design/icons`, and the catalog shows them by name
+  in `crates/catalog/src/pages/icons_page.rs`.
+
+### Icons of the application
+
+An icon of the application goes in as the text of an SVG through `Application::add_icon`, which
+gives the `IconId` of `morok::core` that `Mount::icon` shows in any window. The application reads
+its files itself, as it does for images, or puts them into its binary with `include_str!`.
+
+```rust,no_run
+use morok::components::tokens::TOKENS;
+use morok::core::Size;
+use morok::style::{ColorValue, Declaration};
+use morok::{Application, RendererError, Styles, WindowOptions};
+
+const PLAY: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4l10 6-10 6z"/></svg>"#;
+
+fn main() -> Result<(), RendererError> {
+    let application = Application::new(Styles::of_kit())?;
+    let play = application.add_icon(PLAY)?;
+    let options = WindowOptions {
+        title: String::from("Player"),
+        content_size: Size {
+            width: 480.0,
+            height: 320.0,
+        },
+        blur_behind: false,
+    };
+    let _window = application.open_window(&options, |mount| {
+        mount
+            .icon(play)
+            .inline(Declaration::Color(ColorValue::Token(TOKENS.color_accent)))
+            .id()
+    });
+    application.run();
+    Ok(())
+}
+```
+
+- `currentColor` in the SVG is the `color` of the element. An icon drawn in `currentColor` alone
+  is tinted with it and follows the theme as the icons of the kit do; an icon with colors of its
+  own keeps them, whatever `color` says.
+- A text that is no SVG is `RendererError::UnreadableIcon`, with what the parser said.
+- An icon stays while the application runs, and an `IconId` is `Copy`: the application adds each
+  icon once, before its first window, and keeps the ids.
+- `IconButton`, `SidebarItem` and `MenuItem` take a `KitIcon` only.
 
 ## Canvases
 
