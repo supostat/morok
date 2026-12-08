@@ -7,10 +7,11 @@ use morok_style::{
     ContentAlignment, Corner, Declaration, Display, Easing, EasingValue, FillMode, FilterFunction, FlexDirection,
     FlexWrap, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Gradient, GradientDirection,
     GridAutoFlow, GridLine, ItemAlignment, IterationCount, Keyframe, Keyframes, KeyframesRule, Leading, Length,
-    LengthPercentage, LengthPercentageAuto, LineHeight, LineStyle, LinearGradient, Milliseconds, ObjectFit, Overflow,
-    Pixels, Position, RadialExtent, RadialGradient, RadialShape, RepeatCount, Selector, SelfAlignment, Shadow,
-    ShadowLayer, Side, States, StepPosition, StyleRule, StyleSheet, TextAlign, TextDecoration, TextOverflow, Theme,
-    TimeValue, Token, TokenTerm, TrackBreadth, TrackListItem, TrackSize, TransformFunction, WhiteSpace,
+    LengthPercentage, LengthPercentageAuto, LetterSpacing, LineHeight, LineStyle, LinearGradient, Milliseconds,
+    ObjectFit, Opacity, OpacityValue, Overflow, Pixels, Position, RadialExtent, RadialGradient, RadialShape,
+    RepeatCount, Selector, SelfAlignment, Shadow, ShadowLayer, Side, States, StepPosition, StyleRule, StyleSheet,
+    TextAlign, TextDecoration, TextOverflow, Theme, TimeValue, Token, TokenTerm, TrackBreadth, TrackListItem,
+    TrackSize, Tracking, TransformFunction, WhiteSpace,
 };
 use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{format_ident, quote};
@@ -188,6 +189,22 @@ impl SchemaLiteral for Leading {
     }
 }
 
+impl SchemaLiteral for Tracking {
+    fn literal(&self, schema: &TokenStream) -> TokenStream {
+        match self {
+            Self::Pixels(pixels) => variant("Tracking", self, &one(pixels), schema),
+            Self::Em(multiplier) => variant("Tracking", self, &one(multiplier), schema),
+        }
+    }
+}
+
+impl SchemaLiteral for Opacity {
+    fn literal(&self, schema: &TokenStream) -> TokenStream {
+        let amount = self.0.literal(schema);
+        quote!(#schema::Opacity(#amount))
+    }
+}
+
 impl SchemaLiteral for FontWeight {
     fn literal(&self, schema: &TokenStream) -> TokenStream {
         let weight = self.0.literal(schema);
@@ -260,20 +277,24 @@ impl SchemaLiteral for Theme {
         let lengths = self.lengths.literal(schema);
         let font_families = self.font_families.literal(schema);
         let leadings = self.leadings.literal(schema);
+        let trackings = self.trackings.literal(schema);
         let font_weights = self.font_weights.literal(schema);
         let shadows = self.shadows.literal(schema);
         let durations = self.durations.literal(schema);
         let easings = self.easings.literal(schema);
+        let opacities = self.opacities.literal(schema);
         quote! {
             #schema::Theme {
                 colors: #colors,
                 lengths: #lengths,
                 font_families: #font_families,
                 leadings: #leadings,
+                trackings: #trackings,
                 font_weights: #font_weights,
                 shadows: #shadows,
                 durations: #durations,
                 easings: #easings,
+                opacities: #opacities,
             }
         }
     }
@@ -551,6 +572,25 @@ impl SchemaLiteral for LineHeight {
     }
 }
 
+impl SchemaLiteral for LetterSpacing {
+    fn literal(&self, schema: &TokenStream) -> TokenStream {
+        match self {
+            Self::Length(length) => variant("LetterSpacing", self, &one(length), schema),
+            Self::Em(multiplier) => variant("LetterSpacing", self, &one(multiplier), schema),
+            Self::Token(token) => variant("LetterSpacing", self, &one(token), schema),
+        }
+    }
+}
+
+impl SchemaLiteral for OpacityValue {
+    fn literal(&self, schema: &TokenStream) -> TokenStream {
+        match self {
+            Self::Number(amount) => variant("OpacityValue", self, &one(amount), schema),
+            Self::Token(token) => variant("OpacityValue", self, &one(token), schema),
+        }
+    }
+}
+
 impl SchemaLiteral for BoxShadow {
     fn literal(&self, schema: &TokenStream) -> TokenStream {
         match self {
@@ -702,10 +742,8 @@ impl SchemaLiteral for Declaration {
             Self::BorderColor(side, color) => two(side, color),
             Self::BorderRadius(corner, radius) => two(corner, radius),
             Self::BoxShadow(shadow) => one(shadow),
-            Self::OutlineWidth(length)
-            | Self::OutlineOffset(length)
-            | Self::FontSize(length)
-            | Self::LetterSpacing(length) => one(length),
+            Self::OutlineWidth(length) | Self::OutlineOffset(length) | Self::FontSize(length) => one(length),
+            Self::LetterSpacing(spacing) => one(spacing),
             Self::OutlineStyle(style) => one(style),
             Self::FontFamily(families) => one(families),
             Self::FontWeight(weight) => one(weight),

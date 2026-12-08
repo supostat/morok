@@ -3,7 +3,8 @@ mod support;
 use morok_css::TokenId;
 use morok_style::{
     AnimatableProperties, AnimatableProperty, AnimationDirection, AnimationName, BoxShadow, Corner, Declaration,
-    Easing, EasingValue, FillMode, IterationCount, Keyframe, Keyframes, Milliseconds, Side, StepPosition, TimeValue,
+    Easing, EasingValue, FillMode, IterationCount, Keyframe, Keyframes, Milliseconds, OpacityValue, Side, StepPosition,
+    TimeValue,
 };
 use support::{STYLESHEET_PATH, base_tokens, declarations, px, rejected, sized, style_sheet};
 
@@ -280,13 +281,17 @@ fn keyframes_are_ordered_by_offset_with_the_blocks_of_one_offset_merged_in_sourc
         [
             Keyframe {
                 offset: 0.0,
-                declarations: vec![Declaration::Width(sized(px(10.0))), Declaration::Opacity(0.0)].into(),
+                declarations: vec![
+                    Declaration::Width(sized(px(10.0))),
+                    Declaration::Opacity(OpacityValue::Number(0.0))
+                ]
+                .into(),
             },
             Keyframe {
                 offset: 0.5,
                 declarations: vec![
                     Declaration::Width(sized(px(10.0))),
-                    Declaration::Opacity(0.0),
+                    Declaration::Opacity(OpacityValue::Number(0.0)),
                     Declaration::Width(sized(px(30.0))),
                 ]
                 .into(),

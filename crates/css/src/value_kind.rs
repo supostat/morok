@@ -5,10 +5,12 @@ pub(crate) enum ValueKind {
     Length,
     FontFamilies,
     Leading,
+    Tracking,
     FontWeight,
     Shadow,
     Duration,
     Easing,
+    Opacity,
 }
 
 impl ValueKind {
@@ -18,10 +20,12 @@ impl ValueKind {
             Self::Length => "a length",
             Self::FontFamilies => "a list of font families",
             Self::Leading => "a line height",
+            Self::Tracking => "a letter spacing",
             Self::FontWeight => "a font weight",
             Self::Shadow => "a shadow",
             Self::Duration => "a duration",
             Self::Easing => "an easing",
+            Self::Opacity => "an opacity",
         }
     }
 }

@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 
-use morok_style::{Color, Easing, FontFamilies, FontWeight, Leading, Milliseconds, Pixels, Shadow, Theme, Token};
+use morok_style::{
+    Color, Easing, FontFamilies, FontWeight, Leading, Milliseconds, Opacity, Pixels, Shadow, Theme, Token, Tracking,
+};
 
 use crate::token_id::TokenId;
 use crate::token_value::TokenValue;
@@ -11,10 +13,12 @@ pub(crate) struct ThemeBuilder {
     lengths: Vec<Pixels>,
     font_families: Vec<FontFamilies>,
     leadings: Vec<Leading>,
+    trackings: Vec<Tracking>,
     font_weights: Vec<FontWeight>,
     shadows: Vec<Shadow>,
     durations: Vec<Milliseconds>,
     easings: Vec<Easing>,
+    opacities: Vec<Opacity>,
 }
 
 impl ThemeBuilder {
@@ -24,10 +28,12 @@ impl ThemeBuilder {
             TokenValue::Length(length) => TokenId::Length(appended(&mut self.lengths, length)),
             TokenValue::FontFamilies(families) => TokenId::FontFamilies(appended(&mut self.font_families, families)),
             TokenValue::Leading(leading) => TokenId::Leading(appended(&mut self.leadings, leading)),
+            TokenValue::Tracking(tracking) => TokenId::Tracking(appended(&mut self.trackings, tracking)),
             TokenValue::FontWeight(weight) => TokenId::FontWeight(appended(&mut self.font_weights, weight)),
             TokenValue::Shadow(shadow) => TokenId::Shadow(appended(&mut self.shadows, shadow)),
             TokenValue::Duration(duration) => TokenId::Duration(appended(&mut self.durations, duration)),
             TokenValue::Easing(easing) => TokenId::Easing(appended(&mut self.easings, easing)),
+            TokenValue::Opacity(opacity) => TokenId::Opacity(appended(&mut self.opacities, opacity)),
         }
     }
 
@@ -37,10 +43,12 @@ impl ThemeBuilder {
             lengths: Cow::Owned(self.lengths),
             font_families: Cow::Owned(self.font_families),
             leadings: Cow::Owned(self.leadings),
+            trackings: Cow::Owned(self.trackings),
             font_weights: Cow::Owned(self.font_weights),
             shadows: Cow::Owned(self.shadows),
             durations: Cow::Owned(self.durations),
             easings: Cow::Owned(self.easings),
+            opacities: Cow::Owned(self.opacities),
         }
     }
 }

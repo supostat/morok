@@ -4,6 +4,7 @@ use crate::corner::Corner;
 use crate::effect::backdrop_filter_function::BackdropFilterFunction;
 use crate::effect::blend_mode::BlendMode;
 use crate::effect::filter_function::FilterFunction;
+use crate::effect::opacity_value::OpacityValue;
 use crate::effect::transform_function::TransformFunction;
 use crate::font_families::FontFamilies;
 use crate::layout::content_alignment::ContentAlignment;
@@ -38,6 +39,7 @@ use crate::side::Side;
 use crate::text::font_style::FontStyle;
 use crate::text::font_variant_numeric::FontVariantNumeric;
 use crate::text::font_weight_value::FontWeightValue;
+use crate::text::letter_spacing::LetterSpacing;
 use crate::text::line_height::LineHeight;
 use crate::text::text_align::TextAlign;
 use crate::text::text_decoration::TextDecoration;
@@ -106,15 +108,14 @@ pub enum Declaration {
     FontWeight(FontWeightValue),
     FontStyle(FontStyle),
     LineHeight(LineHeight),
-    /// The space added after every character; `normal` is no space.
-    LetterSpacing(Length),
+    LetterSpacing(LetterSpacing),
     TextAlign(TextAlign),
     TextDecoration(TextDecoration),
     TextOverflow(TextOverflow),
     WhiteSpace(WhiteSpace),
     FontVariantNumeric(FontVariantNumeric),
     /// From `0.0`, invisible, to `1.0`, opaque; the element and its content fade as a group.
-    Opacity(f32),
+    Opacity(OpacityValue),
     /// `none` is an empty list.
     Transform(Cow<'static, [TransformFunction]>),
     /// The point of the border box the transform functions turn and scale about.

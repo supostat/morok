@@ -7,9 +7,11 @@ pub(crate) enum TokenKind {
     Length,
     FontFamilies,
     Leading,
+    Tracking,
     FontWeight,
     Shadow,
     Motion,
+    Opacity,
 }
 
 impl TokenKind {
@@ -18,10 +20,14 @@ impl TokenKind {
             TokenFamily::Color => Self::Color,
             TokenFamily::Font => Self::FontFamilies,
             TokenFamily::Text if token_name.starts_with("text-leading") => Self::Leading,
+            TokenFamily::Text if token_name.starts_with("text-tracking") => Self::Tracking,
             TokenFamily::Text if token_name.starts_with("text-weight-") => Self::FontWeight,
-            TokenFamily::Space | TokenFamily::Radius | TokenFamily::Text => Self::Length,
+            TokenFamily::Space | TokenFamily::Radius | TokenFamily::Size | TokenFamily::Border | TokenFamily::Text => {
+                Self::Length
+            }
             TokenFamily::Shadow => Self::Shadow,
             TokenFamily::Motion => Self::Motion,
+            TokenFamily::Opacity => Self::Opacity,
         }
     }
 
@@ -31,9 +37,11 @@ impl TokenKind {
             Self::Length => "a length in px",
             Self::FontFamilies => "a list of font families",
             Self::Leading => "a unitless line height",
+            Self::Tracking => "a letter spacing in em or px",
             Self::FontWeight => "an integer font weight from 1 to 1000",
             Self::Shadow => "a list of shadow layers",
             Self::Motion => "a duration or an easing",
+            Self::Opacity => "a number from 0 to 1",
         }
     }
 
@@ -43,9 +51,11 @@ impl TokenKind {
             Self::Length => "4px",
             Self::FontFamilies => "-apple-system, \"SF Pro Text\", sans-serif",
             Self::Leading => "1.45",
+            Self::Tracking => "0.02em or -0.5px",
             Self::FontWeight => "500",
             Self::Shadow => "0 1px 2px rgba(17, 19, 24, 0.08)",
             Self::Motion => "120ms or cubic-bezier(0.2, 0, 0, 1)",
+            Self::Opacity => "0.6",
         }
     }
 }

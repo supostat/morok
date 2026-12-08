@@ -5,6 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use morok_core::{DisplayItem, ElementId, FrameScheduler, Role, Spring, SpringSample};
+use morok_css::SourceFile;
 use morok_style::{Color, States};
 use support::Scene;
 
@@ -412,6 +413,27 @@ fn keyframes_are_interpolated_between_the_two_around_the_progress() {
         0.8,
         "half way to the end",
     );
+}
+
+#[test]
+fn a_keyframe_animates_to_the_value_of_an_opacity_token() {
+    let tokens = SourceFile::new(
+        "tokens.css",
+        ":root { --opacity-muted: 0.6; }\n@media (prefers-color-scheme: dark) { :root { --opacity-muted: 0.6; } }\n",
+    );
+    let mut scene = Scene::with_tokens(
+        &tokens,
+        ".stage { display: block; }\n\
+         @keyframes dim { to { opacity: var(--opacity-muted); } }\n\
+         .dimmed { width: 10px; height: 10px; animation: dim 1s linear both; }",
+    );
+    scene.add_classes(scene.root(), &["stage"]);
+    let subject = scene.add(scene.root(), Role::Element, &["dimmed"]);
+    scene.frame_at(Duration::ZERO);
+
+    scene.frame_at(milliseconds(500));
+
+    assert_near(opacity(&scene, subject), 0.8, "half way from opaque to the token");
 }
 
 #[test]

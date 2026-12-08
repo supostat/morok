@@ -1,5 +1,5 @@
 use cssparser::{Parser, Token};
-use morok_style::{Color, FontFamilies, FontWeight, Leading, Pixels, Shadow, Token as StyleToken};
+use morok_style::{Color, FontFamilies, FontWeight, Leading, Opacity, Pixels, Shadow, Token as StyleToken, Tracking};
 
 use crate::compiled_tokens::CompiledTokens;
 use crate::problem::Problem;
@@ -113,6 +113,20 @@ impl TokenReference {
         match self.id {
             TokenId::Leading(token) => Ok(token),
             _ => Err(self.is_not("a line height")),
+        }
+    }
+
+    pub(crate) fn tracking(&self) -> ValueResult<StyleToken<Tracking>> {
+        match self.id {
+            TokenId::Tracking(token) => Ok(token),
+            _ => Err(self.is_not("a letter spacing")),
+        }
+    }
+
+    pub(crate) fn opacity(&self) -> ValueResult<StyleToken<Opacity>> {
+        match self.id {
+            TokenId::Opacity(token) => Ok(token),
+            _ => Err(self.is_not("an opacity")),
         }
     }
 

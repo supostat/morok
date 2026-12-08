@@ -4,9 +4,11 @@ use crate::font_families::FontFamilies;
 use crate::font_weight::FontWeight;
 use crate::leading::Leading;
 use crate::milliseconds::Milliseconds;
+use crate::opacity::Opacity;
 use crate::pixels::Pixels;
 use crate::shadow::Shadow;
 use crate::theme::Theme;
+use crate::tracking::Tracking;
 
 /// A kind of value a design token can hold; names the theme table that stores it.
 pub trait ThemeValue: Sized + 'static {
@@ -38,6 +40,12 @@ impl ThemeValue for Leading {
     }
 }
 
+impl ThemeValue for Tracking {
+    fn table(theme: &Theme) -> &[Self] {
+        &theme.trackings
+    }
+}
+
 impl ThemeValue for FontWeight {
     fn table(theme: &Theme) -> &[Self] {
         &theme.font_weights
@@ -59,5 +67,11 @@ impl ThemeValue for Milliseconds {
 impl ThemeValue for Easing {
     fn table(theme: &Theme) -> &[Self] {
         &theme.easings
+    }
+}
+
+impl ThemeValue for Opacity {
+    fn table(theme: &Theme) -> &[Self] {
+        &theme.opacities
     }
 }

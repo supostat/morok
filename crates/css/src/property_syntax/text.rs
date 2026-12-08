@@ -1,7 +1,7 @@
 use cssparser::{Parser, Token};
 use morok_style::{
-    ColorValue, Declaration, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Length, LineHeight, Pixels,
-    TextAlign, TextDecoration, TextOverflow, WhiteSpace,
+    ColorValue, Declaration, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Length, LetterSpacing,
+    LineHeight, Pixels, TextAlign, TextDecoration, TextOverflow, WhiteSpace,
 };
 use std::borrow::Cow;
 
@@ -10,10 +10,12 @@ use crate::problem::Problem;
 use crate::property::Property;
 use crate::property_syntax::{accepts_keyword, color, keyword, length, peek};
 use crate::span::Span;
+use crate::token_id::TokenId;
 use crate::token_reference;
 use crate::value_error::{ValueError, ValueResult};
 
 const NORMAL: &str = "normal";
+const EM: &str = "em";
 const AUTO: &str = "auto";
 
 const FONT_WEIGHT_KEYWORDS: [(&str, FontWeight); 2] = [("normal", FontWeight(400)), ("bold", FontWeight(700))];
@@ -75,7 +77,7 @@ pub(crate) const PROPERTIES: &[Property] = &[
     },
     Property {
         name: "letter-spacing",
-        expectation: "`normal` or a length",
+        expectation: "`normal`, a length in px or em, or a `text-tracking` token",
         parse: |context, input| Ok(vec![Declaration::LetterSpacing(letter_spacing(context.tokens, input)?)]),
     },
     Property {
@@ -182,12 +184,28 @@ fn line_height(tokens: &CompiledTokens, input: &mut Parser<'_>) -> ValueResult<L
     }
 }
 
-fn letter_spacing(tokens: &CompiledTokens, input: &mut Parser<'_>) -> ValueResult<Length> {
+/// A spacing in em stays a multiple: the font size it multiplies is that of the element the
+/// spacing applies to, known only when its style is resolved.
+fn letter_spacing(tokens: &CompiledTokens, input: &mut Parser<'_>) -> ValueResult<LetterSpacing> {
     if accepts_keyword(input, NORMAL) {
-        return Ok(Length {
+        return Ok(LetterSpacing::Length(Length {
             pixels: Pixels(0.0),
             tokens: Cow::Borrowed(&[]),
-        });
+        }));
     }
-    length::length(tokens, input)
+    match token_reference::id_ahead(tokens, input)? {
+        Some(TokenId::Length(_)) | None => {}
+        Some(_) => return Ok(LetterSpacing::Token(token_reference::parse(tokens, input)?.tracking()?)),
+    }
+    if let Ok(multiplier) = input.try_parse(em_multiplier) {
+        return Ok(LetterSpacing::Em(multiplier));
+    }
+    Ok(LetterSpacing::Length(length::length(tokens, input)?))
+}
+
+fn em_multiplier(input: &mut Parser<'_>) -> Result<f32, ()> {
+    match input.next() {
+        Ok(Token::Dimension { value, unit, .. }) if unit.eq_ignore_ascii_case(EM) && value.is_finite() => Ok(*value),
+        _ => Err(()),
+    }
 }

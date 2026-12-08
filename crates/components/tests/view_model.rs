@@ -8,7 +8,7 @@ use morok_components::view::{ElementEvent, Mount};
 use morok_core::accesskit::Role as AccessibleRole;
 use morok_core::{ElementId, Focusability, Key, KeyChord, Modifiers, PointerEventKind, Propagation};
 use morok_reactive::Signal;
-use morok_style::{Declaration, States};
+use morok_style::{Declaration, OpacityValue, States};
 use support::Stage;
 
 fn counter() -> Rc<Cell<u32>> {
@@ -93,7 +93,7 @@ fn a_bound_class_state_and_inline_declaration_follow_their_signals() {
     let mut stage = Stage::new();
     let is_primary = stage.runtime.signal(false);
     let is_disabled = stage.runtime.signal(true);
-    let fade = stage.runtime.signal(Declaration::Opacity(0.25));
+    let fade = stage.runtime.signal(Declaration::Opacity(OpacityValue::Number(0.25)));
     let element = stage.mount(move |mount| {
         mount
             .element()
@@ -119,7 +119,9 @@ fn a_bound_class_state_and_inline_declaration_follow_their_signals() {
 
     stage.runtime.set(is_primary, true);
     stage.runtime.set(is_disabled, false);
-    stage.runtime.set(fade, Declaration::Opacity(0.75));
+    stage
+        .runtime
+        .set(fade, Declaration::Opacity(OpacityValue::Number(0.75)));
     stage.frame();
 
     assert_eq!(stage.tree().classes(element), [CLASSES.button, CLASSES.primary]);

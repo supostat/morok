@@ -2,10 +2,13 @@ mod support;
 
 use morok_css::TokenId;
 use morok_style::{
-    Declaration, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Leading, Length, LineHeight,
-    Pixels, TextAlign, TextDecoration, TextOverflow, Token, TokenTerm, WhiteSpace,
+    Declaration, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Leading, Length,
+    LetterSpacing, LineHeight, Pixels, TextAlign, TextDecoration, TextOverflow, Token, TokenTerm, Tracking, WhiteSpace,
 };
-use support::{STYLESHEET_PATH, base_tokens, declarations, length_token, px_length, rejected, token_length};
+use support::{
+    STYLESHEET_PATH, base_tokens, declarations, declarations_against, length_token, px_length, rejected, token_length,
+    tokens_of,
+};
 
 fn font_families_token(name: &str) -> Token<FontFamilies> {
     match base_tokens().id(name) {
@@ -122,15 +125,51 @@ fn a_line_height_is_normal_or_a_leading_token() {
 fn a_letter_spacing_is_a_length_of_either_sign_and_normal_is_none() {
     assert_eq!(
         declarations("letter-spacing: 0.5px;"),
-        [Declaration::LetterSpacing(px_length(0.5))]
+        [Declaration::LetterSpacing(LetterSpacing::Length(px_length(0.5)))]
     );
     assert_eq!(
         declarations("letter-spacing: -0.25px;"),
-        [Declaration::LetterSpacing(px_length(-0.25))]
+        [Declaration::LetterSpacing(LetterSpacing::Length(px_length(-0.25)))]
     );
     assert_eq!(
         declarations("letter-spacing: normal;"),
-        [Declaration::LetterSpacing(px_length(0.0))]
+        [Declaration::LetterSpacing(LetterSpacing::Length(px_length(0.0)))]
+    );
+}
+
+#[test]
+fn a_letter_spacing_in_em_stays_a_multiple_of_the_font_size() {
+    assert_eq!(
+        declarations("letter-spacing: 0.02em;"),
+        [Declaration::LetterSpacing(LetterSpacing::Em(0.02))]
+    );
+    assert_eq!(
+        declarations("letter-spacing: -0.5em;"),
+        [Declaration::LetterSpacing(LetterSpacing::Em(-0.5))]
+    );
+}
+
+#[test]
+fn a_letter_spacing_takes_a_tracking_token_in_em_or_px() {
+    let tokens = tokens_of("--text-tracking-caps: 0.06em; --text-tracking-tight: -0.25px;");
+    let tracking = |name: &str| match tokens.id(name) {
+        Some(TokenId::Tracking(token)) => token,
+        other => panic!("`--{name}` is not a tracking token: {other:?}"),
+    };
+
+    assert_eq!(
+        declarations_against(&tokens, "letter-spacing: var(--text-tracking-caps);"),
+        [Declaration::LetterSpacing(LetterSpacing::Token(tracking(
+            "text-tracking-caps"
+        )))]
+    );
+    assert_eq!(
+        *tokens.light.resolve(tracking("text-tracking-caps")),
+        Tracking::Em(0.06)
+    );
+    assert_eq!(
+        *tokens.light.resolve(tracking("text-tracking-tight")),
+        Tracking::Pixels(Pixels(-0.25))
     );
 }
 
@@ -249,17 +288,17 @@ fn a_token_of_another_kind_is_an_error() {
             message: "`--text-md` is a length, not a line height",
             column: 19,
         },
+        Rejection {
+            declaration: "letter-spacing: var(--color-bg)",
+            message: "`--color-bg` is a color, not a letter spacing",
+            column: 22,
+        },
     ]);
 }
 
 #[test]
 fn units_and_percentages_outside_the_subset_are_errors() {
     assert_rejected(&[
-        Rejection {
-            declaration: "letter-spacing: 0.02em",
-            message: "the unit `em` is not supported",
-            column: 22,
-        },
         Rejection {
             declaration: "letter-spacing: 2%",
             message: "a percentage is not supported here",

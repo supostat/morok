@@ -2,8 +2,8 @@ use std::borrow::Cow;
 
 use morok_css::{CompiledTokens, Diagnostic, SchemaPath, SourceFile, TokenId, compile_tokens, generate_tokens_source};
 use morok_style::{
-    Color, Easing, FontFamilies, FontWeight, Leading, Milliseconds, Pixels, Shadow, ShadowLayer, StepPosition, Theme,
-    Token,
+    Color, Easing, FontFamilies, FontWeight, Leading, Milliseconds, Opacity, Pixels, Shadow, ShadowLayer, StepPosition,
+    Theme, Token, Tracking,
 };
 
 const BASE_TOKENS_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/system/tokens.css");
@@ -53,16 +53,18 @@ fn opaque(red: u8, green: u8, blue: u8) -> Color {
     }
 }
 
-fn table_sizes(theme: &Theme) -> [usize; 8] {
+fn table_sizes(theme: &Theme) -> [usize; 10] {
     [
         theme.colors.len(),
         theme.lengths.len(),
         theme.font_families.len(),
         theme.leadings.len(),
+        theme.trackings.len(),
         theme.font_weights.len(),
         theme.shadows.len(),
         theme.durations.len(),
         theme.easings.len(),
+        theme.opacities.len(),
     ]
 }
 
@@ -122,13 +124,27 @@ fn easing(tokens: &CompiledTokens, name: &str) -> Token<Easing> {
     }
 }
 
+fn tracking(tokens: &CompiledTokens, name: &str) -> Token<Tracking> {
+    match tokens.id(name) {
+        Some(TokenId::Tracking(token)) => token,
+        other => panic!("`--{name}` is not a tracking token: {other:?}"),
+    }
+}
+
+fn opacity(tokens: &CompiledTokens, name: &str) -> Token<Opacity> {
+    match tokens.id(name) {
+        Some(TokenId::Opacity(token)) => token,
+        other => panic!("`--{name}` is not an opacity token: {other:?}"),
+    }
+}
+
 #[test]
 fn the_base_theme_compiles_every_token_into_both_schemes() {
     let tokens = base_theme();
 
     assert_eq!(tokens.entries.len(), 58);
-    assert_eq!(table_sizes(&tokens.light), [22, 20, 3, 2, 3, 3, 3, 2]);
-    assert_eq!(table_sizes(&tokens.dark), [22, 20, 3, 2, 3, 3, 3, 2]);
+    assert_eq!(table_sizes(&tokens.light), [22, 20, 3, 2, 0, 3, 3, 3, 2, 0]);
+    assert_eq!(table_sizes(&tokens.dark), [22, 20, 3, 2, 0, 3, 3, 3, 2, 0]);
 }
 
 #[test]
@@ -261,8 +277,89 @@ fn an_unknown_family_is_an_error() {
     );
     assert_eq!(
         diagnostics[0].hint,
-        "token families are color-, space-, radius-, font-, text-, shadow-, motion-"
+        "token families are color-, space-, radius-, size-, border-, opacity-, font-, text-, shadow-, motion-"
     );
+}
+
+#[test]
+fn sizes_and_borders_are_lengths_and_an_opacity_is_a_number_from_0_to_1() {
+    let tokens = compiled(&tokens_file(
+        "  --size-row: 44px;\n  --border-hairline: 0.5px;\n  --opacity-muted: 0.6;\n  --opacity-hidden: 0;",
+        "  --size-row: 44px;\n  --border-hairline: 1px;\n  --opacity-muted: 0.5;\n  --opacity-hidden: 0;",
+    ));
+
+    assert_eq!(*tokens.light.resolve(length(&tokens, "size-row")), Pixels(44.0));
+    assert_eq!(*tokens.light.resolve(length(&tokens, "border-hairline")), Pixels(0.5));
+    assert_eq!(*tokens.dark.resolve(length(&tokens, "border-hairline")), Pixels(1.0));
+    assert_eq!(*tokens.light.resolve(opacity(&tokens, "opacity-muted")), Opacity(0.6));
+    assert_eq!(*tokens.dark.resolve(opacity(&tokens, "opacity-muted")), Opacity(0.5));
+    assert_eq!(*tokens.light.resolve(opacity(&tokens, "opacity-hidden")), Opacity(0.0));
+}
+
+#[test]
+fn a_tracking_token_is_a_letter_spacing_in_em_or_px_of_either_sign() {
+    let tokens = compiled(&same_in_both_schemes(
+        "  --text-tracking-caps: 0.06em;\n  --text-tracking-tight: -0.25px;\n  --text-tracking-none: 0;",
+    ));
+
+    assert_eq!(
+        *tokens.light.resolve(tracking(&tokens, "text-tracking-caps")),
+        Tracking::Em(0.06)
+    );
+    assert_eq!(
+        *tokens.light.resolve(tracking(&tokens, "text-tracking-tight")),
+        Tracking::Pixels(Pixels(-0.25))
+    );
+    assert_eq!(
+        *tokens.light.resolve(tracking(&tokens, "text-tracking-none")),
+        Tracking::Pixels(Pixels(0.0))
+    );
+}
+
+#[test]
+fn a_value_the_new_families_do_not_admit_is_an_error() {
+    let rejections = [
+        ("--size-row: 1.5;", "`--size-row` expects a length in px"),
+        ("--border-hairline: #000;", "`--border-hairline` expects a length in px"),
+        (
+            "--opacity-muted: 1.5;",
+            "`--opacity-muted` expects a number from 0 to 1",
+        ),
+        (
+            "--opacity-muted: 60%;",
+            "`--opacity-muted` expects a number from 0 to 1",
+        ),
+        (
+            "--text-tracking-caps: 6%;",
+            "`--text-tracking-caps` expects a letter spacing in em or px",
+        ),
+        (
+            "--text-tracking-caps: 0.06;",
+            "`--text-tracking-caps` expects a letter spacing in em or px",
+        ),
+    ];
+    for (declaration, message) in rejections {
+        let diagnostics = rejected(&same_in_both_schemes(declaration));
+
+        assert_eq!(messages(&diagnostics), [message, message], "{declaration}");
+    }
+}
+
+#[test]
+fn the_generated_tokens_give_the_new_kinds_their_types() {
+    let tokens = compiled(&same_in_both_schemes(
+        "  --size-row: 44px;\n  --opacity-muted: 0.6;\n  --text-tracking-caps: 0.06em;",
+    ));
+
+    let source = generate_tokens_source(&tokens, SchemaPath::Crate);
+
+    for field in [
+        "pub size_row: ::morok_style::Token<::morok_style::Pixels>,",
+        "pub opacity_muted: ::morok_style::Token<::morok_style::Opacity>,",
+        "pub text_tracking_caps: ::morok_style::Token<::morok_style::Tracking>,",
+    ] {
+        assert!(source.contains(field), "the generated tokens hold `{field}`:\n{source}");
+    }
 }
 
 #[test]
@@ -545,7 +642,7 @@ fn diagnostics_are_ordered_by_position_and_align_a_wide_line_number() {
     );
     assert_eq!(
         diagnostics.as_slice()[1].to_string(),
-        "error[morok-css]: unknown token family `glow`\n  --> tokens.css:10:3\n   |\n10 |   --glow-1: 4px;\n   |   ^^^^^^^^ token families are color-, space-, radius-, font-, text-, shadow-, motion-"
+        "error[morok-css]: unknown token family `glow`\n  --> tokens.css:10:3\n   |\n10 |   --glow-1: 4px;\n   |   ^^^^^^^^ token families are color-, space-, radius-, size-, border-, opacity-, font-, text-, shadow-, motion-"
     );
 }
 

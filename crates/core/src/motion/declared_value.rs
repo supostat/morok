@@ -5,6 +5,7 @@ use crate::motion::transform_step::{TransformStep, resolve_into};
 use crate::style::paint_style::TRANSPARENT;
 use crate::style::resolved_length::ResolvedLength;
 use crate::style::resolved_length_or_auto::ResolvedLengthOrAuto;
+use crate::style::resolved_opacity::resolved_opacity;
 
 /// The value an animatable declaration gives its property, its tokens resolved against the
 /// theme and `currentColor` taken as `current_color`. A transform is resolved into `steps`.
@@ -43,7 +44,7 @@ pub(crate) fn declared_value<'a>(
         | Declaration::OutlineColor(value)
         | Declaration::Color(value)
         | Declaration::BackgroundColor(value) => PropertyValue::Color(color(value)),
-        Declaration::Opacity(opacity) => PropertyValue::Opacity(opacity.clamp(0.0, 1.0)),
+        Declaration::Opacity(opacity) => PropertyValue::Opacity(resolved_opacity(*opacity, theme)),
         Declaration::BoxShadow(BoxShadow::None) => PropertyValue::Shadow(&[]),
         Declaration::BoxShadow(BoxShadow::Token(token)) => PropertyValue::Shadow(&theme.resolve(*token).layers),
         Declaration::Transform(functions) => {

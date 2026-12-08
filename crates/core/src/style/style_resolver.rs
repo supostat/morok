@@ -1,6 +1,6 @@
 use morok_style::{
     AnimatableProperties, AnimatableProperty, BackgroundImage, BoxShadow, Color, ColorValue, Declaration,
-    FontWeightValue, LineHeight, StyleRule, StyleSheet, Theme,
+    FontWeightValue, LetterSpacing, LineHeight, StyleRule, StyleSheet, Theme, Tracking,
 };
 
 use crate::motion::transform_step::resolve_into;
@@ -14,6 +14,7 @@ use crate::style::paint_style::{INITIAL_COLOR, PaintStyle, TRANSPARENT};
 use crate::style::positioning::Positioning;
 use crate::style::resolved_length::ResolvedLength;
 use crate::style::resolved_length_or_auto::ResolvedLengthOrAuto;
+use crate::style::resolved_opacity::resolved_opacity;
 use crate::style::selector_target::SelectorTarget;
 use crate::style::style_lists::StyleLists;
 use crate::style::styled_parent::StyledParent;
@@ -65,6 +66,9 @@ impl<'a> StyleResolver<'a> {
                 revision: inline_style.revision(),
             };
             self.apply(&mut style, lists, declaration, source);
+        }
+        if let Some(spacing) = self.cascaded_letter_spacing(matched_rules, inline_style) {
+            style.text.letter_spacing = self.letter_spacing(spacing, style.text.font_size);
         }
         style
     }
@@ -131,6 +135,40 @@ impl<'a> StyleResolver<'a> {
             })
             .next_back()
             .map_or(inherited_color, |color| self.color(color, inherited_color))
+    }
+
+    /// The `letter-spacing` of the element. It is resolved after every other property because a
+    /// spacing in em multiplies the font size the element ends up with, whichever of the two is
+    /// declared first.
+    fn cascaded_letter_spacing<'s>(
+        self,
+        matched_rules: &[u32],
+        inline_style: &'s InlineStyle,
+    ) -> Option<&'s LetterSpacing>
+    where
+        'a: 's,
+    {
+        let rule_declarations = matched_rules
+            .iter()
+            .flat_map(|&rule| self.rule(rule).declarations.iter());
+        rule_declarations
+            .chain(inline_style.declarations())
+            .filter_map(|declaration| match declaration {
+                Declaration::LetterSpacing(spacing) => Some(spacing),
+                _ => None,
+            })
+            .next_back()
+    }
+
+    fn letter_spacing(self, spacing: &LetterSpacing, font_size: f32) -> f32 {
+        match spacing {
+            LetterSpacing::Length(length) => ResolvedLength::pixels_of(length, self.theme),
+            LetterSpacing::Em(multiplier) => multiplier * font_size,
+            LetterSpacing::Token(token) => match *self.theme.resolve(*token) {
+                Tracking::Pixels(pixels) => pixels.0,
+                Tracking::Em(multiplier) => multiplier * font_size,
+            },
+        }
     }
 
     fn color(self, color: ColorValue, current_color: Color) -> Color {
@@ -217,13 +255,12 @@ impl<'a> StyleResolver<'a> {
                     ColorValue::Token(_) | ColorValue::Transparent => Some(self.color(*color, current_color)),
                 };
             }
-            Declaration::Color(_) => {}
+            Declaration::Color(_) | Declaration::LetterSpacing(_) => {}
             Declaration::FontFamily(_)
             | Declaration::FontSize(_)
             | Declaration::FontWeight(_)
             | Declaration::FontStyle(_)
             | Declaration::LineHeight(_)
-            | Declaration::LetterSpacing(_)
             | Declaration::TextAlign(_)
             | Declaration::TextDecoration(_)
             | Declaration::TextOverflow(_)
@@ -318,7 +355,6 @@ impl<'a> StyleResolver<'a> {
                     LineHeight::Token(token) => Some(theme.resolve(*token).0),
                 };
             }
-            Declaration::LetterSpacing(spacing) => text.letter_spacing = ResolvedLength::pixels_of(spacing, theme),
             Declaration::TextAlign(alignment) => text.text_align = *alignment,
             Declaration::TextDecoration(decoration) => text.text_decoration = *decoration,
             Declaration::TextOverflow(overflow) => text.text_overflow = *overflow,
@@ -339,7 +375,7 @@ impl<'a> StyleResolver<'a> {
     ) {
         let theme = self.theme;
         match declaration {
-            Declaration::Opacity(opacity) => effects.opacity = opacity.clamp(0.0, 1.0),
+            Declaration::Opacity(opacity) => effects.opacity = resolved_opacity(*opacity, theme),
             Declaration::Transform(functions) => {
                 resolve_into(functions, theme, &mut lists.transform);
                 effects.has_transform = !functions.is_empty();

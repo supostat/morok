@@ -24,16 +24,19 @@ The family of a token is the start of its name, and decides what the token holds
 | Name | It holds | For example |
 |---|---|---|
 | `--color-…` | A color. | `--color-accent: #148F78` |
-| `--space-…`, `--radius-…` | A length in px. | `--space-3: 12px` |
+| `--space-…`, `--radius-…`, `--size-…`, `--border-…` | A length in px. | `--size-row: 44px` |
+| `--opacity-…` | A number from 0 to 1. | `--opacity-disabled: 0.4` |
 | `--font-…` | A list of font families. | `--font-ui: -apple-system, system-ui, sans-serif` |
 | `--text-…` | A font size in px. | `--text-md: 13px` |
 | `--text-leading…` | A line height without a unit. | `--text-leading: 1.45` |
+| `--text-tracking…` | A letter spacing in em or px, of either sign. | `--text-tracking-caps: 0.06em` |
 | `--text-weight-…` | A font weight from 1 to 1000. | `--text-weight-semibold: 600` |
 | `--shadow-…` | A list of shadow layers. | `--shadow-float: 0 8px 24px rgba(17, 19, 24, 0.14)` |
 | `--motion-…` | A duration or an easing. | `--motion-fast: 120ms` |
 
 A token is used where its kind fits: a length token wherever a length goes, a color token wherever
-a color goes. The other way round is refused: `gap: var(--color-bg)` answers
+a color goes, an opacity token in `opacity`, a tracking token in `letter-spacing`. The other way
+round is refused: `gap: var(--color-bg)` answers
 `` `--color-bg` is a color, not a length ``.
 
 In Rust a token is a field of the generated `TOKENS` table: `--color-accent` is
@@ -128,7 +131,7 @@ Anything else CSS would draw with a pseudo-element is an element of its own.
 ## Units, `var()` and `calc()`
 
 - A length is in `px` or is a length token; a zero needs no unit. Where the property allows it, a
-  percentage: `50%`. There is no `em`, `rem`, `vw` or `vh`.
+  percentage: `50%`. There is no `rem`, `vw` or `vh`, and `em` only in a letter spacing.
 - An angle is in `deg`. A time is in `ms` or `s`.
 - `var()` takes the name of a token and nothing more: no fallback after a comma.
 - `calc()` adds and subtracts lengths, percentages and tokens, and multiplies and divides them by
@@ -166,6 +169,11 @@ the same three kinds, or both.
 one, `font-weight` a `--text-weight-…` token, `normal` or `bold`, and `line-height` a
 `--text-leading…` token or `normal`. The color and the properties of text pass from an element to
 its children, so a window sets them once, on its outermost element.
+
+`letter-spacing` takes `normal`, a length in px, a multiple of the font size in em or a
+`--text-tracking…` token. A spacing in em multiplies the font size of the element it is declared
+on, whichever of the two comes first, and passes to the children as the length it became, as in
+CSS: `letter-spacing: 0.06em` at 13 px is 0.78 px on every child, whatever its own size.
 
 ## Transitions and `@keyframes`
 

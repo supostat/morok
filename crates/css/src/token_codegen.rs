@@ -62,9 +62,11 @@ fn value_type(id: TokenId, schema: &TokenStream) -> TokenStream {
         ValueKind::Length => quote!(#schema::Pixels),
         ValueKind::FontFamilies => quote!(#schema::FontFamilies),
         ValueKind::Leading => quote!(#schema::Leading),
+        ValueKind::Tracking => quote!(#schema::Tracking),
         ValueKind::FontWeight => quote!(#schema::FontWeight),
         ValueKind::Shadow => quote!(#schema::Shadow),
         ValueKind::Duration => quote!(#schema::Milliseconds),
         ValueKind::Easing => quote!(#schema::Easing),
+        ValueKind::Opacity => quote!(#schema::Opacity),
     }
 }

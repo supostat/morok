@@ -2,7 +2,7 @@ use morok_css::{
     CompiledTokens, Diagnostic, SourceFile, TokenId, compile_alternate_tokens, compile_application_tokens,
     compile_tokens,
 };
-use morok_style::{Color, Token};
+use morok_style::{Color, Opacity, Pixels, Token, Tracking};
 
 const KIT_DECLARATIONS: &str = "  --color-bg: #ffffff;\n  --space-1: 4px;\n  --color-text: #000000;";
 
@@ -74,6 +74,32 @@ fn a_token_of_the_application_gets_an_id_after_those_of_the_kit() {
         *tokens.dark.resolve(color(&tokens, "color-chart-2")),
         opaque(47, 184, 156)
     );
+}
+
+#[test]
+fn an_application_file_with_sizes_borders_opacity_and_tracking_compiles() {
+    let kit = kit();
+    let tokens = compiled_application(&format!(
+        "{KIT_DECLARATIONS}\n  --size-row: 44px;\n  --border-hairline: 1px;\n  --opacity-disabled: 0.4;\n  --text-tracking-caps: 0.06em;"
+    ));
+
+    let Some(TokenId::Length(row)) = tokens.id("size-row") else {
+        panic!("`--size-row` is a length token");
+    };
+    let Some(TokenId::Length(hairline)) = tokens.id("border-hairline") else {
+        panic!("`--border-hairline` is a length token");
+    };
+    let Some(TokenId::Opacity(disabled)) = tokens.id("opacity-disabled") else {
+        panic!("`--opacity-disabled` is an opacity token");
+    };
+    let Some(TokenId::Tracking(caps)) = tokens.id("text-tracking-caps") else {
+        panic!("`--text-tracking-caps` is a tracking token");
+    };
+    assert_eq!(row.index(), kit.light.lengths.len());
+    assert_eq!(*tokens.light.resolve(row), Pixels(44.0));
+    assert_eq!(*tokens.dark.resolve(hairline), Pixels(1.0));
+    assert_eq!(*tokens.light.resolve(disabled), Opacity(0.4));
+    assert_eq!(*tokens.dark.resolve(caps), Tracking::Em(0.06));
 }
 
 #[test]

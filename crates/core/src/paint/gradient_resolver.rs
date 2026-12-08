@@ -213,10 +213,12 @@ mod tests {
             lengths: Cow::Borrowed(&[]),
             font_families: Cow::Borrowed(&[]),
             leadings: Cow::Borrowed(&[]),
+            trackings: Cow::Borrowed(&[]),
             font_weights: Cow::Borrowed(&[]),
             shadows: Cow::Borrowed(&[]),
             durations: Cow::Borrowed(&[]),
             easings: Cow::Borrowed(&[]),
+            opacities: Cow::Borrowed(&[]),
         }
     }
 

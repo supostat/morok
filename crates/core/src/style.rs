@@ -8,6 +8,7 @@ pub(crate) mod paint_style;
 pub(crate) mod positioning;
 pub(crate) mod resolved_length;
 pub(crate) mod resolved_length_or_auto;
+pub(crate) mod resolved_opacity;
 pub(crate) mod selector_change;
 pub(crate) mod selector_marker;
 pub(crate) mod selector_target;

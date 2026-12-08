@@ -120,7 +120,7 @@ A rule declares these properties; the compiler refuses any other.
 - `font-weight` takes `normal`, `bold` or a `text-weight-` token
 - `font-style` takes `normal` or `italic`
 - `line-height` takes `normal` or a `text-leading` token
-- `letter-spacing` takes `normal` or a length
+- `letter-spacing` takes `normal`, a length in px or em, or a `text-tracking` token
 - `text-align` takes `start`, `end`, `left`, `right` or `center`
 - `text-decoration` takes `none`, `underline` or `line-through`
 - `text-overflow` takes `clip` or `ellipsis`
@@ -129,7 +129,7 @@ A rule declares these properties; the compiler refuses any other.
 
 ### Effects
 
-- `opacity` takes a number or a percentage
+- `opacity` takes a number, a percentage or an `opacity-` token
 - `transform` takes `none` or a list of `translate()`, `scale()`, `rotate()` and their one-axis forms
 - `transform-origin` takes one or two lengths, percentages or edge keywords
 - `filter` takes `none` or a list of `blur()`, `brightness()`, `contrast()`, `grayscale()`, `saturate()` and `opacity()`
@@ -162,4 +162,4 @@ A rule of a pseudo-element styles a part of its element and declares only what t
 
 ## Token families
 
-The name of a token opens, after `--`, with the prefix of its family: color-, space-, radius-, font-, text-, shadow-, motion-.
+The name of a token opens, after `--`, with the prefix of its family: color-, space-, radius-, size-, border-, opacity-, font-, text-, shadow-, motion-.

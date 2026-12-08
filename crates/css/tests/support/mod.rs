@@ -34,6 +34,25 @@ pub(crate) fn declarations(rule_body: &str) -> Vec<Declaration> {
     style_sheet.rules[0].declarations.to_vec()
 }
 
+/// The tokens of a tokens file that declares `token_declarations` under both color schemes.
+pub(crate) fn tokens_of(token_declarations: &str) -> CompiledTokens {
+    let source = SourceFile::new(
+        "tokens.css",
+        format!(
+            ":root {{ {token_declarations} }}\n@media (prefers-color-scheme: dark) {{ :root {{ {token_declarations} }} }}\n"
+        ),
+    );
+    compile_tokens(&source).unwrap_or_else(|diagnostics| panic!("the tokens compile:\n{diagnostics}"))
+}
+
+/// The declarations a rule body compiles into against `tokens`.
+pub(crate) fn declarations_against(tokens: &CompiledTokens, rule_body: &str) -> Vec<Declaration> {
+    let source = SourceFile::new(STYLESHEET_PATH, format!(".subject {{ {rule_body} }}"));
+    let style_sheet = compile_stylesheets(&[source], tokens)
+        .unwrap_or_else(|diagnostics| panic!("the stylesheet compiles:\n{diagnostics}"));
+    style_sheet.rules[0].declarations.to_vec()
+}
+
 pub(crate) fn length_token(name: &str) -> Token<Pixels> {
     match base_tokens().id(name) {
         Some(TokenId::Length(token)) => token,

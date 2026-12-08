@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use cssparser::{Parser, Token};
 use morok_style::{
-    BackdropFilterFunction, BlendMode, Declaration, FilterFunction, LengthPercentage, TransformFunction,
+    BackdropFilterFunction, BlendMode, Declaration, FilterFunction, LengthPercentage, OpacityValue, TransformFunction,
 };
 
 use crate::compiled_tokens::CompiledTokens;
@@ -11,6 +11,7 @@ use crate::problem::Problem;
 use crate::property::Property;
 use crate::property_syntax::{accepts_keyword, keyword, length, nested, peek};
 use crate::span::Span;
+use crate::token_reference;
 use crate::value_error::{ValueError, ValueResult};
 
 const NONE: &str = "none";
@@ -42,8 +43,8 @@ const VERTICAL_EDGES: [(&str, f32); 3] = [("top", 0.0), ("center", CENTER), ("bo
 pub(crate) const PROPERTIES: &[Property] = &[
     Property {
         name: "opacity",
-        expectation: "a number or a percentage",
-        parse: |_, input| Ok(vec![Declaration::Opacity(unit_amount(input)?)]),
+        expectation: "a number, a percentage or an `opacity-` token",
+        parse: |context, input| Ok(vec![Declaration::Opacity(opacity(context.tokens, input)?)]),
     },
     Property {
         name: "transform",
@@ -151,6 +152,13 @@ fn amount(input: &mut Parser<'_>) -> ValueResult<f32> {
 }
 
 /// A factor between nothing and the whole, as `opacity` and `grayscale()` take it; more is clamped.
+fn opacity(tokens: &CompiledTokens, input: &mut Parser<'_>) -> ValueResult<OpacityValue> {
+    if token_reference::is_ahead(input) {
+        return Ok(OpacityValue::Token(token_reference::parse(tokens, input)?.opacity()?));
+    }
+    Ok(OpacityValue::Number(unit_amount(input)?))
+}
+
 fn unit_amount(input: &mut Parser<'_>) -> ValueResult<f32> {
     Ok(amount(input)?.min(1.0))
 }

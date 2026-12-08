@@ -317,6 +317,7 @@ pub const LIGHT: ::morok_style::Theme = ::morok_style::Theme {
     leadings: ::std::borrow::Cow::Borrowed(
         &[::morok_style::Leading(1.25), ::morok_style::Leading(1.45)],
     ),
+    trackings: ::std::borrow::Cow::Borrowed(&[]),
     font_weights: ::std::borrow::Cow::Borrowed(
         &[
             ::morok_style::FontWeight(400),
@@ -434,6 +435,7 @@ pub const LIGHT: ::morok_style::Theme = ::morok_style::Theme {
             },
         ],
     ),
+    opacities: ::std::borrow::Cow::Borrowed(&[]),
 };
 pub const DARK: ::morok_style::Theme = ::morok_style::Theme {
     colors: ::std::borrow::Cow::Borrowed(
@@ -633,6 +635,7 @@ pub const DARK: ::morok_style::Theme = ::morok_style::Theme {
     leadings: ::std::borrow::Cow::Borrowed(
         &[::morok_style::Leading(1.25), ::morok_style::Leading(1.45)],
     ),
+    trackings: ::std::borrow::Cow::Borrowed(&[]),
     font_weights: ::std::borrow::Cow::Borrowed(
         &[
             ::morok_style::FontWeight(400),
@@ -750,4 +753,5 @@ pub const DARK: ::morok_style::Theme = ::morok_style::Theme {
             },
         ],
     ),
+    opacities: ::std::borrow::Cow::Borrowed(&[]),
 };

@@ -3,6 +3,7 @@ mod support;
 use std::borrow::Cow;
 
 use morok_core::{Corners, ResolvedLength, ResolvedLengthOrAuto, Role, Sides};
+use morok_css::SourceFile;
 use morok_style::{
     Color, ColorValue, Declaration, Display, LengthPercentage, LengthPercentageAuto, LineStyle, Pixels, States,
 };
@@ -478,6 +479,32 @@ fn switching_the_theme_restyles_every_element_against_the_other_table() {
         scene.light_color("color-surface")
     );
     assert_eq!(scene.tree.style(text).paint.color, scene.light_color("color-text"));
+}
+
+#[test]
+fn an_opacity_token_gives_its_value_under_the_theme_of_the_tree() {
+    let tokens = SourceFile::new(
+        "tokens.css",
+        ":root { --opacity-muted: 0.6; }\n@media (prefers-color-scheme: dark) { :root { --opacity-muted: 0.4; } }\n",
+    );
+    let mut scene = Scene::with_tokens(&tokens, ".muted { opacity: var(--opacity-muted); }");
+    let muted = scene.add(scene.root(), Role::Element, &["muted"]);
+    let opacity = |scene: &Scene| scene.tree.style(muted).effects.opacity;
+    scene.frame();
+    assert!(
+        (opacity(&scene) - 0.6).abs() < f32::EPSILON,
+        "light: {}",
+        opacity(&scene)
+    );
+
+    scene.tree.set_theme(scene.dark_theme());
+    scene.frame();
+
+    assert!(
+        (opacity(&scene) - 0.4).abs() < f32::EPSILON,
+        "dark: {}",
+        opacity(&scene)
+    );
 }
 
 #[test]

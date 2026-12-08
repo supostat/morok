@@ -1,7 +1,13 @@
 mod support;
 
-use morok_style::{BackdropFilterFunction, BlendMode, Declaration, FilterFunction, TransformFunction};
-use support::{STYLESHEET_PATH, declarations, fraction, px, px_length, rejected, token, token_length};
+use morok_css::TokenId;
+use morok_style::{
+    BackdropFilterFunction, BlendMode, Declaration, FilterFunction, Opacity, OpacityValue, TransformFunction,
+};
+use support::{
+    STYLESHEET_PATH, declarations, declarations_against, fraction, px, px_length, rejected, token, token_length,
+    tokens_of,
+};
 
 /// A declaration with the one diagnostic it must produce: its message and its column on line 1.
 struct Rejection {
@@ -36,9 +42,32 @@ fn assert_rejected(rejections: &[Rejection]) {
 
 #[test]
 fn an_opacity_is_a_number_or_a_percentage_clamped_to_one() {
-    assert_eq!(declarations("opacity: 0.5;"), [Declaration::Opacity(0.5)]);
-    assert_eq!(declarations("opacity: 40%;"), [Declaration::Opacity(0.4)]);
-    assert_eq!(declarations("opacity: 3;"), [Declaration::Opacity(1.0)]);
+    assert_eq!(
+        declarations("opacity: 0.5;"),
+        [Declaration::Opacity(OpacityValue::Number(0.5))]
+    );
+    assert_eq!(
+        declarations("opacity: 40%;"),
+        [Declaration::Opacity(OpacityValue::Number(0.4))]
+    );
+    assert_eq!(
+        declarations("opacity: 3;"),
+        [Declaration::Opacity(OpacityValue::Number(1.0))]
+    );
+}
+
+#[test]
+fn an_opacity_takes_an_opacity_token() {
+    let tokens = tokens_of("--opacity-muted: 0.6;");
+    let Some(TokenId::Opacity(muted)) = tokens.id("opacity-muted") else {
+        panic!("`--opacity-muted` is an opacity token");
+    };
+
+    assert_eq!(
+        declarations_against(&tokens, "opacity: var(--opacity-muted);"),
+        [Declaration::Opacity(OpacityValue::Token(muted))]
+    );
+    assert_eq!(*tokens.light.resolve(muted), Opacity(0.6));
 }
 
 #[test]
@@ -224,6 +253,11 @@ fn an_angle_outside_degrees_and_a_value_outside_the_grammar_are_errors() {
         Rejection {
             declaration: "opacity: -0.5",
             message: "`opacity` does not support this value",
+            column: 15,
+        },
+        Rejection {
+            declaration: "opacity: var(--space-1)",
+            message: "`--space-1` is a length, not an opacity",
             column: 15,
         },
         Rejection {

@@ -12,6 +12,7 @@ const TOKENS: &str = "--color-ink: #000000; --color-red: #FF0000; \
     --font-code: \"Plain Mono\", monospace; \
     --text-size: 20px; --text-small: 12px; --text-leading-flat: 1; --text-leading-loose: 2; \
     --text-leading-book: 1.45; \
+    --text-tracking-loose: 0.125em; \
     --text-weight-heavy: 800;";
 
 const RED: Color = Color {
@@ -257,6 +258,41 @@ fn letter_spacing_follows_every_character() {
 
     assert_eq!(scene.tree.line_boxes(text), [line(0.0, 0.0, 60.0, 25.0, 19.0)]);
     assert_eq!(glyph_runs(&scene)[0].2, [0.0, 15.0, 30.0, 45.0]);
+}
+
+/// A spacing in em multiplies the font size of the element, whichever of the two is declared
+/// first: 0.125em of 20 px is the 2.5 px of the test above, and of 12 px it is 1.5 px.
+#[test]
+fn letter_spacing_in_em_follows_the_font_size_of_the_element() {
+    let (scene, _, text) = text_in_block(
+        &format!(".spaced {{ letter-spacing: 0.125em; {SIZED} }}"),
+        &["spaced"],
+        "abcd",
+    );
+    let (small, _, _) = text_in_block(
+        ".tracked { font-size: var(--text-small); letter-spacing: var(--text-tracking-loose); }",
+        &["tracked"],
+        "abcd",
+    );
+
+    assert_eq!(scene.tree.line_boxes(text), [line(0.0, 0.0, 60.0, 25.0, 19.0)]);
+    assert_eq!(glyph_runs(&scene)[0].2, [0.0, 15.0, 30.0, 45.0]);
+    assert_eq!(glyph_runs(&small)[0].2, [0.0, 9.0, 18.0, 27.0]);
+}
+
+/// As in CSS, a spacing in em becomes a length where it is declared, and a child with another
+/// font size inherits that length: 2.5 px after characters 7.5 px wide.
+#[test]
+fn a_child_inherits_the_length_a_spacing_in_em_gave_its_parent() {
+    let mut scene = scene(&format!(
+        ".outer {{ letter-spacing: 0.125em; {SIZED} }} .inner {{ font-size: var(--text-small); }}"
+    ));
+    let outer = scene.add(scene.root(), Role::Element, &["outer"]);
+    let inner = scene.add(outer, Role::Element, &["inner"]);
+    scene.add_text(inner, "abcd");
+    scene.frame();
+
+    assert_eq!(glyph_runs(&scene)[0].2, [0.0, 10.0, 20.0, 30.0]);
 }
 
 #[test]
