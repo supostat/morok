@@ -101,6 +101,32 @@ fn an_unreadable_image_keeps_the_box_its_style_gives_it() {
 }
 
 #[test]
+fn a_released_picture_leaves_its_image_the_box_its_style_gives_it() {
+    let (mut scene, row, requested_frames) = hosted_row();
+    let framed = scene.add(row, Role::Image, &["framed"]);
+    let unstyled = scene.add(row, Role::Image, &[]);
+    scene.tree.set_image(framed, PHOTO, None);
+    scene.tree.set_image(unstyled, PHOTO, None);
+    hosted_frame(&mut scene, &requested_frames, ImageStatus::Decoding);
+    let decoding_box = scene.border_box(framed);
+
+    let asked = hosted_frame(&mut scene, &requested_frames, ImageStatus::Released);
+
+    assert_eq!(
+        (scene.border_box(framed), scene.border_box(unstyled).size(), asked),
+        (decoding_box, Size::default(), 0),
+        "a released picture gives its image no size and asks for no frame"
+    );
+    let asked_before = scene.images.times_asked();
+    hosted_frame(&mut scene, &requested_frames, ImageStatus::Decoded(PHOTO_SIZE));
+    assert_eq!(
+        (scene.images.times_asked(), scene.border_box(unstyled).size()),
+        (asked_before, Size::default()),
+        "the host is not asked of a picture it released again"
+    );
+}
+
+#[test]
 fn an_image_outside_the_tree_asks_for_no_frame_and_is_sized_once_it_joins_it() {
     let (mut scene, row, requested_frames) = hosted_row();
     let photo = scene.tree.create(Role::Image);

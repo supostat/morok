@@ -6,8 +6,8 @@ loaded, an icon of the kit, and a canvas the application draws itself.
 ## Images
 
 An application hands the kit the **encoded bytes** of a picture — PNG, JPEG, HEIC or any format
-the system reads — and gets an `ImageId`. The kit decodes off the main thread. The bytes are the
-one way in: the application reads its files itself.
+the system reads — and gets a `Picture`. The kit decodes off the main thread. The bytes are the
+one way in for an encoded picture: the application reads its files itself.
 
 ```rust,no_run
 use morok::components::Image;
@@ -27,8 +27,8 @@ fn main() -> Result<(), RendererError> {
         },
         blur_behind: false,
     };
-    let _window = application.open_window(&options, move |mount| {
-        Image::new(meadow, "A meadow in the morning").mount(mount)
+    let _window = application.open_window(&options, |mount| {
+        Image::new(meadow.id(), "A meadow in the morning").mount(mount)
     });
     application.run();
     Ok(())
@@ -42,12 +42,44 @@ fn main() -> Result<(), RendererError> {
 - While the picture decodes, and when its bytes are no picture, the element is its box alone.
   `Application::image_status` tells which: `ImageStatus::Decoding`, `Unreadable` or
   `Decoded(size)`.
-- An `ImageId` is `Copy`: one picture may be shown by any number of elements, in any window of
-  the application.
+- `Picture::id` gives the `ImageId` an element shows. An `ImageId` is `Copy`: one picture may be
+  shown by any number of elements, in any window of the application.
+
+### Pixels the application made
+
+A picture the application decoded or drew itself — a page of a document, a frame it rendered —
+goes in as `BgraPixels` through `Application::add_pixels`, and is ready at once: no thread, no
+`Decoding`. The pixels are rows from the top with no padding, four bytes each of premultiplied
+blue, green, red and alpha in sRGB; the natural size is the pixel size taken as CSS pixels.
+`BgraPixels::new` panics when a side is zero or the bytes are not `width × height × 4`.
+
+```rust
+use morok::BgraPixels;
+
+/// A square of opaque orange, `side` pixels wide.
+fn orange_square(side: u32) -> BgraPixels {
+    let [blue, green, red, alpha] = [0, 128, 255, 255];
+    BgraPixels::new(side, side, [blue, green, red, alpha].repeat((side * side) as usize))
+}
+```
+
+### Who holds a picture
+
+The kit holds a picture while a `Picture` of it lives. A clone is another handle to the same
+picture; when the last one is dropped the kit lets the picture go: its pixels and its texture
+leave, the texture once the frames that may still read it have finished.
+
+- Drop the `Picture` when the picture leaves the screen: the pages of a long document, the
+  photos a list scrolled past. Keep it in what shows the picture — the state of a page, the item
+  of a list — and it goes with that.
+- An element that still shows the id of a released picture draws no picture from its next frame
+  on, and `Application::image_status` answers `ImageStatus::Released`.
+- Dropping a `Picture` borrows nothing of the application: a handler or an effect may drop one.
 
 The catalog shows a PNG and a JPEG under every `object-fit`, and a drop zone that takes an image
 file from Finder: `crates/catalog/src/pages/images_page.rs`, with the pictures added in
-`crates/catalog/src/gallery.rs`.
+`crates/catalog/src/gallery.rs`. The zone holds the picture of the last drop and lets the one
+before it go.
 
 ## Icons
 

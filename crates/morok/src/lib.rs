@@ -21,8 +21,8 @@ pub use application::Application;
 pub use morok_components as components;
 pub use morok_core as core;
 pub use morok_platform::{
-    Appearance, AtlasStatistics, AtlasUsage, CanvasEncoder, CanvasPainter, CanvasRegion, FrameImage, FrameStatistics,
-    RendererError, RingSector, WindowOptions,
+    Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, FrameImage,
+    FrameStatistics, Picture, RendererError, RingSector, WindowOptions,
 };
 pub use morok_reactive as reactive;
 pub use morok_style as style;

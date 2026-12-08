@@ -21,6 +21,8 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `CanvasEncoder` | What a painter draws one canvas through: fills, the theme, the Metal encoder. | `crates/catalog/src/disk_map_painter.rs` | `crates/platform/src/canvas/canvas_encoder.rs` |
 | `CanvasRegion` | Where a canvas lies on its window, and the scale of its pixels. | — | `crates/platform/src/canvas/canvas_region.rs` |
 | `RingSector` | The part of a ring between two angles, which a painter fills. | `crates/catalog/src/sunburst.rs` | `crates/platform/src/canvas/ring_sector.rs` |
+| `Picture` | A picture the application added, held while a handle to it lives; `id` names it to an image. | `crates/catalog/src/gallery.rs` | `crates/platform/src/media/picture.rs` |
+| `BgraPixels` | The pixels of a picture the application decoded or drew itself, for `Application::add_pixels`. | — | `crates/platform/src/media/bgra_pixels.rs` |
 | `FrameImage` | The pixels of a frame, as `Window::frame_image` gives them. | `crates/catalog/tests/wire_main_path.rs` | `crates/platform/src/frame_image.rs` |
 | `FrameStatistics` | What the frame loop of a window has done, as `Window::frame_statistics` gives it. | — | `crates/platform/src/frame_statistics.rs` |
 | `AtlasStatistics` | The state of the glyph atlases, as `Application::atlas_statistics` gives it. | — | `crates/platform/src/atlas_statistics.rs` |

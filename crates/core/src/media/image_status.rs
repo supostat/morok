@@ -9,4 +9,6 @@ pub enum ImageStatus {
     Unreadable,
     /// The picture is ready, `Size` pixels large.
     Decoded(Size),
+    /// The application let the picture go: the host holds none of it any more.
+    Released,
 }

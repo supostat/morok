@@ -6,14 +6,14 @@ use objc2_core_graphics::{
 };
 use objc2_image_io::CGImageSource;
 
-use crate::media::decoded_image::DecodedImage;
+use crate::media::bgra_pixels::BgraPixels;
 
 const BITS_PER_CHANNEL: usize = 8;
 const BYTES_PER_PIXEL: usize = 4;
 
 /// Decodes an encoded image — PNG, JPEG, HEIC or any other format the system reads — into
 /// premultiplied pixels in sRGB. Returns none for data the system does not read as an image.
-pub(crate) fn decode(encoded: &[u8]) -> Option<DecodedImage> {
+pub(crate) fn decode(encoded: &[u8]) -> Option<BgraPixels> {
     let data = CFData::from_bytes(encoded);
     // SAFETY: no options are passed.
     let source = unsafe { CGImageSource::with_data(&data, None) }?;
@@ -46,9 +46,5 @@ pub(crate) fn decode(encoded: &[u8]) -> Option<DecodedImage> {
         Some(&image),
     );
     drop(context);
-    Some(DecodedImage {
-        width: width as u32,
-        height: height as u32,
-        pixels,
-    })
+    Some(BgraPixels::new(width as u32, height as u32, pixels))
 }

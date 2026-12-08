@@ -11,6 +11,8 @@ chapter gathers what an application meets first.
   to the main thread before it writes a signal.
 - **The windows.** A `Window` closes when it is dropped. The application keeps every window it
   wants on screen.
+- **The pictures.** A picture lives while a `Picture` of it does: the application keeps one for
+  every picture it shows ([Pictures](pictures.md#who-holds-a-picture)).
 - **Nothing that touches a window in the middle of an event.** A handler writes signals. It does
   not open or drop a window and does not switch themes: it hands that to `Application::defer`
   ([An application](application.md#defer-what-a-handler-cannot-do-at-once)).
@@ -33,6 +35,7 @@ chapter gathers what an application meets first.
 | `Application::new` | Called from a thread other than the main one. |
 | `Application::open_window`, `Application::set_themes` | Called while the application tells a handler of an event. |
 | `Application::image_status` | The id names no picture the application added. |
+| `BgraPixels::new` | A side is zero, or the bytes are not `width × height × 4`. |
 | `Window::with_tree`, `Window::frame_image` | The button of the frame closed the window: its surface is gone. |
 | A frame of a window | An effect keeps waking itself: it writes a signal it reads. |
 | A use of a `Signal`, `Memo` or `Effect` | The scope that owned its node was disposed. |
@@ -58,5 +61,7 @@ tokens file: each fails the build with a diagnostic, never the running applicati
 - `Application::new` returns a `RendererError` when Metal cannot give the renderer what it needs.
 - A picture whose bytes no decoder reads shows its box alone; `Application::image_status` answers
   `ImageStatus::Unreadable`.
+- An element that shows a picture the application let go shows its box alone;
+  `Application::image_status` answers `ImageStatus::Released`.
 - A handler that answers `Propagation::Continue` to every event uses none: the event goes on to
   the element around it.

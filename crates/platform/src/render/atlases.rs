@@ -5,7 +5,7 @@ use objc2_core_text::CTFontSymbolicTraits;
 use objc2_metal::{MTLDevice, MTLPixelFormat};
 
 use crate::atlas_statistics::AtlasStatistics;
-use crate::media::decoded_image::DecodedImage;
+use crate::media::bgra_pixels::BgraPixels;
 use crate::media::icon_library::IconLibrary;
 use crate::render::atlas::{Atlas, AtlasEntry};
 use crate::render::atlas_key::AtlasKey;
@@ -148,8 +148,8 @@ impl Atlases {
     /// Where the picture of a small image lies in the color atlas, uploaded when the atlas does
     /// not hold it. Returns none for an image that is too large for the atlas: it gets a
     /// texture of its own.
-    pub(crate) fn image(&mut self, image: ImageId, decoded: &DecodedImage) -> Option<PlacedEntry> {
-        if decoded.width > self.maximum_image_side || decoded.height > self.maximum_image_side {
+    pub(crate) fn image(&mut self, image: ImageId, pixels: &BgraPixels) -> Option<PlacedEntry> {
+        if pixels.width() > self.maximum_image_side || pixels.height() > self.maximum_image_side {
             return None;
         }
         let key = AtlasKey::Image(image);
@@ -157,17 +157,15 @@ impl Atlases {
             return Some(placed);
         }
         let extent = GlyphExtent {
-            width: decoded.width,
-            height: decoded.height,
+            width: pixels.width(),
+            height: pixels.height(),
             left: 0,
             top: 0,
         };
-        self.color
-            .insert(key, extent, &decoded.pixels)
-            .map(|entry| PlacedEntry {
-                atlas: AtlasKind::Color,
-                entry,
-            })
+        self.color.insert(key, extent, pixels.bytes()).map(|entry| PlacedEntry {
+            atlas: AtlasKind::Color,
+            entry,
+        })
     }
 
     fn placed(&mut self, key: &AtlasKey) -> Option<PlacedEntry> {

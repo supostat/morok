@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use morok_core::{CanvasId, ElementId, ImageId, ImageStatus, Point, Rect, Role, Size};
 use morok_platform::{
-    CanvasEncoder, CanvasPainter, FrameImage, OffscreenTarget, Renderer, RendererOptions, RingSector,
+    BgraPixels, CanvasEncoder, CanvasPainter, FrameImage, OffscreenTarget, Picture, Renderer, RendererOptions,
+    RingSector,
 };
 use morok_style::{Color, Token};
 use support::Scene;
@@ -35,13 +36,14 @@ fn renderer() -> &'static Renderer {
 }
 
 /// Hands the image in and waits for the decoder on its thread.
-fn decoded(renderer: &Renderer, encoded: &[u8]) -> (ImageId, Size) {
-    let image = renderer.add_image(encoded.to_vec());
+fn decoded(renderer: &Renderer, encoded: &[u8]) -> (Picture, Size) {
+    let picture = renderer.add_image(encoded.to_vec());
     let started = Instant::now();
     loop {
-        match renderer.image_status(image) {
-            ImageStatus::Decoded(size) => return (image, size),
+        match renderer.image_status(picture.id()) {
+            ImageStatus::Decoded(size) => return (picture, size),
             ImageStatus::Unreadable => panic!("the image is unreadable"),
+            ImageStatus::Released => panic!("the test holds the picture"),
             ImageStatus::Decoding => {
                 assert!(started.elapsed() < DECODING_TIMEOUT, "the image decodes in time");
                 thread::sleep(Duration::from_millis(5));
@@ -83,8 +85,8 @@ fn render_image(renderer: &Renderer, rules: &str, image: ImageId, size: Size) ->
 fn png_jpeg_and_heic_decode_on_a_thread_of_their_own_to_the_same_size() {
     let renderer = renderer();
     for encoded in [SKY_PNG, SKY_JPEG, SKY_HEIC] {
-        let image = renderer.add_image(encoded.to_vec());
-        let handed_in = renderer.image_status(image);
+        let picture = renderer.add_image(encoded.to_vec());
+        let handed_in = renderer.image_status(picture.id());
         assert!(
             matches!(handed_in, ImageStatus::Decoding | ImageStatus::Decoded(_)),
             "the image is taken without waiting: {handed_in:?}"
@@ -97,23 +99,23 @@ fn png_jpeg_and_heic_decode_on_a_thread_of_their_own_to_the_same_size() {
 #[test]
 fn data_that_is_no_image_is_reported_unreadable() {
     let renderer = renderer();
-    let image = renderer.add_image(b"not an image".to_vec());
+    let picture = renderer.add_image(b"not an image".to_vec());
     let started = Instant::now();
-    while renderer.image_status(image) == ImageStatus::Decoding {
+    while renderer.image_status(picture.id()) == ImageStatus::Decoding {
         assert!(started.elapsed() < DECODING_TIMEOUT, "the decoder gives up in time");
         thread::sleep(Duration::from_millis(5));
     }
-    assert_eq!(renderer.image_status(image), ImageStatus::Unreadable);
+    assert_eq!(renderer.image_status(picture.id()), ImageStatus::Unreadable);
 }
 
 #[test]
 fn an_image_filling_a_box_of_its_own_size_shows_its_pixels() {
     let renderer = renderer();
-    let (image, size) = decoded(renderer, SKY_PNG);
+    let (picture, size) = decoded(renderer, SKY_PNG);
     let frame = render_image(
         renderer,
         ".picture { position: absolute; left: 20px; top: 10px; width: 64px; height: 48px; }",
-        image,
+        picture.id(),
         size,
     );
 
@@ -124,17 +126,17 @@ fn an_image_filling_a_box_of_its_own_size_shows_its_pixels() {
 #[test]
 fn contain_leaves_the_sides_of_a_wider_box_clear_and_cover_fills_them() {
     let renderer = renderer();
-    let (image, size) = decoded(renderer, SKY_JPEG);
+    let (picture, size) = decoded(renderer, SKY_JPEG);
     let contained = render_image(
         renderer,
         ".picture { position: absolute; left: 20px; top: 10px; width: 128px; height: 48px; object-fit: contain; }",
-        image,
+        picture.id(),
         size,
     );
     let covered = render_image(
         renderer,
         ".picture { position: absolute; left: 20px; top: 10px; width: 128px; height: 48px; object-fit: cover; }",
-        image,
+        picture.id(),
         size,
     );
 
@@ -148,7 +150,7 @@ fn contain_leaves_the_sides_of_a_wider_box_clear_and_cover_fills_them() {
 #[test]
 fn an_image_without_pixels_yet_shows_its_box_alone() {
     let renderer = renderer();
-    let image = renderer.add_image(FIELD_PNG.to_vec());
+    let picture = renderer.add_image(FIELD_PNG.to_vec());
     let mut scene = Scene::new(
         ".picture { position: absolute; left: 20px; top: 10px; width: 64px; height: 48px; \
          background-color: var(--color-red); }",
@@ -161,11 +163,164 @@ fn an_image_without_pixels_yet_shows_its_box_alone() {
     scene.add_classes(element, &["picture"]);
     let root = scene.root();
     scene.tree.append_child(root, element);
-    scene.tree.set_image(element, image, None);
+    scene.tree.set_image(element, picture.id(), None);
 
     let frame = scene.render(renderer, 1.0);
 
     assert_eq!(frame.pixel(52, 34), [255, 0, 0, 255]);
+}
+
+/// A scene of one image element styled by `rules` on a 200 by 120 surface, showing no picture
+/// yet.
+fn scene_of_one_image(rules: &str) -> (Scene, ElementId) {
+    let mut scene = Scene::new(
+        rules,
+        Size {
+            width: 200.0,
+            height: 120.0,
+        },
+    );
+    let element = scene.tree.create(Role::Image);
+    scene.add_classes(element, &["picture"]);
+    let root = scene.root();
+    scene.tree.append_child(root, element);
+    (scene, element)
+}
+
+/// 32 by 24 pixels: opaque green on the left half, red at half coverage on the right.
+fn green_and_faint_red_halves() -> BgraPixels {
+    let mut bytes = Vec::with_capacity(32 * 24 * 4);
+    for _row in 0..24 {
+        for column in 0..32 {
+            let blue_green_red_alpha = if column < 16 {
+                [0, 160, 0, 255]
+            } else {
+                [0, 0, 128, 128]
+            };
+            bytes.extend_from_slice(&blue_green_red_alpha);
+        }
+    }
+    BgraPixels::new(32, 24, bytes)
+}
+
+#[test]
+fn pixels_handed_in_decoded_are_ready_at_once_and_show_as_given() {
+    let renderer = renderer();
+    let picture = renderer.add_pixels(green_and_faint_red_halves());
+    let size = Size {
+        width: 32.0,
+        height: 24.0,
+    };
+
+    assert_eq!(renderer.image_status(picture.id()), ImageStatus::Decoded(size));
+    let frame = render_image(
+        renderer,
+        ".picture { position: absolute; left: 20px; top: 10px; width: 32px; height: 24px; }",
+        picture.id(),
+        size,
+    );
+
+    assert_eq!(frame.pixel(28, 22), [0, 160, 0, 255], "the left half: opaque green");
+    assert_eq!(
+        frame.pixel(44, 22),
+        [128, 0, 0, 128],
+        "the right half: red at half coverage, premultiplied"
+    );
+    assert_eq!(frame.pixel(10, 10), CLEAR);
+}
+
+#[test]
+#[should_panic(expected = "take 2 × 2 × 4 bytes, not 15")]
+fn pixels_whose_bytes_do_not_fill_their_rows_are_refused() {
+    BgraPixels::new(2, 2, vec![0; 15]);
+}
+
+#[test]
+#[should_panic(expected = "have no pixel")]
+fn pixels_with_a_side_of_zero_are_refused() {
+    BgraPixels::new(0, 2, Vec::new());
+}
+
+#[test]
+fn a_released_picture_is_reported_released_and_its_image_shows_its_box_alone() {
+    let renderer = renderer();
+    let (picture, size) = decoded(renderer, SKY_PNG);
+    let (mut scene, element) = scene_of_one_image(
+        ".picture { position: absolute; left: 20px; top: 10px; width: 64px; height: 48px; \
+         background-color: var(--color-red); }",
+    );
+    scene.tree.set_image(element, picture.id(), Some(size));
+    let image = picture.id();
+    let held = picture.clone();
+
+    drop(picture);
+    let while_a_clone_holds_it = (renderer.image_status(image), scene.render(renderer, 1.0).pixel(52, 34));
+    drop(held);
+    let released = (renderer.image_status(image), scene.render(renderer, 1.0).pixel(52, 34));
+
+    assert_eq!(while_a_clone_holds_it.0, ImageStatus::Decoded(SKY_SIZE));
+    assert_ne!(while_a_clone_holds_it.1, [255, 0, 0, 255], "the picture covers its box");
+    assert_eq!(
+        released,
+        (ImageStatus::Released, [255, 0, 0, 255]),
+        "the last handle dropped, the image is its box alone"
+    );
+}
+
+#[test]
+fn a_picture_released_while_it_decodes_stays_released() {
+    let renderer = renderer();
+    let released = renderer.add_image(FIELD_PNG.to_vec()).id();
+    let (_decoded_beside_it, _) = decoded(renderer, FIELD_PNG);
+    thread::sleep(Duration::from_millis(50));
+
+    assert_eq!(
+        renderer.image_status(released),
+        ImageStatus::Released,
+        "a decoder that finishes after the release drops what it decoded"
+    );
+}
+
+#[test]
+fn the_texture_of_a_released_picture_leaves_once_every_renderer_that_drew_it_finished() {
+    let renderer = Renderer::new().expect("this Mac runs Metal 4");
+    let (picture, size) = decoded(&renderer, FIELD_PNG);
+    let (mut scene, element) =
+        scene_of_one_image(".picture { position: absolute; left: 0; top: 0; width: 128px; height: 96px; }");
+    scene.tree.set_image(element, picture.id(), Some(size));
+    scene.frame();
+    let viewport = Size {
+        width: 200.0,
+        height: 120.0,
+    };
+    let mut first = OffscreenTarget::new(&renderer, viewport, 1.0);
+    let mut second = OffscreenTarget::new(&renderer, viewport, 1.0);
+    let mut dropped_after_drawing = OffscreenTarget::new(&renderer, viewport, 1.0);
+    first.draw(scene.tree.display_list(), scene.tree.theme());
+    second.draw(scene.tree.display_list(), scene.tree.theme());
+    dropped_after_drawing.draw(scene.tree.display_list(), scene.tree.theme());
+    drop(dropped_after_drawing);
+    let drawn = renderer.image_statistics();
+
+    drop(picture);
+    let released = renderer.image_statistics();
+    first.wait_until_drawn();
+    second.wait_until_drawn();
+    first.draw(scene.tree.display_list(), scene.tree.theme());
+    first.wait_until_drawn();
+    let finished = renderer.image_statistics();
+
+    assert_eq!(
+        (drawn.uploads, drawn.texture_bytes),
+        (1, FIELD_BYTES),
+        "three renderers draw one texture"
+    );
+    assert_eq!(released.texture_bytes, 0, "the released picture holds no texture");
+    assert_eq!(
+        (finished.texture_bytes, finished.retired_bytes, finished.uploads),
+        (0, 0, 1),
+        "the texture let go leaves once every renderer finished the frames that drew it"
+    );
 }
 
 #[test]
@@ -196,17 +351,17 @@ fn large_images_are_dropped_from_their_textures_at_the_byte_budget_and_uploaded_
         },
         1.0,
     );
-    let mut show = |(image, size): (ImageId, Size)| {
-        scene.tree.set_image(element, image, Some(size));
+    let mut show = |(picture, size): &(Picture, Size)| {
+        scene.tree.set_image(element, picture.id(), Some(*size));
         scene.frame();
         target.render(scene.tree.display_list(), scene.tree.theme());
     };
 
-    show(first);
+    show(&first);
     let after_first = renderer.image_statistics();
-    show(second);
+    show(&second);
     let after_second = renderer.image_statistics();
-    show(first);
+    show(&first);
     let after_third = renderer.image_statistics();
 
     assert_eq!((after_first.uploads, after_first.evictions), (1, 0));

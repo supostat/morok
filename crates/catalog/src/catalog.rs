@@ -1,9 +1,9 @@
 use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
 
-use morok::core::{ImageId, Size};
+use morok::core::Size;
 use morok::reactive::Signal;
-use morok::{Appearance, Application, RendererError, Styles, Window, WindowOptions};
+use morok::{Appearance, Application, Picture, RendererError, Styles, Window, WindowOptions};
 
 use crate::catalog_window;
 use crate::disk_map::DiskMap;
@@ -64,7 +64,7 @@ impl CatalogLink {
     }
 
     /// Adds a picture to the application of the catalog; none once the catalog has closed.
-    fn add_image(&self, encoded: Vec<u8>) -> Option<ImageId> {
+    fn add_image(&self, encoded: Vec<u8>) -> Option<Picture> {
         self.shared
             .upgrade()
             .map(|shared| shared.application.add_image(encoded))

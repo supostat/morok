@@ -9,7 +9,7 @@ use morok::core::accesskit::{NodeId, Role as AccessibleRole};
 use morok::core::{ElementId, ImageId, ImageStatus, Rect, Size};
 use morok::reactive::Signal;
 use morok::style::{Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
-use morok::{Application, FrameImage, Styles, Window, WindowOptions};
+use morok::{Application, BgraPixels, FrameImage, Picture, Styles, Window, WindowOptions};
 use support::Expectations;
 
 const RED_PNG: &[u8] = include_bytes!("images/red.png");
@@ -25,6 +25,9 @@ const BLUE_SIZE: Size = Size {
 };
 const RED: [u8; 3] = [210, 60, 50];
 const BLUE: [u8; 3] = [40, 90, 200];
+const GREEN: [u8; 3] = [40, 160, 60];
+/// The side of the square of green pixels the application hands in decoded.
+const GREEN_SIDE: u32 = 20;
 /// How far a channel of a pixel may stray from the color of the picture: the JPEG is lossy.
 const COLOR_TOLERANCE: u8 = 12;
 /// The box the style of the test gives the unreadable picture.
@@ -48,6 +51,7 @@ struct Built {
     /// The image whose signal is written the blue picture once the window is on screen.
     second: ElementId,
     broken: ElementId,
+    green: ElementId,
 }
 
 struct Stage {
@@ -55,20 +59,26 @@ struct Stage {
     window: Window,
     expectations: Expectations,
     built: Built,
-    red: ImageId,
-    unreadable: ImageId,
+    red: Picture,
+    unreadable: Picture,
+    /// The picture handed in decoded; the test lets it go.
+    green: Option<Picture>,
+    /// The picture the second image is written once the window is on screen.
+    blue: Option<Picture>,
     second_picture: Signal<ImageId>,
 }
 
 impl Stage {
-    /// Adds the red PNG and the unreadable bytes, and opens a window on three images: the red
-    /// picture, a second image that shows the red picture until the test writes it another,
-    /// and the unreadable picture in a box its inline style gives it.
+    /// Adds the red PNG, the unreadable bytes and green pixels, and opens a window on four
+    /// images: the red picture, a second image that shows the red picture until the test
+    /// writes it another, the unreadable picture in a box its inline style gives it, and the
+    /// green pixels.
     fn open() -> Self {
         let application = Application::new(Styles::of_kit()).expect("this Mac runs Metal 4");
         let red = application.add_image(RED_PNG.to_vec());
         let unreadable = application.add_image(UNREADABLE.to_vec());
-        let second_picture = application.update(|runtime| runtime.signal(red));
+        let green = application.add_pixels(green_square());
+        let second_picture = application.update(|runtime| runtime.signal(red.id()));
         let options = WindowOptions {
             title: String::from("morok: images"),
             content_size: CONTENT_SIZE,
@@ -76,15 +86,21 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let red = Image::new(red, "Red block").mount(mount);
+            let red = Image::new(red.id(), "Red block").mount(mount);
             let second = Image::new(second_picture, "Second block").mount(mount);
-            let broken = Image::new(unreadable, "Broken picture").mount(mount);
+            let broken = Image::new(unreadable.id(), "Broken picture").mount(mount);
             mount
                 .build(broken)
                 .inline(Declaration::Width(pixels(BROKEN_BOX.width)))
                 .inline(Declaration::Height(pixels(BROKEN_BOX.height)));
-            built = Some(Built { red, second, broken });
-            mount.element().child(red).child(second).child(broken).id()
+            let green = Image::new(green.id(), "Green block").mount(mount);
+            built = Some(Built {
+                red,
+                second,
+                broken,
+                green,
+            });
+            mount.element().child(red).child(second).child(broken).child(green).id()
         });
         Self {
             application,
@@ -93,6 +109,8 @@ impl Stage {
             built: built.expect("the window mounted its root component"),
             red,
             unreadable,
+            green: Some(green),
+            blue: None,
             second_picture,
         }
     }
@@ -125,7 +143,10 @@ impl Stage {
     }
 
     fn the_application_reads_the_status_of_every_picture(&mut self) {
-        let statuses = [self.settled_status(self.red), self.settled_status(self.unreadable)];
+        let statuses = [
+            self.settled_status(self.red.id()),
+            self.settled_status(self.unreadable.id()),
+        ];
         self.expectations.expect(
             statuses == [ImageStatus::Decoded(RED_SIZE), ImageStatus::Unreadable],
             "the PNG decodes at its size and the bytes that are no picture are unreadable",
@@ -180,8 +201,9 @@ impl Stage {
     fn a_picture_added_while_the_window_shows_takes_its_size_once_decoded(&mut self) {
         let blue = self.application.add_image(BLUE_JPEG.to_vec());
         self.application
-            .update(|runtime| runtime.set(self.second_picture, blue));
-        let status = self.settled_status(blue);
+            .update(|runtime| runtime.set(self.second_picture, blue.id()));
+        let status = self.settled_status(blue.id());
+        self.blue = Some(blue);
         self.application.run_for(SETTLING);
         let second_box = self.border_box(self.built.second);
         self.expectations.expect(
@@ -196,6 +218,54 @@ impl Stage {
             &format!("{shown:?}"),
         );
     }
+
+    fn a_picture_shows_while_its_owner_holds_it_and_goes_with_the_last_handle(&mut self) {
+        let green = self.green.take().expect("the stage holds the green picture");
+        let image = green.id();
+        let size = Size {
+            width: GREEN_SIDE as f32,
+            height: GREEN_SIDE as f32,
+        };
+        let green_box = self.border_box(self.built.green);
+        let held = (
+            self.application.image_status(image),
+            self.color_in_the_middle_of(&self.window.frame_image(), self.built.green),
+        );
+        self.expectations.expect(
+            held.0 == ImageStatus::Decoded(size) && green_box.size() == size && is_close_to(held.1, GREEN),
+            "pixels the application hands in decoded are ready at once and show at their size",
+            &format!("{held:?}, {green_box:?}"),
+        );
+
+        let clone = green.clone();
+        drop(green);
+        self.application.run_for(SETTLING);
+        let held_by_a_clone = self.color_in_the_middle_of(&self.window.frame_image(), self.built.green);
+        self.expectations.expect(
+            is_close_to(held_by_a_clone, GREEN),
+            "the picture shows while a clone of its handle lives",
+            &format!("{held_by_a_clone:?}"),
+        );
+
+        drop(clone);
+        self.application.run_for(SETTLING);
+        let released = (
+            self.application.image_status(image),
+            self.color_in_the_middle_of(&self.window.frame_image(), self.built.green),
+        );
+        self.expectations.expect(
+            released.0 == ImageStatus::Released && !is_close_to(released.1, GREEN),
+            "the last handle dropped, the picture is released and its image shows its box alone",
+            &format!("{released:?}"),
+        );
+    }
+}
+
+/// A square of opaque green, premultiplied in the order blue, green, red, alpha.
+fn green_square() -> BgraPixels {
+    let [red, green, blue] = GREEN;
+    let pixel_count = (GREEN_SIDE * GREEN_SIDE) as usize;
+    BgraPixels::new(GREEN_SIDE, GREEN_SIDE, [blue, green, red, 255].repeat(pixel_count))
 }
 
 fn pixels(length: f32) -> LengthPercentageAuto {
@@ -220,6 +290,7 @@ fn main() -> ExitCode {
     stage.a_decoded_picture_shows_at_its_natural_size();
     stage.an_unreadable_picture_leaves_its_box_and_its_name();
     stage.a_picture_added_while_the_window_shows_takes_its_size_once_decoded();
+    stage.a_picture_shows_while_its_owner_holds_it_and_goes_with_the_last_handle();
 
     stage.expectations.report("images")
 }

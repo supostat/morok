@@ -45,10 +45,12 @@ impl MorokSide {
                 .expect("the icons of a suite are SVG the kit reads");
             scene.tree_mut().set_icon(element, id);
         }
+        let mut pictures_of_the_case = Vec::new();
         for (element, image) in scene.images().to_vec() {
-            let id = self.renderer.add_image(image.encoded.to_vec());
-            scene.tree_mut().set_image(element, id, None);
-            self.wait_for_decoder(id);
+            let picture = self.renderer.add_image(image.encoded.to_vec());
+            scene.tree_mut().set_image(element, picture.id(), None);
+            self.wait_for_decoder(picture.id());
+            pictures_of_the_case.push(picture);
         }
         scene.frame(case.viewport, &mut self.text_shaper, &self.renderer, Duration::ZERO);
         if let Moment::InMotion { change, after } = case.moment {

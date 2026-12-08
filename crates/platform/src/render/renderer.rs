@@ -14,10 +14,13 @@ use morok_core::{IconId, ImageId, ImageStatus, ImageStatuses, Size};
 
 use crate::atlas_statistics::AtlasStatistics;
 use crate::image_statistics::ImageStatistics;
+use crate::media::bgra_pixels::BgraPixels;
 use crate::media::icon_library::IconLibrary;
 use crate::media::image_store::{ImageState, ImageStore};
 use crate::media::image_textures::ImageTextures;
+use crate::media::picture::Picture;
 use crate::render::atlases::Atlases;
+use crate::render::frame_clocks::FrameClocks;
 use crate::renderer_error::RendererError;
 use crate::renderer_options::RendererOptions;
 
@@ -61,6 +64,7 @@ pub struct Renderer {
     icons: Arc<Mutex<IconLibrary>>,
     images: Arc<Mutex<ImageStore>>,
     image_textures: Arc<Mutex<ImageTextures>>,
+    frame_clocks: FrameClocks,
 }
 
 impl Renderer {
@@ -131,11 +135,17 @@ impl Renderer {
                 )?,
             )
         };
+        let frame_clocks = FrameClocks::default();
         Ok(Self {
             glyph_atlases: Arc::new(Mutex::new(Atlases::new(&device, options))),
             icons: Arc::new(Mutex::new(IconLibrary::default())),
             images: Arc::new(Mutex::new(ImageStore::default())),
-            image_textures: Arc::new(Mutex::new(ImageTextures::new(&device, options.image_byte_budget))),
+            image_textures: Arc::new(Mutex::new(ImageTextures::new(
+                &device,
+                options.image_byte_budget,
+                frame_clocks.clone(),
+            ))),
+            frame_clocks,
             device,
             queue,
             rect_pipeline,
@@ -156,20 +166,33 @@ impl Renderer {
 
     /// Takes an encoded image — PNG, JPEG, HEIC or any format the system reads — and decodes
     /// it on a thread of its own; [`image_status`](Self::image_status) tells when it is ready.
-    pub fn add_image(&self, encoded: Vec<u8>) -> ImageId {
-        self.images().add(encoded)
+    /// The renderer holds the picture while the [`Picture`] returned, or a clone of it, lives.
+    pub fn add_image(&self, encoded: Vec<u8>) -> Picture {
+        Picture::new(self.clone(), self.images().add(encoded))
+    }
+
+    /// Takes the pixels of a picture decoded already: it is ready at once, its natural size
+    /// its pixels taken as CSS pixels. The renderer holds the picture while the [`Picture`]
+    /// returned, or a clone of it, lives.
+    pub fn add_pixels(&self, pixels: BgraPixels) -> Picture {
+        Picture::new(self.clone(), self.images().add_decoded(pixels))
     }
 
     /// # Panics
     ///
     /// When the renderer never gave out the id.
     pub fn image_status(&self, image: ImageId) -> ImageStatus {
-        match self.images().state(image).expect("the renderer gave the image id out") {
+        let images = self.images();
+        let Some(state) = images.state(image) else {
+            assert!(images.gave_out(image), "the renderer gave the image id {image:?} out");
+            return ImageStatus::Released;
+        };
+        match state {
             ImageState::Decoding => ImageStatus::Decoding,
             ImageState::Unreadable => ImageStatus::Unreadable,
-            ImageState::Decoded(decoded) => ImageStatus::Decoded(Size {
-                width: decoded.width as f32,
-                height: decoded.height as f32,
+            ImageState::Decoded(pixels) => ImageStatus::Decoded(Size {
+                width: pixels.width() as f32,
+                height: pixels.height() as f32,
             }),
         }
     }
@@ -179,9 +202,21 @@ impl Renderer {
         let textures = self.image_textures();
         ImageStatistics {
             texture_bytes: textures.bytes(),
+            retired_bytes: textures.retired_bytes(),
             uploads: textures.uploads(),
             evictions: textures.evictions(),
         }
+    }
+
+    /// Forgets the picture: the last handle to it is gone.
+    pub(crate) fn release_image(&self, image: ImageId) {
+        self.images().release(image);
+        self.image_textures().release(image);
+    }
+
+    /// The clocks of the frame renderers that draw with this renderer.
+    pub(crate) fn frame_clocks(&self) -> &FrameClocks {
+        &self.frame_clocks
     }
 
     pub(crate) fn icons(&self) -> MutexGuard<'_, IconLibrary> {

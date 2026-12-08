@@ -238,8 +238,8 @@ impl FrameEncoding<'_> {
         if pixels.is_empty() {
             return;
         }
-        let texels_per_pixel_x = decoded.width as f32 / dest.width;
-        let texels_per_pixel_y = decoded.height as f32 / dest.height;
+        let texels_per_pixel_x = decoded.width() as f32 / dest.width;
+        let texels_per_pixel_y = decoded.height() as f32 / dest.height;
         let (source, origin) = match self.glyph_atlases.image(image, &decoded) {
             Some(placed) => (
                 PictureSource::AtlasPage {

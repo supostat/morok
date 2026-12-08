@@ -508,10 +508,10 @@ impl ElementTree {
     }
 
     /// Gives every image the tree shows without a size the natural size its host has learnt:
-    /// `status_of` tells how far the host has come with a picture. An unreadable picture leaves
-    /// its element the box it has. While a picture an element of the tree shows decodes, the
-    /// tree asks for the next frame. It runs between the style stage and the layout stage: the
-    /// frame the style stage began is the one a decoding picture asks to follow.
+    /// `status_of` tells how far the host has come with a picture. An unreadable or a released
+    /// picture leaves its element the box it has. While a picture an element of the tree shows
+    /// decodes, the tree asks for the next frame. It runs between the style stage and the layout
+    /// stage: the frame the style stage began is the one a decoding picture asks to follow.
     pub(crate) fn size_images(&mut self, mut status_of: impl FnMut(ImageId) -> ImageStatus) {
         let mut awaiting = mem::take(&mut self.images_awaiting_size);
         let mut shows_a_decoding_image = false;
@@ -528,7 +528,7 @@ impl ElementTree {
                     shows_a_decoding_image |= self.elements[element].is_attached;
                     true
                 }
-                ImageStatus::Unreadable => false,
+                ImageStatus::Unreadable | ImageStatus::Released => false,
                 ImageStatus::Decoded(natural_size) => {
                     self.set_image(element, image, Some(natural_size));
                     false

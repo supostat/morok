@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use morok_components::view::{Mount, Surfaces};
 use morok_core::{ElementId, ImageId, ImageStatus};
-use morok_platform::{Appearance, AtlasStatistics, CanvasPainter, PasteboardClipboard, RendererError, WindowOptions};
+use morok_platform::{
+    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, PasteboardClipboard, Picture, RendererError, WindowOptions,
+};
 use morok_reactive::Runtime;
 use morok_style::Theme;
 
@@ -127,14 +129,23 @@ impl Application {
     }
 
     /// Takes an encoded picture — PNG, JPEG, HEIC or any format the system reads — and decodes
-    /// it off the main thread. An [`Image`](morok_components::Image) shows it by the id: at the
+    /// it off the main thread. An [`Image`](morok_components::Image) shows it by its id: at the
     /// size of its box while it decodes, then at its natural size unless its style sizes it.
-    /// The bytes are the one way in: the application reads the files itself.
-    pub fn add_image(&self, encoded: Vec<u8>) -> ImageId {
+    /// The application reads the files itself, and holds the picture while the [`Picture`]
+    /// returned, or a clone of it, lives.
+    pub fn add_image(&self, encoded: Vec<u8>) -> Picture {
         self.platform.renderer().add_image(encoded)
     }
 
-    /// How far the decoder has come with a picture the application added.
+    /// Takes a picture the application decoded or drew itself, ready at once: its natural size
+    /// is its pixels taken as CSS pixels. The application holds the picture while the
+    /// [`Picture`] returned, or a clone of it, lives.
+    pub fn add_pixels(&self, pixels: BgraPixels) -> Picture {
+        self.platform.renderer().add_pixels(pixels)
+    }
+
+    /// How far the decoder has come with a picture the application added, or whether the
+    /// application let it go.
     ///
     /// # Panics
     ///

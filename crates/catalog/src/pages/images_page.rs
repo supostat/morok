@@ -1,9 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use morok::Picture;
 use morok::components::Image;
 use morok::components::view::{ElementEvent, Mount, Surfaces};
-use morok::core::{DragEventKind, DragReach, DragStart, ElementId, ImageId, Payload, PayloadType, Propagation};
+use morok::core::{DragEventKind, DragReach, DragStart, ElementId, Payload, PayloadType, Propagation};
 use morok::reactive::{Runtime, Signal};
 use morok::style::Class;
 
@@ -23,11 +24,11 @@ const FITS: [(&str, Class); 5] = [
 /// The largest file the drop zone reads: a larger one is no picture worth stalling a frame on.
 const LARGEST_DROPPED_FILE: u64 = 32 * 1024 * 1024;
 
-/// A picture dropped on the zone: the image the application shows it by, its name, and the
+/// A picture dropped on the zone, held while the zone shows it: the picture, its name, and the
 /// file it was read from when it came from one.
 #[derive(Clone, Debug, PartialEq)]
 struct DroppedPicture {
-    image: ImageId,
+    picture: Picture,
     label: String,
     file: Option<PathBuf>,
 }
@@ -159,17 +160,17 @@ fn drop_zone(mount: &mut Mount<'_>, gallery: Gallery) -> ElementId {
         })
         .for_each(
             dropped,
-            |picture| picture.image,
-            |mount, picture| Image::new(picture.image, picture.label.clone()).mount(mount),
+            |dropped| dropped.picture.id(),
+            |mount, dropped| Image::new(dropped.picture.id(), dropped.label.clone()).mount(mount),
         )
         .id();
     let said = readout(mount, said);
     column(mount, &[zone, said])
 }
 
-/// Shows what a drop on the zone carries: a picture of the catalog by the image the
-/// application already shows it by, an image file by what the application decodes of it.
-/// Says what keeps the zone from reading a file.
+/// Shows what a drop on the zone carries: a picture of the catalog as the gallery holds it, an
+/// image file by what the application decodes of it. The picture the zone showed before goes
+/// with its last holder. Says what keeps the zone from reading a file.
 fn take_drop(
     runtime: &mut Runtime<Surfaces>,
     gallery: &Gallery,
@@ -179,7 +180,7 @@ fn take_drop(
 ) {
     if let Some(picture) = GalleryPicture::carried_by(payload) {
         let shown = DroppedPicture {
-            image: gallery.image(picture),
+            picture: gallery.picture(picture).clone(),
             label: picture.label().to_owned(),
             file: None,
         };
@@ -192,9 +193,9 @@ fn take_drop(
     };
     match read_picture(file) {
         Ok(encoded) => {
-            if let Some(image) = gallery.add_dropped(encoded) {
+            if let Some(picture) = gallery.add_dropped(encoded) {
                 let shown = DroppedPicture {
-                    image,
+                    picture,
                     label: file_name(file),
                     file: Some(file.clone()),
                 };

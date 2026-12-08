@@ -44,6 +44,8 @@ pub use focused_text::FocusedText;
 pub use frame_image::FrameImage;
 pub use frame_statistics::FrameStatistics;
 pub use image_statistics::ImageStatistics;
+pub use media::bgra_pixels::BgraPixels;
+pub use media::picture::Picture;
 pub use overlay::overlay_id::OverlayId;
 pub use overlay::overlay_request::OverlayRequest;
 pub use pasteboard_clipboard::PasteboardClipboard;

@@ -1,5 +1,6 @@
 use std::fmt::{self, Debug, Formatter};
 use std::ptr::NonNull;
+use std::sync::Arc;
 
 use morok_core::DisplayList;
 use morok_style::Theme;
@@ -7,13 +8,13 @@ use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
 use objc2_metal::{
     MTL4CommandBuffer, MTL4CommandQueue, MTL4RenderPassDescriptor, MTLAllocation, MTLClearColor, MTLDevice,
-    MTLDrawable, MTLEvent, MTLLoadAction, MTLResidencySet, MTLResidencySetDescriptor, MTLSharedEvent, MTLStoreAction,
-    MTLTexture,
+    MTLDrawable, MTLLoadAction, MTLResidencySet, MTLResidencySetDescriptor, MTLStoreAction, MTLTexture,
 };
 
 use crate::canvas::canvas_painter::CanvasPainter;
 use crate::render::atlas_kind::AtlasKind;
 use crate::render::display_list_encoder::{DisplayListEncoder, MediaSources};
+use crate::render::frame_clock::FrameClock;
 use crate::render::frame_execution::{FrameExecution, OpenGroup, Target};
 use crate::render::frame_resources::FrameResources;
 use crate::render::renderer::Renderer;
@@ -26,9 +27,6 @@ const TRANSPARENT: MTLClearColor = MTLClearColor {
     blue: 0.0,
     alpha: 0.0,
 };
-/// A GPU that has not finished a frame of boxes after this long is not going to.
-const FRAME_TIMEOUT_MILLISECONDS: u64 = 10_000;
-
 /// Draws display lists into the textures of one surface.
 ///
 /// The GPU reads the buffers of a frame after the frame was handed over, so the renderer
@@ -47,9 +45,9 @@ pub(crate) struct FrameRenderer {
     /// How many pages of each atlas the residency set already holds.
     resident_mask_pages: usize,
     resident_color_pages: usize,
-    /// Takes the number of every frame the GPU finished.
-    finished_frames: Retained<ProtocolObject<dyn MTLSharedEvent>>,
-    submitted_frames: u64,
+    /// How far the GPU has come with the frames of this renderer; the renderer it draws with
+    /// knows it too, to let a texture go only once these frames finished.
+    clock: Arc<FrameClock>,
     /// Scratch space of the execution of a frame.
     targets: Vec<Target>,
     open_groups: Vec<OpenGroup>,
@@ -76,6 +74,8 @@ impl FrameRenderer {
         attachment.setLoadAction(MTLLoadAction::Clear);
         attachment.setStoreAction(MTLStoreAction::Store);
         attachment.setClearColor(TRANSPARENT);
+        let clock = Arc::new(FrameClock::new(device));
+        renderer.frame_clocks().register(&clock);
         Self {
             renderer: renderer.clone(),
             encoder: DisplayListEncoder::default(),
@@ -86,8 +86,7 @@ impl FrameRenderer {
             residency_set,
             resident_mask_pages: 0,
             resident_color_pages: 0,
-            finished_frames: device.newSharedEvent().expect("Metal creates a shared event"),
-            submitted_frames: 0,
+            clock,
             targets: Vec::new(),
             open_groups: Vec::new(),
             canvas_painter: None,
@@ -119,7 +118,7 @@ impl FrameRenderer {
     ) {
         let position = self.next_frame_resources;
         self.next_frame_resources = (position + 1) % self.frames.len();
-        self.wait_for_frame(self.frames[position].last_frame);
+        self.clock.wait_for(self.frames[position].last_frame);
         let resources = &mut self.frames[position];
         let mut glyph_atlases = self.renderer.glyph_atlases();
         glyph_atlases.begin_frame();
@@ -189,31 +188,16 @@ impl FrameRenderer {
             queue.signalDrawable(screen.drawable);
             screen.drawable.present();
         }
-        self.submitted_frames += 1;
-        queue.signalEvent_value(
-            ProtocolObject::<dyn MTLEvent>::from_ref(&*self.finished_frames),
-            self.submitted_frames,
-        );
-        self.frames[position].last_frame = self.submitted_frames;
+        let frame = self.clock.submit();
+        queue.signalEvent_value(self.clock.finished_frames(), frame);
+        self.frames[position].last_frame = frame;
+        // A texture let go from here on counts this frame among those that may read it.
+        drop(image_textures);
     }
 
     /// Blocks until the GPU has drawn every frame handed to it.
     pub(crate) fn wait_until_rendered(&self) {
-        self.wait_for_frame(self.submitted_frames);
-    }
-
-    /// # Panics
-    ///
-    /// When the GPU does not finish the frame in time.
-    fn wait_for_frame(&self, frame: u64) {
-        if self.finished_frames.signaledValue() >= frame {
-            return;
-        }
-        assert!(
-            self.finished_frames
-                .waitUntilSignaledValue_timeoutMS(frame, FRAME_TIMEOUT_MILLISECONDS),
-            "the GPU finishes frame {frame} within {FRAME_TIMEOUT_MILLISECONDS} ms"
-        );
+        self.clock.wait_for(self.clock.submitted_frames());
     }
 }
 
@@ -222,7 +206,7 @@ impl Debug for FrameRenderer {
         formatter
             .debug_struct("FrameRenderer")
             .field("frames_in_flight", &self.frames.len())
-            .field("submitted_frames", &self.submitted_frames)
+            .field("submitted_frames", &self.clock.submitted_frames())
             .field("has_canvas_painter", &self.canvas_painter.is_some())
             .finish_non_exhaustive()
     }
