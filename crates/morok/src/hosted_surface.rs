@@ -18,6 +18,7 @@ use morok_platform::{
 use morok_style::ColorScheme;
 
 use crate::application_state::ApplicationState;
+use crate::video_sources::VideoSources;
 
 /// The node a surface that was closed answers an assistive technology with.
 const CLOSED_SURFACE_NODE: NodeId = NodeId(0);
@@ -33,6 +34,7 @@ const CLOSED_SURFACE_NODE: NodeId = NodeId(0);
 #[derive(Debug)]
 pub(crate) struct HostedSurface {
     pub(crate) state: Rc<RefCell<ApplicationState>>,
+    video_sources: Rc<RefCell<VideoSources>>,
     pub(crate) surface: SurfaceId,
     /// The overlays over the surface the window was told of after the last frame.
     listed_overlays: Vec<SurfaceId>,
@@ -51,9 +53,15 @@ pub(crate) struct HostedSurface {
 impl HostedSurface {
     /// The content of the window that shows `surface`, whose tree has run no frame later
     /// than `last_frame_time`.
-    pub(crate) fn new(state: Rc<RefCell<ApplicationState>>, surface: SurfaceId, last_frame_time: Duration) -> Self {
+    pub(crate) fn new(
+        state: Rc<RefCell<ApplicationState>>,
+        video_sources: Rc<RefCell<VideoSources>>,
+        surface: SurfaceId,
+        last_frame_time: Duration,
+    ) -> Self {
         Self {
             state,
+            video_sources,
             surface,
             listed_overlays: Vec::new(),
             open_overlays: Vec::new(),
@@ -88,8 +96,9 @@ impl HostedSurface {
 
 impl SurfaceContent for HostedSurface {
     /// The frame is the run of the surface, its pictures sized by the renderer that decodes
-    /// them; a surface an effect closed in it shows nothing. The window renders what `show` is
-    /// given and asks for the update of the accessibility tree after it. An overlay whose
+    /// them, after the video sources were asked for their frames at `now`; a surface an effect
+    /// closed in it shows nothing. The window renders what `show` is given and asks for the
+    /// update of the accessibility tree after it. An overlay whose
     /// layout changed asks the surface under it for a frame, after which its window is placed
     /// again.
     ///
@@ -104,6 +113,7 @@ impl SurfaceContent for HostedSurface {
             return;
         };
         let state = &mut *state;
+        self.video_sources.borrow_mut().pull(now, &state.renderer);
         let frame = TreeFrame {
             viewport,
             scale,
@@ -372,6 +382,7 @@ impl SurfaceContent for HostedSurface {
         tree.set_clipboard(Box::new(PasteboardClipboard::general()));
         Rc::new(RefCell::new(Self::new(
             Rc::clone(&self.state),
+            Rc::clone(&self.video_sources),
             surface,
             self.last_frame_time,
         )))

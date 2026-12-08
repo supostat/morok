@@ -72,3 +72,7 @@ harness = false
 [[test]]
 name = "overlay_windows"
 harness = false
+
+[[test]]
+name = "video_frames"
+harness = false

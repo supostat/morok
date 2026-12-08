@@ -1,7 +1,8 @@
 # Pictures
 
-Three kinds of element show something that is no box and no text: an image the application
-loaded, an icon of the kit, and a canvas the application draws itself.
+Four kinds of element show something that is no box and no text: an image the application
+loaded, a video whose frames the application hands in, an icon of the kit, and a canvas the
+application draws itself.
 
 ## Images
 
@@ -80,6 +81,96 @@ The catalog shows a PNG and a JPEG under every `object-fit`, and a drop zone tha
 file from Finder: `crates/catalog/src/pages/images_page.rs`, with the pictures added in
 `crates/catalog/src/gallery.rs`. The zone holds the picture of the last drop and lets the one
 before it go.
+
+## Videos
+
+The kit plays nothing. An application plays a video with a player of its own — an `AVPlayer`
+with an `AVPlayerItemVideoOutput` — and hands the kit the frames through a `VideoSource`; a
+`Video` shows them, laid out, clipped and ordered like an image. Sound has no element: the
+application plays it with `AVFoundation` and builds its controls from components.
+
+```rust,no_run
+use std::time::Duration;
+
+use morok::components::Video;
+use morok::core::Size;
+use morok::{Application, BgraPixels, RendererError, Styles, VideoFrame, VideoSource, WindowOptions};
+
+/// Ten frames a second that brighten from black to orange and start again.
+struct Pulse {
+    last_tenth: Option<u128>,
+}
+
+impl VideoSource for Pulse {
+    fn frame_at(&mut self, time: Duration) -> Option<VideoFrame> {
+        let tenth = time.as_millis() / 100;
+        if self.last_tenth == Some(tenth) {
+            return None;
+        }
+        self.last_tenth = Some(tenth);
+        let level = (tenth % 10) as u8 * 25;
+        let [blue, green, red, alpha] = [0, level / 2, level, 255];
+        let pixels = BgraPixels::new(320, 180, [blue, green, red, alpha].repeat(320 * 180));
+        Some(VideoFrame::from_pixels(&pixels))
+    }
+
+    fn is_running(&self) -> bool {
+        true
+    }
+}
+
+fn main() -> Result<(), RendererError> {
+    let application = Application::new(Styles::of_kit())?;
+    let pulse = application.add_video_source(Pulse { last_tenth: None });
+    let options = WindowOptions {
+        title: String::from("Pulse"),
+        content_size: Size {
+            width: 640.0,
+            height: 360.0,
+        },
+        blur_behind: false,
+    };
+    let _window = application.open_window(&options, |mount| {
+        Video::new(pulse.id(), "An orange pulse").mount(mount)
+    });
+    application.run();
+    Ok(())
+}
+```
+
+- `Video::new(video, label)`: `label` is what an assistive technology reads. The video is a
+  property: a `Signal<VideoId>` shows whichever stream it holds.
+- While `is_running` answers true, the kit asks `frame_at` for the frame at the time of every
+  frame of the screen, once per time. `frame_at` returns a frame when it differs from the last
+  one it gave, and none while the last one stands.
+- `time` is when the frame of the screen is shown, host time on the clock of
+  `CACurrentMediaTime`: a video output turns it into the time of its item with
+  `itemTimeForHostTime`, and gives the buffer of that time through
+  `copyPixelBufferForItemTime`.
+- A frame is premultiplied 32-bit BGRA in sRGB on an `IOSurface`. `VideoFrame::new` takes a
+  `CVPixelBuffer` of `kCVPixelFormatType_32BGRA` that a surface backs — what a video output
+  gives when its pixel buffer attributes ask for that format and for `IOSurface` properties — and
+  refuses any other with an `UnsupportedFrame` that says why. `VideoFrame::from_pixels` makes a
+  frame of `BgraPixels`.
+- A video is shown at the size of its frame unless its style gives it a width or a height; then
+  `object-fit` says how the frame fills the box. Before the first frame the element is its box
+  alone.
+- A source that does not run is not asked. After a seek or a start the application calls
+  `VideoStream::source_changed`, and the windows ask the source for a frame in their next frame.
+  A new stream is asked for its first frame whether it runs or not.
+- A window takes frames from the screen while one of its videos runs, and stops once they all
+  pause.
+
+### Who holds a stream
+
+The kit holds a stream while its `VideoStream` lives. Dropping it releases the stream: its frames
+leave once the frames that may still read them have finished, and a video that still shows its id
+is its box alone. A handler or an effect may drop one; a source may not, since the kit asks the
+sources with the state of the application borrowed ([Rules](rules.md#what-a-caller-must-keep)).
+
+A document is shown as pictures, not as a video: the application draws each page with Core
+Graphics into `BgraPixels`, hands it in through `Application::add_pixels`, and drops its
+`Picture` when the page leaves the screen.
 
 ## Icons
 

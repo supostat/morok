@@ -1,4 +1,4 @@
-use morok_core::{CanvasId, ElementId, ElementTree, ImageId, Role};
+use morok_core::{CanvasId, ElementId, ElementTree, ImageId, Role, VideoId};
 use morok_reactive::{Effect, Runtime, Scope, Signal};
 
 use crate::kit_icon::KitIcon;
@@ -107,6 +107,16 @@ impl<'a> Mount<'a> {
                 tree.set_image(element, *image, None);
             }
         });
+        builder
+    }
+
+    /// Creates an element that shows the frames of the stream `video` names and builds on it:
+    /// the host gives it the size of the frame it shows, and nothing before the first. Another
+    /// stream written to `video` waits for a frame of its own.
+    pub fn video(&mut self, video: impl Into<Property<VideoId>>) -> ElementBuilder<'_, 'a> {
+        let element = self.surface.tree.create(Role::Video);
+        let mut builder = self.build(element);
+        builder.bind(video.into(), |tree, element, video| tree.set_video(element, *video));
         builder
     }
 

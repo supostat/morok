@@ -49,6 +49,7 @@ pub use media::bgra_pixels::BgraPixels;
 pub use media::picture::Picture;
 pub use media::unsupported_frame::UnsupportedFrame;
 pub use media::video_frame::VideoFrame;
+pub use media::video_source::VideoSource;
 pub use overlay::overlay_id::OverlayId;
 pub use overlay::overlay_request::OverlayRequest;
 pub use pasteboard_clipboard::PasteboardClipboard;

@@ -210,7 +210,7 @@ is a column as tall as the surface and the split view grows to fill it, `.catalo
 ## Overlays and pictures
 
 `Popover`, `Tooltip`, `Menu`, `ContextMenu`, `Dialog`, `Sheet` and `ToastStack` are in
-[Overlays](overlays.md); `Image` and the icons of `KitIcon` in [Pictures](pictures.md).
+[Overlays](overlays.md); `Image`, `Video` and the icons of `KitIcon` in [Pictures](pictures.md).
 
 ## A component of the application
 

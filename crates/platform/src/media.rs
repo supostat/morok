@@ -8,4 +8,5 @@ pub(crate) mod image_textures;
 pub(crate) mod picture;
 pub(crate) mod unsupported_frame;
 pub(crate) mod video_frame;
+pub(crate) mod video_source;
 pub(crate) mod video_textures;

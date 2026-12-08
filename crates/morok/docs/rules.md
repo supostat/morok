@@ -13,6 +13,12 @@ chapter gathers what an application meets first.
   wants on screen.
 - **The pictures.** A picture lives while a `Picture` of it does: the application keeps one for
   every picture it shows ([Pictures](pictures.md#who-holds-a-picture)).
+- **The video streams.** A stream lives while its `VideoStream` does, and a paused source that
+  changed tells the kit through `VideoStream::source_changed`
+  ([Pictures](pictures.md#videos)).
+- **A source that returns at once.** The kit asks a `VideoSource` for its frame in the middle of
+  a frame of the screen, with the state of the application borrowed: `frame_at` and
+  `is_running` return at once, call nothing of the `Application` and drop no `VideoStream`.
 - **Nothing that touches a window in the middle of an event.** A handler writes signals. It does
   not open or drop a window and does not switch themes: it hands that to `Application::defer`
   ([An application](application.md#defer-what-a-handler-cannot-do-at-once)).
@@ -38,6 +44,8 @@ chapter gathers what an application meets first.
 | `BgraPixels::new` | A side is zero, or the bytes are not `width × height × 4`. |
 | `Window::with_tree`, `Window::frame_image` | The button of the frame closed the window: its surface is gone. |
 | A frame of a window | An effect keeps waking itself: it writes a signal it reads. |
+| A frame of a window | A `VideoSource` called into the `Application` or dropped a `VideoStream`. |
+| `VideoStream::source_changed` | Called by a source. |
 | A use of a `Signal`, `Memo` or `Effect` | The scope that owned its node was disposed. |
 | A read of a memo | The memo reads its own value while computing it. |
 | `Runtime::flush` | Called from inside an effect. |
@@ -63,5 +71,9 @@ tokens file: each fails the build with a diagnostic, never the running applicati
   `ImageStatus::Unreadable`.
 - An element that shows a picture the application let go shows its box alone;
   `Application::image_status` answers `ImageStatus::Released`.
+- A pixel buffer that is not 32-bit BGRA on an `IOSurface` is refused where it enters the kit:
+  `VideoFrame::new` returns an `UnsupportedFrame` that names its pixel format or says it has no
+  surface.
+- A video whose stream was dropped, or whose source gave no frame yet, shows its box alone.
 - A handler that answers `Propagation::Continue` to every event uses none: the event goes on to
   the element around it.

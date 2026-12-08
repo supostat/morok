@@ -1,0 +1,8 @@
+/* A video: the frames of a stream the application shows, at the size of the frame unless a
+   rule of the application sizes it, fitted into its box whole unless that rule names another
+   fit. */
+
+.video {
+  display: block;
+  object-fit: contain;
+}

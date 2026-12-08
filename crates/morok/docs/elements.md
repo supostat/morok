@@ -27,6 +27,7 @@ Every method creates one element and returns an `ElementBuilder` on it.
 | `text_input()`, `text_area()` | Text the user edits, on one line or in lines. The components `TextField` and `TextArea` add the box, the focus ring and the signal. |
 | `kit_icon(icon)` | An icon of the kit. |
 | `image(image)` | A picture the application added. |
+| `video(video)` | The frames of a stream the application shows. |
 | `canvas(canvas)` | A region the application draws itself. |
 
 Three more methods build on an element that exists already: `surface_root()` on the root of the

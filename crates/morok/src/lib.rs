@@ -15,6 +15,8 @@ pub mod guide;
 mod hosted_surface;
 mod shared_canvas_painter;
 mod styles;
+mod video_sources;
+mod video_stream;
 mod window;
 
 pub use application::Application;
@@ -22,11 +24,12 @@ pub use morok_components as components;
 pub use morok_core as core;
 pub use morok_platform::{
     Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, FrameImage,
-    FrameStatistics, Picture, RendererError, RingSector, WindowOptions,
+    FrameStatistics, Picture, RendererError, RingSector, UnsupportedFrame, VideoFrame, VideoSource, WindowOptions,
 };
 pub use morok_reactive as reactive;
 pub use morok_style as style;
 pub use styles::Styles;
+pub use video_stream::VideoStream;
 pub use window::Window;
 
 /// The signal graph of an application: its effects act on the surfaces of the application.

@@ -3,9 +3,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use morok_components::view::{Mount, Surfaces};
-use morok_core::{ElementId, ImageId, ImageStatus};
+use morok_core::{ElementId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
-    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, PasteboardClipboard, Picture, RendererError, WindowOptions,
+    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, PasteboardClipboard, Picture, RendererError, VideoSource,
+    WindowOptions,
 };
 use morok_reactive::Runtime;
 use morok_style::Theme;
@@ -14,6 +15,8 @@ use crate::application_state::ApplicationState;
 use crate::hosted_surface::HostedSurface;
 use crate::shared_canvas_painter::SharedCanvasPainter;
 use crate::styles::Styles;
+use crate::video_sources::VideoSources;
+use crate::video_stream::VideoStream;
 use crate::window::Window;
 
 /// A running application: the event loop of the system, the GPU resources its windows share
@@ -27,6 +30,7 @@ pub struct Application {
     platform: Rc<morok_platform::Application>,
     state: Rc<RefCell<ApplicationState>>,
     canvas_painter: SharedCanvasPainter,
+    video_sources: Rc<RefCell<VideoSources>>,
 }
 
 impl Application {
@@ -48,6 +52,7 @@ impl Application {
             platform: Rc::new(platform),
             state: Rc::new(RefCell::new(state)),
             canvas_painter: SharedCanvasPainter::default(),
+            video_sources: Rc::new(RefCell::new(VideoSources::new())),
         })
     }
 
@@ -74,7 +79,12 @@ impl Application {
             tree.set_clipboard(Box::new(PasteboardClipboard::general()));
             let tree_root = tree.root();
             state.surfaces.mount(&mut state.runtime, surface, tree_root, root);
-            HostedSurface::new(Rc::clone(&self.state), surface, Duration::ZERO)
+            HostedSurface::new(
+                Rc::clone(&self.state),
+                Rc::clone(&self.video_sources),
+                surface,
+                Duration::ZERO,
+            )
         });
         platform.set_canvas_painter(Box::new(self.canvas_painter.clone()));
         let surface = platform.update(|content| content.surface);
@@ -144,6 +154,18 @@ impl Application {
         self.platform.renderer().add_pixels(pixels)
     }
 
+    /// Shows the frames of `source` in the windows of the application while the
+    /// [`VideoStream`] returned lives: a [`Video`](morok_components::Video) shows them by its id.
+    /// The windows ask the source for its first frame in their next frame, whether it runs or
+    /// not, and for a frame at the time of every frame of the screen while it runs. The source
+    /// stays on the main thread: a player of `AVFoundation` is one.
+    pub fn add_video_source(&self, source: impl VideoSource + 'static) -> VideoStream {
+        let video = self.platform.renderer().add_video();
+        self.video_sources.borrow_mut().add(video, Box::new(source));
+        self.request_frames_soon();
+        VideoStream::new(video, Rc::clone(&self.video_sources), self.clone())
+    }
+
     /// How far the decoder has come with a picture the application added, or whether the
     /// application let it go.
     ///
@@ -162,6 +184,17 @@ impl Application {
     /// Shows the application in the given appearance, or lets it follow the system again.
     pub fn set_appearance(&self, appearance: Appearance) {
         self.platform.set_appearance(appearance);
+    }
+
+    /// Asks every surface for a frame once the event the application is handling is over.
+    pub(crate) fn request_frames_soon(&self) {
+        let state = Rc::clone(&self.state);
+        self.defer(move || state.borrow_mut().surfaces.request_frames());
+    }
+
+    /// Lets the renderer release the frames of `video`.
+    pub(crate) fn release_video(&self, video: VideoId) {
+        self.platform.renderer().release_video(video);
     }
 
     /// Runs the event loop until the application quits.

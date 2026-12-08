@@ -21,7 +21,7 @@ An application depends on one crate, `morok`. The layers of the kit are its modu
 
 | Module | What it holds |
 |---|---|
-| `morok` | `Application`, `Window`, `Styles`, `WindowOptions` and what the application gives the platform: appearances, canvases, pictures. |
+| `morok` | `Application`, `Window`, `Styles`, `WindowOptions` and what the application gives the platform: appearances, canvases, pictures, video streams. |
 | `morok::components` | The components: `Button`, `TextField`, `Table`, `Popover` and the rest. |
 | `morok::components::view` | What components are built with: `Mount`, `ElementBuilder`, `Property`, `ElementEvent`. |
 | `morok::reactive` | The signal graph: `Signal`, `Memo`, `Effect`, `Runtime`. |
@@ -64,6 +64,6 @@ elements bound to the changed signals change. No component runs twice.
 5. [Styles](styles.md) — tokens, classes, states, selectors, units, `var()`, `calc()`,
    `@keyframes`, and what the compiler refuses.
 6. [Overlays](overlays.md) — popovers, menus, dialogs, sheets, toasts, and who owns them.
-7. [Pictures](pictures.md) — images, icons and canvases.
+7. [Pictures](pictures.md) — images, videos, icons and canvases.
 8. [Rules](rules.md) — what panics, and what a caller must keep.
 9. [The index](index.md) — every exported name.

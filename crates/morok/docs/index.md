@@ -23,6 +23,10 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `RingSector` | The part of a ring between two angles, which a painter fills. | `crates/catalog/src/sunburst.rs` | `crates/platform/src/canvas/ring_sector.rs` |
 | `Picture` | A picture the application added, held while a handle to it lives; `id` names it to an image. | `crates/catalog/src/gallery.rs` | `crates/platform/src/media/picture.rs` |
 | `BgraPixels` | The pixels of a picture the application decoded or drew itself, for `Application::add_pixels`. | — | `crates/platform/src/media/bgra_pixels.rs` |
+| `VideoSource` | The trait of where the frames of a video come from: a player of the application. | — | `crates/platform/src/media/video_source.rs` |
+| `VideoStream` | A stream of video frames the application shows, held while the value lives; `id` names it to a video. | — | `crates/morok/src/video_stream.rs` |
+| `VideoFrame` | One frame of a video: BGRA pixels on an `IOSurface`, as a player gives them. | — | `crates/platform/src/media/video_frame.rs` |
+| `UnsupportedFrame` | Why `VideoFrame::new` refused a pixel buffer. | — | `crates/platform/src/media/unsupported_frame.rs` |
 | `FrameImage` | The pixels of a frame, as `Window::frame_image` gives them. | `crates/catalog/tests/wire_main_path.rs` | `crates/platform/src/frame_image.rs` |
 | `FrameStatistics` | What the frame loop of a window has done, as `Window::frame_statistics` gives it. | — | `crates/platform/src/frame_statistics.rs` |
 | `AtlasStatistics` | The state of the glyph atlases, as `Application::atlas_statistics` gives it. | — | `crates/platform/src/atlas_statistics.rs` |
@@ -83,6 +87,7 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Toast` | A short note about what just happened. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/toast.rs` |
 | `ToastTone` | What a toast tells of: success, a warning or danger. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/toast_tone.rs` |
 | `Image` | A picture the application added. | `crates/catalog/src/pages/images_page.rs` | `crates/components/src/image.rs` |
+| `Video` | The frames of a stream the application shows. | — | `crates/components/src/video.rs` |
 | `KitIcon` | The icons of the kit. | `crates/catalog/src/pages/icons_page.rs` | `crates/components/src/kit_icon.rs` |
 | `KIT_TOKENS` | The tokens file of the kit, for the build script of an application. | `crates/catalog/build.rs` | `crates/components/src/stylesheets.rs` |
 | `STYLESHEETS` | The stylesheets of the components, for the build script of an application. | `crates/catalog/build.rs` | `crates/components/src/stylesheets.rs` |

@@ -86,6 +86,7 @@ mod toolbar_step;
 mod tooltip;
 mod tree;
 mod type_ahead;
+mod video;
 pub mod view;
 mod virtual_rows;
 
@@ -134,3 +135,4 @@ pub use toast_tone::ToastTone;
 pub use toolbar::Toolbar;
 pub use tooltip::Tooltip;
 pub use tree::{Tree, TreeItem};
+pub use video::Video;

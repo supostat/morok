@@ -115,15 +115,6 @@ impl TextShaper for OneLineShaper {
     }
 }
 
-/// The port of the videos of a stage that shows none: the tree never asks it.
-struct NoVideos;
-
-impl VideoStatuses for NoVideos {
-    fn video_status(&self, video: VideoId) -> VideoStatus {
-        panic!("a stage shows no video, yet {video:?} is asked of it")
-    }
-}
-
 /// The pictures as a host reports them to every surface of the stage: each at the status the
 /// test reported last for it, still decoding until the test reports one.
 #[derive(Debug, Default)]
@@ -140,6 +131,22 @@ impl ImageStatuses for ReportedImages {
     }
 }
 
+/// The streams as a host reports them to every surface of the stage: each at the status the
+/// test reported last for it, paused and waiting for a frame until the test reports one.
+#[derive(Debug, Default)]
+pub(crate) struct ReportedVideos {
+    reported: Vec<(VideoId, VideoStatus)>,
+}
+
+impl VideoStatuses for ReportedVideos {
+    fn video_status(&self, video: VideoId) -> VideoStatus {
+        self.reported
+            .iter()
+            .find(|(reported, _)| *reported == video)
+            .map_or(VideoStatus::Waiting { is_running: false }, |(_, status)| *status)
+    }
+}
+
 /// One surface of the kit with the signal graph its components live in, driven as a host
 /// drives it: input goes to the surface, and a frame runs the frame of the surface.
 pub(crate) struct Stage {
@@ -148,6 +155,7 @@ pub(crate) struct Stage {
     pub(crate) surface: SurfaceId,
     text_shaper: OneLineShaper,
     images: ReportedImages,
+    videos: ReportedVideos,
     time: Duration,
 }
 
@@ -163,6 +171,7 @@ impl Stage {
             surface,
             text_shaper: OneLineShaper,
             images: ReportedImages::default(),
+            videos: ReportedVideos::default(),
             time: Duration::ZERO,
         }
     }
@@ -172,6 +181,13 @@ impl Stage {
     pub(crate) fn report_image(&mut self, image: ImageId, status: ImageStatus) {
         self.images.reported.retain(|(reported, _)| *reported != image);
         self.images.reported.push((image, status));
+    }
+
+    /// The host tells the surfaces of the stage what a stream shows: the frames from here on
+    /// show its video by `status`.
+    pub(crate) fn report_video(&mut self, video: VideoId, status: VideoStatus) {
+        self.videos.reported.retain(|(reported, _)| *reported != video);
+        self.videos.reported.push((video, status));
     }
 
     /// Opens another surface on the signal graph of the stage.
@@ -332,7 +348,7 @@ impl Stage {
             now: self.time,
             text_shaper: &mut self.text_shaper,
             images: &self.images,
-            videos: &NoVideos,
+            videos: &self.videos,
         };
         self.surfaces.run_frame(&mut self.runtime, surface, frame, observer)
     }
