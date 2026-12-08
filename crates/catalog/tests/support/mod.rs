@@ -8,8 +8,8 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, msg_send};
 use objc2_app_kit::{
-    NSAccessibilityOrientation, NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSScreen,
-    NSView, NSWindow,
+    NSAccessibilityOrientation, NSApplication, NSEvent, NSEventMask, NSEventModifierFlags, NSEventType,
+    NSFloatingWindowLevel, NSScreen, NSView, NSWindow, NSWindowCollectionBehavior,
 };
 use objc2_core_foundation::CGPoint;
 use objc2_core_graphics::{CGEvent, CGScrollEventUnit};
@@ -272,6 +272,18 @@ pub(crate) fn bring_to_front(main_thread: MainThreadMarker) -> bool {
         application.sendEvent(&event);
     }
     application.isActive()
+}
+
+/// Raises a window over the windows of every application, on every space and beside a window in
+/// full screen, and leaves the front to the application the user works in. An `EventSource`
+/// hands its events to the window itself, so a scenario that needs no menu bar, key window, blur
+/// or typing only needs its window to stay on screen whatever the user does meanwhile.
+pub(crate) fn raise_without_activating(window: &NSWindow) {
+    window.setLevel(NSFloatingWindowLevel);
+    window.setCollectionBehavior(
+        NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary,
+    );
+    window.orderFrontRegardless();
 }
 
 /// The windows of the application that are on screen.

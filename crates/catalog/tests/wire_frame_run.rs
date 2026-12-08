@@ -8,7 +8,7 @@ use morok_catalog::{Catalog, Page, WINDOW_SIZE, WINDOW_TITLE};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_app_kit::NSWindow;
-use support::{AccessibleElement, EventSource, Expectations, bring_to_front, visible_windows, window_titled};
+use support::{AccessibleElement, EventSource, Expectations, raise_without_activating, visible_windows, window_titled};
 
 /// Long enough for a window to come on screen and for its first frames to be drawn.
 const SETTLING: Duration = Duration::from_millis(1500);
@@ -162,12 +162,13 @@ fn main() -> ExitCode {
         catalog,
         expectations: Expectations::default(),
     };
-    let came_to_front = bring_to_front(main_thread);
-    stage.expectations.expect(
-        came_to_front,
-        "the catalog comes to the front, where its windows take the pointer",
-        "the system kept another application in front",
-    );
+    let Some(window) = window_titled(main_thread, WINDOW_TITLE) else {
+        stage
+            .expectations
+            .expect(false, "the catalog opens its window", WINDOW_TITLE);
+        return stage.expectations.report("wire frame run");
+    };
+    raise_without_activating(&window);
     stage.settle(SETTLING);
 
     a_tooltip_opens_once_the_pointer_has_rested_and_closes_when_it_leaves(&mut stage);

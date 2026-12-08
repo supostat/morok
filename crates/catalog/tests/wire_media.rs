@@ -7,8 +7,7 @@ use morok::core::{ElementId, ElementTree, Point, Rect, Role, Size};
 use morok::{FrameImage, FrameStatistics};
 use morok_catalog::{Catalog, GalleryPicture, Page, WINDOW_SIZE, WINDOW_TITLE, swatch_pixels};
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSFloatingWindowLevel, NSWindowCollectionBehavior};
-use support::{EventSource, Expectations, window_titled};
+use support::{EventSource, Expectations, raise_without_activating, window_titled};
 
 /// Long enough for a window to come on screen and for its first frames to be drawn.
 const SETTLING: Duration = Duration::from_millis(1500);
@@ -323,14 +322,7 @@ fn main() -> ExitCode {
             .expect(false, "the catalog opens its window", WINDOW_TITLE);
         return stage.expectations.report("wire media");
     };
-    // The clicks go to the window itself and the scenario needs no keyboard, so the catalog
-    // need not take the front from the application the user works in; it only must stay on
-    // screen whatever space the user shows, or the system slows its display link.
-    window.setLevel(NSFloatingWindowLevel);
-    window.setCollectionBehavior(
-        NSWindowCollectionBehavior::CanJoinAllSpaces | NSWindowCollectionBehavior::FullScreenAuxiliary,
-    );
-    window.orderFrontRegardless();
+    raise_without_activating(&window);
     stage.settle(SETTLING);
 
     let Some((video, row)) = stage.tree(|tree| {
