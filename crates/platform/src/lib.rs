@@ -66,6 +66,8 @@ pub use surface_key::SurfaceKey;
 pub use surface_settings::SurfaceSettings;
 pub use system_drag_request::SystemDragRequest;
 pub use text::core_text_shaper::CoreTextShaper;
+pub use text::font_error::FontError;
+pub use text::font_registration::{register_font_file, resolved_family};
 pub use timer::Timer;
 pub use video_statistics::VideoStatistics;
 pub use window::Window;

@@ -66,6 +66,12 @@ impl FontLibrary {
         font
     }
 
+    /// Forgets which font each request resolved to, so that every request resolves again
+    /// against the families the process has now. The fonts named so far keep their names.
+    pub(crate) fn forget_resolved_requests(&mut self) {
+        self.by_request.clear();
+    }
+
     /// The name of a font Core Text set a run in, the fallback fonts it picked among them.
     pub(crate) fn name(&mut self, font: &CTFont) -> FontId {
         let address = ptr::from_ref(font) as usize;

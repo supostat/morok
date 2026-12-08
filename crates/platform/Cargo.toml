@@ -59,10 +59,12 @@ objc2-core-foundation = { workspace = true, features = [
   "CFAttributedString",
   "CFCGTypes",
   "CFDictionary",
+  "CFError",
   "CFLocale",
   "CFNumber",
   "CFString",
   "CFStringTokenizer",
+  "CFURL",
 ] }
 objc2-core-graphics = { workspace = true, features = [
   "CGBitmapContext",
@@ -75,6 +77,8 @@ objc2-core-graphics = { workspace = true, features = [
 objc2-core-text = { workspace = true, features = [
   "CTFont",
   "CTFontDescriptor",
+  "CTFontManager",
+  "CTFontManagerErrors",
   "CTFontTraits",
   "CTLine",
   "CTRun",

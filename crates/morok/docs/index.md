@@ -17,6 +17,8 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
 | `Appearance` | Whether the application follows the system or shows itself light or dark. | `crates/catalog/src/catalog_window.rs` | `crates/platform/src/appearance.rs` |
 | `RendererError` | Why `Application::new` could not create the renderer. | `crates/catalog/src/catalog.rs` | `crates/platform/src/renderer_error.rs` |
+| `register_font` | Registers the fonts of a file for the process, before the first window, so that a `--font-…` token names them by their family. | — | `crates/platform/src/text/font_registration.rs` |
+| `FontError` | Why `register_font` registered no font: nothing lies at the path, the file is no font, or the system refused it. | — | `crates/platform/src/text/font_error.rs` |
 | `CanvasPainter` | The trait of what draws the canvases of an application. | `crates/catalog/src/disk_map_painter.rs` | `crates/platform/src/canvas/canvas_painter.rs` |
 | `CanvasEncoder` | What a painter draws one canvas through: fills, the theme, the Metal encoder. | `crates/catalog/src/disk_map_painter.rs` | `crates/platform/src/canvas/canvas_encoder.rs` |
 | `CanvasRegion` | Where a canvas lies on its window, and the scale of its pixels. | — | `crates/platform/src/canvas/canvas_region.rs` |

@@ -265,7 +265,10 @@ Three more facts follow from the list:
 - There is no `@media`: a window does not restyle itself by its width. The color scheme is the
   business of the tokens file alone.
 - There is no `@import` and no `@font-face`: every `.css` file of the stylesheets directory is
-  compiled, and fonts are those of the system, named by the `--font-…` tokens.
+  compiled. Fonts are those of the system and those the application registers from its own files
+  with `morok::register_font`, and a `--font-…` token names either by its family. The application
+  registers its fonts before its first window: text a window laid out before keeps the font it was
+  set in. A path nothing lies at, or a file that is no font, is a `FontError` that names the path.
 - `border-style` is `solid` or `none`, and `position` is `relative`, `absolute` or `sticky`.
 
 The tests that pin these refusals are `crates/css/tests/subset_errors.rs`.
