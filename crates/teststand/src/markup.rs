@@ -8,6 +8,7 @@ use morok_style::States;
 use crate::canvas_markup;
 use crate::inline_style::style_attribute;
 use crate::marker_classes::{self, PLACEHOLDER_MARKER};
+use crate::media_source::ImageSource;
 use crate::scene::Scene;
 use crate::scroll_markup::scroll_attributes;
 
@@ -26,8 +27,8 @@ pub(crate) const SELECTION_END_ATTRIBUTE: &str = "data-selection-end";
 /// order, with the classes of the element, the marker classes of its states, the
 /// declarations set on it directly and the displacement a component gave it. A text holds
 /// its characters; an icon is its SVG inline, so that `currentColor` is the color of the
-/// element; an image is an `img` with its file as a data URL; a canvas is an SVG of the shapes
-/// the case fills it with, in the colors of `tokens`. An edited text holds its
+/// element; an image, and a video by its one frame, is an `img` with its file as a data URL; a
+/// canvas is an SVG of the shapes the case fills it with, in the colors of `tokens`. An edited text holds its
 /// characters, or while it is empty its placeholder; a focused one tells the page where its
 /// caret or its selection is.
 ///
@@ -50,6 +51,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
                 | Role::Text
                 | Role::Icon
                 | Role::Image
+                | Role::Video
                 | Role::Canvas
                 | Role::TextInput
                 | Role::TextArea
@@ -80,20 +82,12 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
         }
         Role::Image => {
             let image = scene.image_of(element).expect("an image element shows an image");
-            match image.media_type {
-                Some(media_type) => {
-                    let _ = write!(
-                        markup,
-                        "<img{attributes} src=\"data:{media_type};base64,{}\">",
-                        base64(image.encoded)
-                    );
-                }
-                // Chrome draws a sign of its own over a picture it cannot read; the kit shows
-                // the box alone.
-                None => {
-                    let _ = write!(markup, "<div{attributes}></div>");
-                }
-            }
+            write_picture(image, &attributes, markup);
+            return;
+        }
+        Role::Video => {
+            let frame = scene.video_frame_of(element).expect("a video element shows a stream");
+            write_picture(frame, &attributes, markup);
             return;
         }
         Role::Canvas => {
@@ -101,7 +95,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
             let _ = write!(markup, "{SVG_TAG}{attributes}>{paths}</svg>");
             return;
         }
-        Role::Element | Role::Text | Role::Video | Role::TextInput | Role::TextArea | Role::Scroll => {}
+        Role::Element | Role::Text | Role::TextInput | Role::TextArea | Role::Scroll => {}
     }
     markup.push_str("<div");
     markup.push_str(&attributes);
@@ -123,6 +117,24 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
         write_element(scene, tokens, *child, markup);
     }
     markup.push_str("</div>");
+}
+
+/// An `img` of the picture; a picture no decoder reads is the box alone, as the kit shows an
+/// unreadable picture and a stream that waits for its first frame.
+fn write_picture(picture: ImageSource, attributes: &str, markup: &mut String) {
+    match picture.media_type {
+        Some(media_type) => {
+            let _ = write!(
+                markup,
+                "<img{attributes} src=\"data:{media_type};base64,{}\">",
+                base64(picture.encoded)
+            );
+        }
+        // Chrome draws a sign of its own over a picture it cannot read.
+        None => {
+            let _ = write!(markup, "<div{attributes}></div>");
+        }
+    }
 }
 
 /// Whether the edited text is one line or lines, and for a text shown focused where its caret

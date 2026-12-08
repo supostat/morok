@@ -4,7 +4,7 @@ use std::time::Duration;
 use morok_components::view::{Mount, SurfaceFrame, SurfaceId, Surfaces};
 use morok_core::{
     CanvasId, ElementId, ElementTree, ImageId, ImageStatuses, Offset, Rect, Role, Size, TextSelection, TextShaper,
-    TreeFrame, Unobserved, VideoStatuses,
+    TreeFrame, Unobserved, VideoId, VideoStatuses,
 };
 use morok_platform::CanvasPainter;
 use morok_reactive::Runtime;
@@ -34,6 +34,11 @@ pub struct Scene {
     images: Vec<(ElementId, ImageSource)>,
     /// The pictures a case hands components, at the position the id of each names.
     pictures: Vec<ImageSource>,
+    /// The videos of the scene with the frame each shows.
+    videos: Vec<(ElementId, ImageSource)>,
+    /// The streams a case hands components, at the position the id of each names: the frame
+    /// each shows.
+    streams: Vec<ImageSource>,
     /// The `Scroll` elements the case scrolls, with the offsets it asks for.
     scroll_offsets: Vec<(ElementId, Offset)>,
     /// The canvases of the scene with the shapes Chrome fills them with.
@@ -55,6 +60,8 @@ impl Scene {
             icons: Vec::new(),
             images: Vec::new(),
             pictures: Vec::new(),
+            videos: Vec::new(),
+            streams: Vec::new(),
             scroll_offsets: Vec::new(),
             canvases: Vec::new(),
             canvas_painters: CanvasPainters::default(),
@@ -67,7 +74,8 @@ impl Scene {
 
     /// Mounts a component of the kit as the last child of `parent` and returns the element
     /// it built. Both sides draw the icons of the kit it shows from their SVG, and the
-    /// pictures of [`picture`](Self::picture) it shows from their files.
+    /// pictures of [`picture`](Self::picture) and the frames of [`video`](Self::video) it shows
+    /// from their files.
     pub fn mount(&mut self, parent: ElementId, component: impl FnOnce(&mut Mount<'_>) -> ElementId) -> ElementId {
         let mounted = self.surfaces.mount(&mut self.runtime, self.surface, parent, component);
         // What the component shows by its signals — rows of a list among them — is built in
@@ -81,6 +89,9 @@ impl Scene {
             }
             if let Some(picture) = surface.tree().image(element) {
                 self.images.push((element, self.pictures[picture.0 as usize]));
+            }
+            if let Some(stream) = surface.tree().video(element) {
+                self.videos.push((element, self.streams[stream.0 as usize]));
             }
             unvisited.extend(surface.tree().children(element));
         }
@@ -143,6 +154,27 @@ impl Scene {
     pub fn picture(&mut self, image: ImageSource) -> ImageId {
         let id = ImageId(u32::try_from(self.pictures.len()).expect("a case shows fewer than 2^32 pictures"));
         self.pictures.push(image);
+        id
+    }
+
+    /// Adds a video with the given classes as the last child of `parent`, whose stream shows the
+    /// picture of `frame` as its one frame; both sides show the same encoded file. A file no
+    /// decoder reads stands for a stream that waits for its first frame.
+    ///
+    /// # Panics
+    ///
+    /// When the stylesheets of the suite name no such class.
+    pub fn add_video(&mut self, parent: ElementId, class_names: &[&str], frame: ImageSource) -> ElementId {
+        let element = self.add_with_role(parent, Role::Video, class_names);
+        self.videos.push((element, frame));
+        element
+    }
+
+    /// The id a component of the case shows a stream by, whose one frame is the picture of
+    /// `frame`; a file no decoder reads stands for a stream that waits for its first frame.
+    pub fn video(&mut self, frame: ImageSource) -> VideoId {
+        let id = VideoId(u32::try_from(self.streams.len()).expect("a case shows fewer than 2^32 streams"));
+        self.streams.push(frame);
         id
     }
 
@@ -224,6 +256,10 @@ impl Scene {
         &self.images
     }
 
+    pub(crate) fn videos(&self) -> &[(ElementId, ImageSource)] {
+        &self.videos
+    }
+
     pub(crate) fn tree_mut(&mut self) -> &mut ElementTree {
         self.surfaces.surface_mut(self.surface).tree_mut()
     }
@@ -242,6 +278,14 @@ impl Scene {
             .iter()
             .find(|(shown_by, _)| *shown_by == element)
             .map(|(_, image)| *image)
+    }
+
+    /// The frame of the video of the element, when it is a video.
+    pub(crate) fn video_frame_of(&self, element: ElementId) -> Option<ImageSource> {
+        self.videos
+            .iter()
+            .find(|(shown_by, _)| *shown_by == element)
+            .map(|(_, frame)| *frame)
     }
 
     pub(crate) fn tree(&self) -> &ElementTree {

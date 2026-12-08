@@ -14,6 +14,7 @@ mod scroll;
 mod select_combobox;
 mod table;
 mod text_fields;
+mod video;
 
 use morok_components::{KIT_TOKENS, STYLESHEETS};
 use morok_css::SourceFile;
@@ -24,10 +25,11 @@ use crate::suite::Suite;
 pub const ALL: &str = "all";
 
 /// The names of all suites.
-pub const NAMES: [&str; 14] = [
+pub const NAMES: [&str; 15] = [
     primitives::NAME,
     effects::NAME,
     icons_images::NAME,
+    video::NAME,
     motion::NAME,
     button::NAME,
     text_fields::NAME,
@@ -46,6 +48,7 @@ pub fn named(name: &str) -> Option<Suite> {
         primitives::NAME => Some(primitives::suite()),
         effects::NAME => Some(effects::suite()),
         icons_images::NAME => Some(icons_images::suite()),
+        video::NAME => Some(video::suite()),
         motion::NAME => Some(motion::suite()),
         button::NAME => Some(button::suite()),
         text_fields::NAME => Some(text_fields::suite()),

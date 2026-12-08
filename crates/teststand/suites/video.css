@@ -1,0 +1,82 @@
+/* Videos under every object-fit inside rounded parents that clip them, and the video of the kit
+   in frames that size it. */
+
+.stage {
+  padding: var(--space-4);
+  background-color: var(--color-bg);
+}
+
+/* Fits: a box of each proportion under every object-fit, its parent as large as the box. */
+.clips {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.clip {
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface-sunken);
+}
+
+.frame {
+  display: block;
+}
+
+.clip.wide > .frame {
+  width: 96px;
+  height: 64px;
+}
+
+.clip.tall > .frame {
+  width: 48px;
+  height: 80px;
+}
+
+.frame.fill {
+  object-fit: fill;
+}
+
+.frame.contain {
+  object-fit: contain;
+}
+
+.frame.cover {
+  object-fit: cover;
+}
+
+.frame.none {
+  object-fit: none;
+}
+
+.frame.scale-down {
+  object-fit: scale-down;
+}
+
+/* The video of the kit: each in a frame; a rule of the suite sizes and fits the video of a boxed
+   frame, as a rule of an application does. */
+.video-frames {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.video-frame {
+  border: 1px solid var(--color-line);
+  background-color: var(--color-surface-sunken);
+}
+
+.video-frame.boxed > .video {
+  width: 96px;
+  height: 48px;
+}
+
+.video-frame.cover > .video {
+  object-fit: cover;
+}
+
+.video-frame.contain > .video {
+  object-fit: contain;
+}

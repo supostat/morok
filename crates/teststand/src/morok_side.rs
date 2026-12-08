@@ -2,18 +2,21 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use morok_core::{ImageId, ImageStatus};
-use morok_platform::{CoreTextShaper, OffscreenTarget, Renderer};
+use morok_platform::{BgraPixels, CoreTextShaper, OffscreenTarget, Renderer, VideoFrame};
 use morok_style::ColorScheme;
 
 use crate::case::Case;
 use crate::case_rendering::CaseRendering;
 use crate::compiled_suite::CompiledSuite;
+use crate::frame_png;
+use crate::media_source::ImageSource;
 use crate::moment::Moment;
 use crate::rendering::{DEVICE_SCALE, Rendering};
 use crate::stand_error::StandError;
 
 /// The kit as the stand drives it: the surface of a case runs its frames, its pictures sized
-/// by the renderer of the kit, which then draws it offscreen.
+/// and its videos given their frames by the renderer of the kit, which then draws it
+/// offscreen.
 #[derive(Debug)]
 pub struct MorokSide {
     renderer: Renderer,
@@ -52,6 +55,15 @@ impl MorokSide {
             self.wait_for_decoder(picture.id());
             pictures_of_the_case.push(picture);
         }
+        let mut streams_of_the_case = Vec::new();
+        for (element, frame) in scene.videos().to_vec() {
+            let video = self.renderer.add_video();
+            if frame.media_type.is_some() {
+                self.renderer.show_video_frame(video, video_frame(frame));
+            }
+            scene.tree_mut().set_video(element, video);
+            streams_of_the_case.push(video);
+        }
         scene.frame(
             case.viewport,
             &mut self.text_shaper,
@@ -79,10 +91,14 @@ impl MorokSide {
         let mut target = OffscreenTarget::new(&self.renderer, case.viewport, DEVICE_SCALE);
         target.set_canvas_painter(Box::new(scene.take_canvas_painters()));
         let tree = scene.tree();
-        Rendering {
+        let rendering = Rendering {
             image: target.render(tree.display_list(), tree.theme()),
             boxes: scene.element_boxes(scene.elements().into_iter().map(|element| tree.surface_box(element))),
+        };
+        for video in streams_of_the_case {
+            self.renderer.release_video(video);
         }
+        rendering
     }
 
     /// Waits until the decoder has read the image or found it unreadable: a case is drawn
@@ -97,6 +113,27 @@ impl MorokSide {
             thread::sleep(DECODING_POLL);
         }
     }
+}
+
+/// The one frame of a stream of a case: the picture of its PNG file, which the stand decodes
+/// itself and hands the kit as the pixels a player gives.
+///
+/// # Panics
+///
+/// When the file is no PNG the stand reads.
+fn video_frame(frame: ImageSource) -> VideoFrame {
+    let image = frame_png::decode(frame.encoded)
+        .unwrap_or_else(|reason| panic!("the frame of a stream of a suite is a PNG the stand reads: {reason}"));
+    let (pixels, _) = image.pixels.as_chunks::<4>();
+    let blue_green_red_alpha = pixels
+        .iter()
+        .flat_map(|&[red, green, blue, alpha]| [blue, green, red, alpha])
+        .collect();
+    VideoFrame::from_pixels(&BgraPixels::new(
+        image.width as u32,
+        image.height as u32,
+        blue_green_red_alpha,
+    ))
 }
 
 const DECODING_TIMEOUT: Duration = Duration::from_secs(10);
