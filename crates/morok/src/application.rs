@@ -138,6 +138,15 @@ impl Application {
         self.platform.run_soon(work);
     }
 
+    /// Names what runs when the user clicks the icon of the application in the Dock while
+    /// none of its windows is visible. The application runs on after its last window closes,
+    /// so this is where it opens its window again: the handler runs while no window handles
+    /// an event, and may open one in place. A minimised window comes back by itself. The
+    /// handler takes the place of a handler named before.
+    pub fn on_reopen(&self, handler: impl Fn() + 'static) {
+        self.platform.on_reopen(handler);
+    }
+
     /// Takes an encoded picture — PNG, JPEG, HEIC or any format the system reads — and decodes
     /// it off the main thread. An [`Image`](morok_components::Image) shows it by its id: at the
     /// size of its box while it decodes, then at its natural size unless its style sizes it.

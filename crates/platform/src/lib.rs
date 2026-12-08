@@ -1,6 +1,7 @@
 mod accessibility;
 mod appearance;
 mod application;
+mod application_delegate;
 mod atlas_statistics;
 mod atlas_usage;
 mod canvas;

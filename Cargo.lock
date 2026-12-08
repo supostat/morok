@@ -1178,6 +1178,7 @@ dependencies = [
 name = "morok"
 version = "0.1.0"
 dependencies = [
+ "dispatch2",
  "morok-components",
  "morok-core",
  "morok-css",

@@ -109,6 +109,62 @@ one signal may be shown in several of them: a write to it changes them all.
   window is gone: its elements, and the signals and effects its components created.
 - `Window::set_content_size`, `Window::viewport`, `Window::frame_image` and `Window::with_tree`
   reach the window from outside.
+- `Window::set_content_min_size` keeps the user from making the surface smaller than a size, in
+  CSS pixels, when they resize the window by its frame.
+
+## The last window and the Dock icon
+
+An application runs on after its last window closes: only the line "Quit" of its menu ends it.
+While none of its windows is visible, a click on its
+icon in the Dock calls the handler `Application::on_reopen` names, and the application opens its
+window again there. The handler runs while no window handles an event, so it may open one in
+place. A minimised window comes back by itself, without the handler.
+
+```rust,no_run
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use morok::components::Button;
+use morok::core::Size;
+use morok::{Application, RendererError, Styles, Window, WindowOptions};
+
+fn open_main_window(application: &Application) -> Window {
+    let options = WindowOptions {
+        title: String::from("Files"),
+        content_size: Size {
+            width: 760.0,
+            height: 560.0,
+        },
+        blur_behind: false,
+    };
+    let window = application.open_window(&options, |mount| Button::new("Open").mount(mount));
+    window.set_content_min_size(Size {
+        width: 720.0,
+        height: 520.0,
+    });
+    window
+}
+
+fn main() -> Result<(), RendererError> {
+    let application = Application::new(Styles::of_kit())?;
+    let main_window = Rc::new(RefCell::new(Some(open_main_window(&application))));
+
+    let reopening = application.clone();
+    let reopened = Rc::clone(&main_window);
+    application.on_reopen(move || {
+        let mut main_window = reopened.borrow_mut();
+        if !main_window.as_ref().is_some_and(Window::is_open) {
+            *main_window = Some(open_main_window(&reopening));
+        }
+    });
+    application.run();
+    Ok(())
+}
+```
+
+A second call of `on_reopen` takes the place of the handler named before. The window test
+`crates/morok/tests/application_lifecycle.rs` closes the only window, checks the application runs
+on, and sends the event of the Dock to its own process.
 
 ## `defer`: what a handler cannot do at once
 

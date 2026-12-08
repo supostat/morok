@@ -1,21 +1,27 @@
+use std::rc::Rc;
 use std::time::Duration;
 
 use morok_style::ColorScheme;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
 use objc2_foundation::{NSDate, NSRunLoop};
 
 use crate::appearance::{Appearance, color_scheme_of};
+use crate::application_delegate::ApplicationDelegate;
 use crate::main_queue;
 use crate::render::renderer::Renderer;
 use crate::renderer_error::RendererError;
 use crate::surface_settings::SurfaceSettings;
 
 /// The running application: the event loop of `AppKit` and the GPU resources its windows share.
+/// It runs on after its last window closes, until it quits.
 #[derive(Debug)]
 pub struct Application {
     native: Retained<NSApplication>,
+    /// `AppKit` holds its delegate weakly: the application keeps it alive.
+    delegate: Retained<ApplicationDelegate>,
     main_thread: MainThreadMarker,
     renderer: Renderer,
 }
@@ -28,11 +34,22 @@ impl Application {
         let main_thread = MainThreadMarker::new().expect("an application is created on the main thread");
         let native = NSApplication::sharedApplication(main_thread);
         native.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        let delegate = ApplicationDelegate::new(main_thread);
+        native.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         Ok(Self {
             native,
+            delegate,
             main_thread,
             renderer: Renderer::new()?,
         })
+    }
+
+    /// Names what runs when the user clicks the icon of the application in the Dock while
+    /// none of its windows is visible: the application opens its window again there. A
+    /// minimised window comes back by itself. The handler runs while no window handles an
+    /// event, and takes the place of a handler named before.
+    pub fn on_reopen(&self, handler: impl Fn() + 'static) {
+        self.delegate.set_reopen_handler(Rc::new(handler));
     }
 
     /// The renderer every window of the application draws with.

@@ -115,6 +115,12 @@ impl<Content> Window<Content> {
         self.native.setContentSize(ns_size(content_size));
     }
 
+    /// Keeps the user from making the surface smaller than `content_min_size` CSS pixels when
+    /// they resize the window by its frame.
+    pub fn set_content_min_size(&self, content_min_size: Size) {
+        self.native.setContentMinSize(ns_size(content_min_size));
+    }
+
     /// What the frame loop of the window has done since the window opened.
     pub fn frame_statistics(&self) -> FrameStatistics {
         self.view.statistics()
