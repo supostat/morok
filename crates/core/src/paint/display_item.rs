@@ -6,6 +6,7 @@ use crate::geometry::sides::Sides;
 use crate::media::canvas_id::CanvasId;
 use crate::media::icon_id::IconId;
 use crate::media::image_id::ImageId;
+use crate::media::video_id::VideoId;
 use crate::paint::box_frame::BoxFrame;
 use crate::paint::gradient_fill::GradientFill;
 use crate::paint::group_effects::GroupEffects;
@@ -77,6 +78,14 @@ pub enum DisplayItem {
     Image {
         image: ImageId,
         /// Where the whole picture lies; it may reach past `clip`.
+        dest: Rect,
+        /// The content box of the element: only what lies inside is drawn.
+        clip: Rect,
+    },
+    /// The frame a video shows, placed by its `object-fit` and cut to the box of the element.
+    Video {
+        video: VideoId,
+        /// Where the whole frame lies; it may reach past `clip`.
         dest: Rect,
         /// The content box of the element: only what lies inside is drawn.
         clip: Rect,

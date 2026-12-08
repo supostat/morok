@@ -110,6 +110,7 @@ impl SurfaceContent for HostedSurface {
             now,
             text_shaper: &mut state.text_shaper,
             images: &state.renderer,
+            videos: &state.renderer,
         };
         let outcome = match state
             .surfaces
@@ -328,6 +329,7 @@ impl SurfaceContent for HostedSurface {
                     now,
                     text_shaper: &mut state.text_shaper,
                     images: &state.renderer,
+                    videos: &state.renderer,
                 };
                 state
                     .surfaces

@@ -52,6 +52,7 @@ impl SurfaceContent for SceneContent {
             now,
             text_shaper: &mut self.text_shaper,
             images: &self.renderer,
+            videos: &self.renderer,
         };
         tree.run_frame(frame, &mut Unobserved);
         show(tree);

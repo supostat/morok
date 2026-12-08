@@ -52,11 +52,29 @@ impl MorokSide {
             self.wait_for_decoder(picture.id());
             pictures_of_the_case.push(picture);
         }
-        scene.frame(case.viewport, &mut self.text_shaper, &self.renderer, Duration::ZERO);
+        scene.frame(
+            case.viewport,
+            &mut self.text_shaper,
+            &self.renderer,
+            &self.renderer,
+            Duration::ZERO,
+        );
         if let Moment::InMotion { change, after } = case.moment {
             change(&mut scene);
-            scene.frame(case.viewport, &mut self.text_shaper, &self.renderer, Duration::ZERO);
-            scene.frame(case.viewport, &mut self.text_shaper, &self.renderer, after);
+            scene.frame(
+                case.viewport,
+                &mut self.text_shaper,
+                &self.renderer,
+                &self.renderer,
+                Duration::ZERO,
+            );
+            scene.frame(
+                case.viewport,
+                &mut self.text_shaper,
+                &self.renderer,
+                &self.renderer,
+                after,
+            );
         }
         let mut target = OffscreenTarget::new(&self.renderer, case.viewport, DEVICE_SCALE);
         target.set_canvas_painter(Box::new(scene.take_canvas_painters()));

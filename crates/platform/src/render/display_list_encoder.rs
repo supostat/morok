@@ -1,12 +1,13 @@
 use bytemuck::Zeroable;
 use morok_core::{
     BoxFrame, CanvasId, DisplayItem, DisplayList, Filter, FontId, GradientFill, GradientShape, GroupEffects, IconId,
-    ImageId, ItemRange, Point, Rect, Sides, Transform,
+    ImageId, ItemRange, Point, Rect, Sides, Transform, VideoId,
 };
 use morok_style::{BlendMode, Color, ShadowLayer};
 
 use crate::media::icon_library::IconLibrary;
 use crate::media::image_store::{ImageState, ImageStore};
+use crate::media::video_textures::VideoTextures;
 use crate::render::active_clip::ActiveClip;
 use crate::render::atlas_kind::AtlasKind;
 use crate::render::atlases::Atlases;
@@ -112,11 +113,12 @@ impl DisplayListEncoder {
     }
 }
 
-/// The icons and images a frame may draw.
+/// The icons, images and videos a frame may draw.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MediaSources<'a> {
     pub(crate) icons: &'a IconLibrary,
     pub(crate) images: &'a ImageStore,
+    pub(crate) videos: &'a VideoTextures,
 }
 
 /// One run of the encoder over a display list.
@@ -131,6 +133,33 @@ struct FrameEncoding<'a> {
     resources: &'a mut FrameResources,
     glyph_atlases: &'a mut Atlases,
     media: MediaSources<'a>,
+}
+
+/// The part of a picture a frame draws: where the whole picture lies and the part of it inside
+/// the clip.
+#[derive(Clone, Copy, Debug)]
+struct VisiblePicture {
+    dest: Rect,
+    part: Rect,
+}
+
+impl VisiblePicture {
+    /// The part of `dest` inside `clip`; none when the picture or the part is empty.
+    fn of(dest: &Rect, clip: &Rect) -> Option<Self> {
+        let left = dest.x.max(clip.x);
+        let top = dest.y.max(clip.y);
+        let part = Rect::new(
+            left,
+            top,
+            dest.right().min(clip.right()) - left,
+            dest.bottom().min(clip.bottom()) - top,
+        );
+        (!part.is_empty() && !dest.is_empty()).then_some(Self { dest: *dest, part })
+    }
+
+    fn bounds(&self) -> [f32; 4] {
+        [self.part.x, self.part.y, self.part.width, self.part.height]
+    }
 }
 
 /// A background and the border drawn right after it around the same box.
@@ -212,6 +241,7 @@ impl FrameEncoding<'_> {
             DisplayItem::PushGroup { effects } => self.push_group(&effects),
             DisplayItem::PopGroup => self.pop_group(),
             DisplayItem::Image { image, dest, clip } => self.image(image, &dest, &clip),
+            DisplayItem::Video { video, dest, clip } => self.video(video, &dest, &clip),
             DisplayItem::Icon { icon, dest, color } => self.icon(icon, &dest, color),
             DisplayItem::Canvas { canvas, dest } => self.canvas(canvas, &dest),
         }
@@ -224,41 +254,68 @@ impl FrameEncoding<'_> {
         let Some(ImageState::Decoded(decoded)) = self.media.images.state(image) else {
             return;
         };
-        let visible = Rect::new(
-            dest.x.max(clip.x),
-            dest.y.max(clip.y),
-            dest.right().min(clip.right()) - dest.x.max(clip.x),
-            dest.bottom().min(clip.bottom()) - dest.y.max(clip.y),
-        );
-        if visible.is_empty() || dest.is_empty() {
+        let Some(visible) = VisiblePicture::of(dest, clip) else {
             return;
-        }
-        let bounds = [visible.x, visible.y, visible.width, visible.height];
-        let pixels = self.visible_pixels(bounds);
+        };
+        let pixels = self.visible_pixels(visible.bounds());
         if pixels.is_empty() {
             return;
         }
-        let texels_per_pixel_x = decoded.width() as f32 / dest.width;
-        let texels_per_pixel_y = decoded.height() as f32 / dest.height;
-        let (source, origin) = match self.glyph_atlases.image(image, &decoded) {
-            Some(placed) => (
+        let texels = [decoded.width() as f32, decoded.height() as f32];
+        match self.glyph_atlases.image(image, &decoded) {
+            Some(placed) => self.picture(
                 PictureSource::AtlasPage {
                     atlas: placed.atlas,
                     page: placed.entry.page,
                 },
                 [placed.entry.x as f32, placed.entry.y as f32],
+                texels,
+                &visible,
+                pixels,
             ),
-            None => (PictureSource::ImageTexture(image), [0.0, 0.0]),
+            None => self.picture(PictureSource::ImageTexture(image), [0.0, 0.0], texels, &visible, pixels),
+        }
+    }
+
+    /// The part of the frame the video shows inside `clip`, stretched as `dest` stretches the
+    /// whole frame. A stream with no frame draws nothing.
+    fn video(&mut self, video: VideoId, dest: &Rect, clip: &Rect) {
+        let Some(frame) = self.media.videos.frame(video) else {
+            return;
         };
+        let texels = [frame.width() as f32, frame.height() as f32];
+        let Some(visible) = VisiblePicture::of(dest, clip) else {
+            return;
+        };
+        let pixels = self.visible_pixels(visible.bounds());
+        if pixels.is_empty() {
+            return;
+        }
+        self.picture(PictureSource::VideoTexture(video), [0.0, 0.0], texels, &visible, pixels);
+    }
+
+    /// Draws the texels of `visible` from `source`, where the whole picture is `texels` large
+    /// and begins at `origin`, over the device pixels `pixels`.
+    fn picture(
+        &mut self,
+        source: PictureSource,
+        origin: [f32; 2],
+        texels: [f32; 2],
+        visible: &VisiblePicture,
+        pixels: PixelRect,
+    ) {
+        let VisiblePicture { dest, part } = *visible;
+        let texels_per_pixel_x = texels[0] / dest.width;
+        let texels_per_pixel_y = texels[1] / dest.height;
         let clip_shape = self.active_clip();
         let position = self.resources.image_instances.len();
         self.resources.image_instances.push(ImageInstance {
-            bounds,
+            bounds: visible.bounds(),
             texels: [
-                origin[0] + (visible.x - dest.x) * texels_per_pixel_x,
-                origin[1] + (visible.y - dest.y) * texels_per_pixel_y,
-                visible.width * texels_per_pixel_x,
-                visible.height * texels_per_pixel_y,
+                origin[0] + (part.x - dest.x) * texels_per_pixel_x,
+                origin[1] + (part.y - dest.y) * texels_per_pixel_y,
+                part.width * texels_per_pixel_x,
+                part.height * texels_per_pixel_y,
             ],
             clips_start: clip_shape.rounded_start as u32,
             clips_count: clip_shape.rounded_count as u32,

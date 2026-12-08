@@ -10,7 +10,7 @@ use objc2_metal::{
     MTLCreateSystemDefaultDevice, MTLDevice, MTLGPUFamily, MTLLibrary, MTLPixelFormat, MTLRenderPipelineState,
 };
 
-use morok_core::{IconId, ImageId, ImageStatus, ImageStatuses, Size};
+use morok_core::{IconId, ImageId, ImageStatus, ImageStatuses, Size, VideoId, VideoStatus, VideoStatuses};
 
 use crate::atlas_statistics::AtlasStatistics;
 use crate::image_statistics::ImageStatistics;
@@ -19,10 +19,13 @@ use crate::media::icon_library::IconLibrary;
 use crate::media::image_store::{ImageState, ImageStore};
 use crate::media::image_textures::ImageTextures;
 use crate::media::picture::Picture;
+use crate::media::video_frame::VideoFrame;
+use crate::media::video_textures::VideoTextures;
 use crate::render::atlases::Atlases;
 use crate::render::frame_clocks::FrameClocks;
 use crate::renderer_error::RendererError;
 use crate::renderer_options::RendererOptions;
+use crate::video_statistics::VideoStatistics;
 
 const SHADERS: &[u8] = include_bytes!(env!("MOROK_SHADERS_METALLIB"));
 const RECT_VERTEX_FUNCTION: &str = "rect_vertex";
@@ -45,8 +48,8 @@ static PIPELINE_COMPILATION: Mutex<()> = Mutex::new(());
 pub(crate) const PIXEL_FORMAT: MTLPixelFormat = MTLPixelFormat::BGRA8Unorm;
 
 /// The GPU resources every surface of an application shares: the Metal 4 device, its command
-/// queue, the pipelines that draw boxes, glyphs and the pictures of groups, and the glyph
-/// atlases. A clone is a handle to the same resources.
+/// queue, the pipelines that draw boxes, glyphs and the pictures of groups, the glyph atlases,
+/// the pictures and the streams of video frames. A clone is a handle to the same resources.
 #[derive(Clone, Debug)]
 pub struct Renderer {
     device: Retained<ProtocolObject<dyn MTLDevice>>,
@@ -64,6 +67,7 @@ pub struct Renderer {
     icons: Arc<Mutex<IconLibrary>>,
     images: Arc<Mutex<ImageStore>>,
     image_textures: Arc<Mutex<ImageTextures>>,
+    video_textures: Arc<Mutex<VideoTextures>>,
     frame_clocks: FrameClocks,
 }
 
@@ -145,6 +149,7 @@ impl Renderer {
                 options.image_byte_budget,
                 frame_clocks.clone(),
             ))),
+            video_textures: Arc::new(Mutex::new(VideoTextures::new(&device, frame_clocks.clone()))),
             frame_clocks,
             device,
             queue,
@@ -208,6 +213,54 @@ impl Renderer {
         }
     }
 
+    /// Opens a stream of video frames: it waits for its first frame, paused, and the renderer
+    /// holds it until [`release_video`](Self::release_video).
+    pub fn add_video(&self) -> VideoId {
+        self.video_textures().add()
+    }
+
+    /// Shows `frame` in the stream from the next frame of a surface on. The frame shown before
+    /// is let go once the frames of the surfaces that may read it have finished.
+    ///
+    /// # Panics
+    ///
+    /// When the stream is not open.
+    pub fn show_video_frame(&self, video: VideoId, frame: VideoFrame) {
+        self.video_textures().show(video, frame);
+    }
+
+    /// Tells whether the stream runs. While it runs, a tree that shows it asks for a frame in
+    /// every frame, for a new frame of the stream may come in any of them.
+    ///
+    /// # Panics
+    ///
+    /// When the stream is not open.
+    pub fn set_video_running(&self, video: VideoId, is_running: bool) {
+        self.video_textures().set_running(video, is_running);
+    }
+
+    /// Closes the stream. Its frame is let go once the frames that may read it have finished,
+    /// and an element that still shows its id is its box alone from its next frame on.
+    pub fn release_video(&self, video: VideoId) {
+        self.video_textures().release(video);
+    }
+
+    /// # Panics
+    ///
+    /// When the renderer never opened the stream.
+    pub fn video_status(&self, video: VideoId) -> VideoStatus {
+        let videos = self.video_textures();
+        videos.status(video).unwrap_or_else(|| {
+            assert!(videos.gave_out(video), "the renderer opened the stream {video:?}");
+            VideoStatus::Released
+        })
+    }
+
+    /// What the frames of the streams hold now.
+    pub fn video_statistics(&self) -> VideoStatistics {
+        self.video_textures().statistics()
+    }
+
     /// Forgets the picture: the last handle to it is gone.
     pub(crate) fn release_image(&self, image: ImageId) {
         self.images().release(image);
@@ -229,6 +282,10 @@ impl Renderer {
 
     pub(crate) fn image_textures(&self) -> MutexGuard<'_, ImageTextures> {
         self.image_textures.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn video_textures(&self) -> MutexGuard<'_, VideoTextures> {
+        self.video_textures.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn image_pipeline(&self) -> &ProtocolObject<dyn MTLRenderPipelineState> {
@@ -273,6 +330,13 @@ impl Renderer {
 impl ImageStatuses for Renderer {
     fn image_status(&self, image: ImageId) -> ImageStatus {
         Renderer::image_status(self, image)
+    }
+}
+
+/// The tree of a window learns from the renderer that holds them what its videos show.
+impl VideoStatuses for Renderer {
+    fn video_status(&self, video: VideoId) -> VideoStatus {
+        Renderer::video_status(self, video)
     }
 }
 

@@ -4,7 +4,7 @@ use std::time::Duration;
 use morok_components::view::{Mount, SurfaceFrame, SurfaceId, Surfaces};
 use morok_core::{
     CanvasId, ElementId, ElementTree, ImageId, ImageStatuses, Offset, Rect, Role, Size, TextSelection, TextShaper,
-    TreeFrame, Unobserved,
+    TreeFrame, Unobserved, VideoStatuses,
 };
 use morok_platform::CanvasPainter;
 use morok_reactive::Runtime;
@@ -268,7 +268,8 @@ impl Scene {
     }
 
     /// Runs the frame of the surface at `now`, counted from the first frame, on a viewport of
-    /// `viewport` at the scale of the stand, its pictures sized by what `images` tells of them.
+    /// `viewport` at the scale of the stand, its pictures sized by what `images` tells of them
+    /// and its videos given the frames `videos` shows.
     ///
     /// # Panics
     ///
@@ -278,6 +279,7 @@ impl Scene {
         viewport: Size,
         text_shaper: &mut dyn TextShaper,
         images: &dyn ImageStatuses,
+        videos: &dyn VideoStatuses,
         now: Duration,
     ) {
         let frame = TreeFrame {
@@ -286,6 +288,7 @@ impl Scene {
             now,
             text_shaper,
             images,
+            videos,
         };
         match self
             .surfaces
@@ -327,6 +330,7 @@ impl Scene {
                     (true, Role::Text) => TEXT_NODE,
                     (true, Role::Icon) => "icon",
                     (true, Role::Image) => "image",
+                    (true, Role::Video) => "video",
                     (true, Role::Canvas) => "canvas",
                     (true, _) if element == self.root() => ROOT_NODE,
                     (true, _) => "element",

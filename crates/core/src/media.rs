@@ -5,3 +5,7 @@ pub(crate) mod image_status;
 pub(crate) mod image_statuses;
 pub(crate) mod media_content;
 pub(crate) mod object_placement;
+pub(crate) mod video_element;
+pub(crate) mod video_id;
+pub(crate) mod video_status;
+pub(crate) mod video_statuses;

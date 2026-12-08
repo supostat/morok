@@ -15,7 +15,7 @@ impl LineMode {
         match role {
             Role::TextInput => Some(Self::Single),
             Role::TextArea => Some(Self::Multiple),
-            Role::Element | Role::Text | Role::Image | Role::Icon | Role::Canvas | Role::Scroll => None,
+            Role::Element | Role::Text | Role::Image | Role::Video | Role::Icon | Role::Canvas | Role::Scroll => None,
         }
     }
 

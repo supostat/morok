@@ -36,7 +36,7 @@ pub(crate) struct ImageTextures {
     residency_set: SharedResidencySet,
     budget: usize,
     textures: HashMap<ImageId, ImageTexture>,
-    retired: RetiredTextures,
+    retired: RetiredTextures<SharedTexture>,
     bytes: usize,
     frame: u64,
     uploads: u64,

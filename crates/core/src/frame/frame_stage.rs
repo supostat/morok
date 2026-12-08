@@ -3,7 +3,7 @@
 pub enum FrameStage {
     /// The styles of the elements a change marked, and what the elements in motion show.
     Styles,
-    /// The natural sizes of the pictures the host has decoded.
+    /// The natural sizes of the pictures the host has decoded, and the frames its videos show.
     Images,
     Layout,
     DisplayList,

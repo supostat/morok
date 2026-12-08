@@ -9,8 +9,8 @@ use morok_core::{
     ElementTree, FontId, FontMetrics, FontRequest, FrameOutcome, FrameStage, ImageId, ImageStatus, ImageStatuses,
     InputHandler, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, Payload, Point, PointerButton, PointerEvent,
     PointerEventKind, PointerInput, PointerInputKind, Propagation, Rect, Role, ShapedGlyph, ShapedLine, ShapedRun,
-    ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved,
-    WidthConstraint,
+    ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved, VideoId,
+    VideoStatus, VideoStatuses, WidthConstraint,
 };
 use morok_css::{CompiledTokens, SourceFile, TokenId, compile_stylesheets, compile_tokens};
 use morok_style::{Class, Color, FontStyle, FontVariantNumeric, FontWeight, StyleSheet, Theme};
@@ -280,11 +280,47 @@ impl ImageStatuses for ReportedImages {
     }
 }
 
+/// The videos as a host reports them to a tree: every stream at the status a test reported
+/// last, waiting and paused until it reports another.
+#[derive(Debug)]
+pub(crate) struct ReportedVideos {
+    status: VideoStatus,
+    times_asked: Cell<usize>,
+}
+
+impl ReportedVideos {
+    pub(crate) fn report(&mut self, status: VideoStatus) {
+        self.status = status;
+    }
+
+    /// How many times the tree has asked what a stream shows.
+    pub(crate) fn times_asked(&self) -> usize {
+        self.times_asked.get()
+    }
+}
+
+impl Default for ReportedVideos {
+    fn default() -> Self {
+        Self {
+            status: VideoStatus::Waiting { is_running: false },
+            times_asked: Cell::new(0),
+        }
+    }
+}
+
+impl VideoStatuses for ReportedVideos {
+    fn video_status(&self, _video: VideoId) -> VideoStatus {
+        self.times_asked.set(self.times_asked.get() + 1);
+        self.status
+    }
+}
+
 /// An element tree styled by a stylesheet the real compiler compiled against the base tokens.
 pub(crate) struct Scene {
     pub(crate) tree: ElementTree,
     pub(crate) text_shaper: MonospaceShaper,
     pub(crate) images: ReportedImages,
+    pub(crate) videos: ReportedVideos,
     pub(crate) viewport: Size,
     /// Device pixels to a CSS pixel on the surface the scene is laid out for.
     pub(crate) scale: f32,
@@ -310,6 +346,7 @@ impl Scene {
             tree: ElementTree::new(style_sheet.clone(), tokens.light.clone()),
             text_shaper: MonospaceShaper::default(),
             images: ReportedImages::default(),
+            videos: ReportedVideos::default(),
             viewport: VIEWPORT,
             scale: 1.0,
             time: Duration::ZERO,
@@ -372,6 +409,7 @@ impl Scene {
             now: time,
             text_shaper: &mut self.text_shaper,
             images: &self.images,
+            videos: &self.videos,
         };
         self.tree.run_frame(frame, observer)
     }
@@ -385,6 +423,7 @@ impl Scene {
             now: self.time,
             text_shaper: &mut self.text_shaper,
             images: &self.images,
+            videos: &self.videos,
         };
         self.tree.lay_out(frame, observer)
     }

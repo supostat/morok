@@ -67,6 +67,7 @@ impl FramePipeline {
             now: Duration::from_secs_f64(frame as f64 / FRAMES_PER_SECOND),
             text_shaper: &mut self.text_shaper,
             images: &self.renderer,
+            videos: &self.renderer,
         };
         tree.run_frame(tree_frame, &mut clock);
         self.target.draw(tree.display_list(), tree.theme());

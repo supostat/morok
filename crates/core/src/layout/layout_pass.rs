@@ -14,7 +14,6 @@ use crate::geometry::size::Size;
 use crate::layout::child_nodes::ChildNodes;
 use crate::layout::element_styles::ElementStyles;
 use crate::layout::taffy_style::TaffyStyle;
-use crate::media::media_content::MediaContent;
 use crate::role::Role;
 use crate::text::line_metrics::LineMetrics;
 use crate::text::text_request::TextRequest;
@@ -95,11 +94,12 @@ impl LayoutPass<'_> {
         })
     }
 
-    /// The layout of an element without children: a text is as wide as its widest line and as
-    /// high as its lines at the line height of CSS, every other element has no content of its
-    /// own. A text that does not wrap is measured on one line whatever width it is offered.
-    /// An edited text scrolls inside its box, so it asks for no width; it is as high as its
-    /// one line, or as the lines it wraps into at the width it is given.
+    /// The layout of an element without children: an image or a video whose picture has come is
+    /// as large as the picture, a text is as wide as its widest line and as high as its lines at
+    /// the line height of CSS, every other element has no content of its own. A text that does
+    /// not wrap is measured on one line whatever width it is offered. An edited text scrolls
+    /// inside its box, so it asks for no width; it is as high as its one line, or as the lines
+    /// it wraps into at the width it is given.
     fn compute_leaf_layout(&mut self, id: ElementId, inputs: LayoutInput) -> LayoutOutput {
         let styles = ElementStyles {
             elements: self.elements,
@@ -116,11 +116,7 @@ impl LayoutPass<'_> {
             &styles.taffy_style(id),
             |handle, basis| styles.calc_value(handle, basis),
             |known_dimensions, available_space| {
-                if let MediaContent::Image {
-                    natural_size: Some(natural),
-                    ..
-                } = element.media
-                {
+                if let Some(natural) = element.media.natural_size() {
                     return taffy::Size {
                         width: known_dimensions.width.unwrap_or(natural.width),
                         height: known_dimensions.height.unwrap_or(natural.height),

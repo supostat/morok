@@ -1,4 +1,4 @@
-use morok_core::ImageId;
+use morok_core::{ImageId, VideoId};
 
 use crate::render::atlas_kind::AtlasKind;
 use crate::render::pixel_rect::PixelRect;
@@ -12,6 +12,8 @@ pub(crate) enum PictureSource {
     },
     /// The texture of an image too large for the atlas.
     ImageTexture(ImageId),
+    /// The texture of the frame a video shows.
+    VideoTexture(VideoId),
 }
 
 /// What the instances of a batch are and which pipeline draws them.

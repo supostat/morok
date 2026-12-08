@@ -6,6 +6,8 @@ pub enum Role {
     /// A run of text, measured and shaped through the [`TextShaper`](crate::TextShaper).
     Text,
     Image,
+    /// The frames of a stream the host shows, one at a time, as an image shows a picture.
+    Video,
     Icon,
     /// A region the application draws itself.
     Canvas,

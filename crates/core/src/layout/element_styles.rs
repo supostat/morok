@@ -28,7 +28,7 @@ impl<'a> ElementStyles<'a> {
             tracks: self.grid_tracks(id),
             theme: self.theme,
             fills_viewport: element.parent.is_none(),
-            is_replaced: element.role == Role::Image,
+            is_replaced: matches!(element.role, Role::Image | Role::Video),
         }
     }
 

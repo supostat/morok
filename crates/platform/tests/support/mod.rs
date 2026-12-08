@@ -6,7 +6,7 @@ use std::time::Duration;
 use morok_core::accesskit::{ActionRequest, TreeUpdate};
 use morok_core::{
     ElementId, ElementTree, FrameScheduler, ImageId, ImageStatus, ImageStatuses, KeyEvent, PointerInput, Rect, Role,
-    ScrollInput, Size, TreeFrame, Unobserved,
+    ScrollInput, Size, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses,
 };
 use morok_css::{CompiledTokens, SourceFile, TokenId, compile_stylesheets, compile_tokens};
 use morok_platform::{CoreTextShaper, FrameImage, OffscreenTarget, Renderer, SurfaceContent, SurfaceSettings};
@@ -101,19 +101,21 @@ impl Scene {
         }
     }
 
-    /// Runs a frame of a scene that shows no picture awaiting its size.
+    /// Runs a frame of a scene that shows no picture awaiting its size and no video.
     pub(crate) fn frame(&mut self) {
-        self.run_frame(&NoPictures);
+        self.run_frame(&NoPictures, &NoPictures);
     }
 
-    /// Runs a frame whose pictures are sized by what `images` tells of them.
-    fn run_frame(&mut self, images: &dyn ImageStatuses) {
+    /// Runs a frame whose pictures are sized by what `images` tells of them and whose videos
+    /// are given the frames `videos` shows.
+    fn run_frame(&mut self, images: &dyn ImageStatuses, videos: &dyn VideoStatuses) {
         let frame = TreeFrame {
             viewport: self.viewport,
             scale: self.scale,
             now: self.time,
             text_shaper: &mut self.text_shaper,
             images,
+            videos,
         };
         self.tree.run_frame(frame, &mut Unobserved);
     }
@@ -122,22 +124,33 @@ impl Scene {
         self.tree.border_box(element)
     }
 
-    /// Runs a frame whose pictures `renderer` sizes and draws its display list offscreen with
-    /// `scale` device pixels to a CSS pixel.
+    /// Runs a frame whose pictures and videos `renderer` shows.
+    pub(crate) fn frame_with(&mut self, renderer: &Renderer) {
+        self.run_frame(renderer, renderer);
+    }
+
+    /// Runs a frame whose pictures and videos `renderer` shows and draws its display list
+    /// offscreen with `scale` device pixels to a CSS pixel.
     pub(crate) fn render(&mut self, renderer: &Renderer, scale: f32) -> FrameImage {
         self.scale = scale;
-        self.run_frame(renderer);
+        self.frame_with(renderer);
         OffscreenTarget::new(renderer, self.viewport, scale).render(self.tree.display_list(), self.tree.theme())
     }
 }
 
 /// The port of a scene framed without a renderer: such a scene shows no picture awaiting its
-/// size, so the tree never asks it.
+/// size and no video, so the tree never asks it.
 pub(crate) struct NoPictures;
 
 impl ImageStatuses for NoPictures {
     fn image_status(&self, image: ImageId) -> ImageStatus {
         panic!("a scene framed without a renderer shows no picture awaiting its size, yet {image:?} does")
+    }
+}
+
+impl VideoStatuses for NoPictures {
+    fn video_status(&self, video: VideoId) -> VideoStatus {
+        panic!("a scene framed without a renderer shows no video, yet {video:?} does")
     }
 }
 

@@ -101,7 +101,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
             let _ = write!(markup, "{SVG_TAG}{attributes}>{paths}</svg>");
             return;
         }
-        Role::Element | Role::Text | Role::TextInput | Role::TextArea | Role::Scroll => {}
+        Role::Element | Role::Text | Role::Video | Role::TextInput | Role::TextArea | Role::Scroll => {}
     }
     markup.push_str("<div");
     markup.push_str(&attributes);
@@ -111,7 +111,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
             markup.push_str(TEXT_ATTRIBUTE);
         }
         Role::TextInput | Role::TextArea => write_edited_attributes(scene, element, shows_placeholder, markup),
-        Role::Element | Role::Image | Role::Icon | Role::Canvas | Role::Scroll => {}
+        Role::Element | Role::Image | Role::Video | Role::Icon | Role::Canvas | Role::Scroll => {}
     }
     markup.push('>');
     if shows_placeholder {

@@ -56,6 +56,9 @@ use crate::media::icon_id::IconId;
 use crate::media::image_id::ImageId;
 use crate::media::image_status::ImageStatus;
 use crate::media::media_content::MediaContent;
+use crate::media::video_element::VideoElement;
+use crate::media::video_id::VideoId;
+use crate::media::video_status::VideoStatus;
 use crate::motion::motion_resolver::MotionResolver;
 use crate::motion::running_spring::RunningSpring;
 use crate::motion::spring::Spring;
@@ -131,6 +134,8 @@ pub struct ElementTree {
     /// The elements of the `Image` role, in or out of the tree, whose picture the host has
     /// not sized yet.
     images_awaiting_size: Vec<ElementId>,
+    /// The elements of the `Video` role, in or out of the tree, whose stream is not released.
+    videos: Vec<VideoElement>,
     /// Scratch space for the groups open while the display list is written.
     open_groups: Vec<OpenGroup>,
     /// The element of every clip the display list holds, in the order of the clips.
@@ -183,6 +188,7 @@ impl ElementTree {
             ancestor_layers: Vec::new(),
             scrollers: Vec::new(),
             images_awaiting_size: Vec::new(),
+            videos: Vec::new(),
             open_groups: Vec::new(),
             clip_owners: Vec::new(),
             paint_order_is_stale: true,
@@ -323,6 +329,7 @@ impl ElementTree {
         let elements = &self.elements;
         self.scrollers.retain(|scroller| elements.contains(*scroller));
         self.images_awaiting_size.retain(|image| elements.contains(*image));
+        self.videos.retain(|video| elements.contains(video.element));
         let shown_in_menu_bar = self.menu_bar_shortcuts().count();
         self.input.shortcuts.retain(|shortcut| match shortcut.scope {
             ShortcutScope::Surface => true,
@@ -541,6 +548,98 @@ impl ElementTree {
         }
     }
 
+    /// Shows the stream in a [`Role::Video`] element. Until its host shows a frame of the stream,
+    /// the element shows its box alone and is laid out without a size of its own; the run of a
+    /// frame gives it the frame the host shows, and the size of that frame.
+    ///
+    /// # Panics
+    ///
+    /// When the element is not a video.
+    pub fn set_video(&mut self, element: ElementId, video: VideoId) {
+        if self.video(element) == Some(video) {
+            return;
+        }
+        self.set_media(
+            element,
+            Role::Video,
+            MediaContent::Video {
+                video,
+                natural_size: None,
+            },
+        );
+        match self.videos.iter_mut().find(|shown| shown.element == element) {
+            Some(shown) => shown.serial = None,
+            None => self.videos.push(VideoElement { element, serial: None }),
+        }
+    }
+
+    /// The stream a [`Role::Video`] element shows; none for an element that was given no stream.
+    pub fn video(&self, element: ElementId) -> Option<VideoId> {
+        match self.elements[element].media {
+            MediaContent::Video { video, .. } => Some(video),
+            _ => None,
+        }
+    }
+
+    /// Gives every video the tree holds the frame its host shows: `status_of` tells what the
+    /// host shows of a stream. A frame of another size gives the video that size; a frame the
+    /// video was not given yet damages what the video painted; a released stream leaves its
+    /// element the box it has. While a video of the tree runs, the tree asks for the next
+    /// frame. It runs beside the sizing of images, between the style stage and the layout stage.
+    pub(crate) fn show_videos(&mut self, mut status_of: impl FnMut(VideoId) -> VideoStatus) {
+        let mut videos = mem::take(&mut self.videos);
+        let mut shows_a_running_video = false;
+        videos.retain_mut(|shown| {
+            let element = shown.element;
+            let MediaContent::Video { video, natural_size } = self.elements[element].media else {
+                unreachable!("an element of the videos shows a video");
+            };
+            let is_attached = self.elements[element].is_attached;
+            match status_of(video) {
+                VideoStatus::Waiting { is_running } => {
+                    shows_a_running_video |= is_running && is_attached;
+                    true
+                }
+                VideoStatus::Showing {
+                    size,
+                    serial,
+                    is_running,
+                } => {
+                    if natural_size != Some(size) {
+                        self.set_media(
+                            element,
+                            Role::Video,
+                            MediaContent::Video {
+                                video,
+                                natural_size: Some(size),
+                            },
+                        );
+                    } else if shown.serial != Some(serial) {
+                        self.damage_painted_bounds(element);
+                    }
+                    shown.serial = Some(serial);
+                    shows_a_running_video |= is_running && is_attached;
+                    true
+                }
+                VideoStatus::Released => {
+                    self.set_media(
+                        element,
+                        Role::Video,
+                        MediaContent::Video {
+                            video,
+                            natural_size: None,
+                        },
+                    );
+                    false
+                }
+            }
+        });
+        self.videos = videos;
+        if shows_a_running_video {
+            self.request_frame();
+        }
+    }
+
     /// Shows the icon in a [`Role::Icon`] element, tinted with the `color` of the element.
     ///
     /// # Panics
@@ -577,13 +676,21 @@ impl ElementTree {
     ///
     /// When the element is not a canvas.
     pub fn repaint_canvas(&mut self, element: ElementId) {
-        let held = &self.elements[element];
-        assert!(held.role == Role::Canvas, "{:?} shows no canvas", held.role);
-        if !held.painted.is_painted {
-            return;
+        let role = self.elements[element].role;
+        assert!(role == Role::Canvas, "{role:?} shows no canvas");
+        if self.damage_painted_bounds(element) {
+            self.request_frame();
         }
-        self.pending_damage.add(held.painted.visual_bounds);
-        self.request_frame();
+    }
+
+    /// Adds what the element painted in the last display list to the damage of the next one.
+    /// Returns whether the element was painted.
+    fn damage_painted_bounds(&mut self, element: ElementId) -> bool {
+        let painted = &self.elements[element].painted;
+        if painted.is_painted {
+            self.pending_damage.add(painted.visual_bounds);
+        }
+        painted.is_painted
     }
 
     fn set_media(&mut self, element: ElementId, role: Role, media: MediaContent) {
@@ -670,7 +777,7 @@ impl ElementTree {
     }
 
     /// Runs the stages of a frame up to layout: style, the natural sizes of the pictures the
-    /// host has decoded, layout. Each stage tells `observer` of its end. The display list stays
+    /// host has decoded and the frames its videos show, layout. Each stage tells `observer` of its end. The display list stays
     /// as the frame before built it: this lays out a tree that is not shown yet, as an overlay
     /// is before its window opens.
     ///
@@ -684,10 +791,12 @@ impl ElementTree {
             now,
             text_shaper,
             images,
+            videos,
         } = frame;
         let styled_elements = self.resolve_styles(now);
         observer.stage_ended(FrameStage::Styles);
         self.size_images(|image| images.image_status(image));
+        self.show_videos(|video| videos.video_status(video));
         observer.stage_ended(FrameStage::Images);
         let laid_out_elements = self.compute_layout(viewport, scale, text_shaper);
         observer.stage_ended(FrameStage::Layout);

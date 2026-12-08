@@ -124,6 +124,7 @@ impl FrameRenderer {
         glyph_atlases.begin_frame();
         let icons = self.renderer.icons();
         let images = self.renderer.images();
+        let mut video_textures = self.renderer.video_textures();
         self.encoder.encode(
             display_list,
             geometry,
@@ -132,6 +133,7 @@ impl FrameRenderer {
             MediaSources {
                 icons: &icons,
                 images: &images,
+                videos: &video_textures,
             },
         );
         drop(icons);
@@ -158,12 +160,15 @@ impl FrameRenderer {
         let mut image_textures = self.renderer.image_textures();
         image_textures.begin_frame();
         self.command_buffer.useResidencySet(image_textures.residency_set());
+        video_textures.begin_frame();
+        self.command_buffer.useResidencySet(video_textures.residency_set());
         FrameExecution {
             renderer: &self.renderer,
             resources,
             glyph_atlases: &glyph_atlases,
             images: &images,
             image_textures: &mut image_textures,
+            video_textures: &video_textures,
             canvas_painter: self.canvas_painter.as_deref_mut(),
             theme,
             command_buffer: &self.command_buffer,
@@ -193,6 +198,7 @@ impl FrameRenderer {
         self.frames[position].last_frame = frame;
         // A texture let go from here on counts this frame among those that may read it.
         drop(image_textures);
+        drop(video_textures);
     }
 
     /// Blocks until the GPU has drawn every frame handed to it.

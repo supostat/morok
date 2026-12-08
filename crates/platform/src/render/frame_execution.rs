@@ -15,6 +15,7 @@ use crate::canvas::canvas_painter::CanvasPainter;
 use crate::canvas::canvas_region::CanvasRegion;
 use crate::media::image_store::{ImageState, ImageStore};
 use crate::media::image_textures::ImageTextures;
+use crate::media::video_textures::VideoTextures;
 use crate::render::atlases::Atlases;
 use crate::render::blur_uniforms::BlurUniforms;
 use crate::render::clip_shape::ClipShape;
@@ -26,6 +27,7 @@ use crate::render::frame_uniforms::FrameUniforms;
 use crate::render::group_pass::BackdropPass;
 use crate::render::pixel_rect::PixelRect;
 use crate::render::renderer::Renderer;
+use crate::render::resident_texture::ResidentTexture;
 use crate::render::target_geometry::TargetGeometry;
 
 const QUAD_VERTICES: usize = 4;
@@ -60,6 +62,7 @@ pub(crate) struct FrameExecution<'a> {
     pub(crate) glyph_atlases: &'a Atlases,
     pub(crate) images: &'a ImageStore,
     pub(crate) image_textures: &'a mut ImageTextures,
+    pub(crate) video_textures: &'a VideoTextures,
     pub(crate) canvas_painter: Option<&'a mut (dyn CanvasPainter + 'static)>,
     /// The values of the tokens the canvases are drawn with.
     pub(crate) theme: &'a Theme,
@@ -219,6 +222,12 @@ impl FrameExecution<'_> {
                     renderer.image_pipeline(),
                     Some(self.image_textures.texture(image, &decoded).retain()),
                 )
+            }
+            BatchSource::Images(PictureSource::VideoTexture(video)) => {
+                let Some(frame) = self.video_textures.frame(video) else {
+                    return;
+                };
+                (renderer.image_pipeline(), Some(frame.texture().retain()))
             }
         };
         if let Some(texture) = &texture {

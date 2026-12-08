@@ -10,7 +10,7 @@ use morok_core::{
     CaretLine, CaretLines, CaretStop, ElementId, ElementTree, FontId, FontMetrics, FontRequest, ImageId, ImageStatus,
     ImageStatuses, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, PlacedOverlay, Point, PointerButton, PointerInput,
     PointerInputKind, Rect, ScrollInput, ScrollPhase, ShapedGlyph, ShapedLine, ShapedRun, ShapedText, Size,
-    StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved,
+    StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses,
 };
 use morok_reactive::{FlushCycle, Runtime};
 
@@ -112,6 +112,15 @@ impl TextShaper for OneLineShaper {
                 end: carets.stops.len() as u32,
             },
         });
+    }
+}
+
+/// The port of the videos of a stage that shows none: the tree never asks it.
+struct NoVideos;
+
+impl VideoStatuses for NoVideos {
+    fn video_status(&self, video: VideoId) -> VideoStatus {
+        panic!("a stage shows no video, yet {video:?} is asked of it")
     }
 }
 
@@ -323,6 +332,7 @@ impl Stage {
             now: self.time,
             text_shaper: &mut self.text_shaper,
             images: &self.images,
+            videos: &NoVideos,
         };
         self.surfaces.run_frame(&mut self.runtime, surface, frame, observer)
     }

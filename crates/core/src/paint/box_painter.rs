@@ -71,8 +71,8 @@ impl BoxPainter<'_> {
         Self::paint_media(element, &frame, display_list);
     }
 
-    /// Appends the picture, icon or canvas of a leaf inside its content box. An image whose
-    /// picture has not arrived shows its box alone.
+    /// Appends the picture, frame, icon or canvas of a leaf inside its content box. An image or
+    /// a video whose picture has not arrived shows its box alone.
     fn paint_media(element: &Element, frame: &BoxFrame, display_list: &mut DisplayList) {
         let content_box = Self::content_box(element, frame);
         if content_box.is_empty() {
@@ -84,6 +84,15 @@ impl BoxPainter<'_> {
                 if let Some(natural) = natural_size {
                     display_list.items.push(DisplayItem::Image {
                         image,
+                        dest: object_rect(natural, &content_box, element.style.paint.object_fit),
+                        clip: content_box,
+                    });
+                }
+            }
+            MediaContent::Video { video, natural_size } => {
+                if let Some(natural) = natural_size {
+                    display_list.items.push(DisplayItem::Video {
+                        video,
                         dest: object_rect(natural, &content_box, element.style.paint.object_fit),
                         clip: content_box,
                     });

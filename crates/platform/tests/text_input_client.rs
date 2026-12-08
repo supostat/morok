@@ -104,6 +104,7 @@ impl SurfaceContent for FieldWindow {
             now,
             text_shaper: &mut self.text_shaper,
             images: &NoPictures,
+            videos: &NoPictures,
         };
         let ran = self
             .surfaces
