@@ -51,6 +51,7 @@ fn a_frame_runs_hover_scrolls_timers_and_effects_and_then_the_stages_of_the_tree
         [
             SurfaceStage::Hover,
             SurfaceStage::Scrolls,
+            SurfaceStage::States,
             SurfaceStage::Timers,
             SurfaceStage::Effects,
             SurfaceStage::Tree(FrameStage::Styles),
@@ -142,6 +143,7 @@ fn an_effect_that_closes_the_surface_in_its_frame_leaves_its_tree_without_a_stag
         [
             SurfaceStage::Hover,
             SurfaceStage::Scrolls,
+            SurfaceStage::States,
             SurfaceStage::Timers,
             SurfaceStage::Effects
         ]
@@ -165,6 +167,11 @@ fn an_effect_that_keeps_waking_itself_ends_the_frame_with_its_cycle() {
     assert_eq!(frame, Err(FlushCycle { effect: waking }));
     assert_eq!(
         log.ended,
-        [SurfaceStage::Hover, SurfaceStage::Scrolls, SurfaceStage::Timers]
+        [
+            SurfaceStage::Hover,
+            SurfaceStage::Scrolls,
+            SurfaceStage::States,
+            SurfaceStage::Timers
+        ]
     );
 }

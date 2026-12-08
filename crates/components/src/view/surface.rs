@@ -9,7 +9,7 @@ use morok_core::{
     ScrollInput, TextCommand, TimerId,
 };
 use morok_reactive::{Runtime, Scope, Signal};
-use morok_style::{StyleSheet, Theme};
+use morok_style::{States, StyleSheet, Theme};
 
 use crate::kit_icon::KitIcon;
 use crate::view::action::Action;
@@ -40,6 +40,8 @@ pub struct Surface {
     removed_elements: Vec<ElementId>,
     /// The `Scroll` elements whose scroll components follow, with the signals they follow it by.
     scroll_followers: Vec<(ElementId, Signal<ScrollArea>)>,
+    /// The elements whose states components follow, with the signals they follow them by.
+    state_followers: Vec<(ElementId, Signal<States>)>,
     /// What ties the surface to the surface it is opened over; none for the surface of a window.
     pub(crate) overlay: Option<OverlayAttachment>,
     timer_handlers: HashMap<TimerId, TimerHandler>,
@@ -62,6 +64,7 @@ impl Surface {
             kit_icon_elements: HashMap::new(),
             removed_elements: Vec::new(),
             scroll_followers: Vec::new(),
+            state_followers: Vec::new(),
             overlay: None,
             timer_handlers: HashMap::new(),
             due_timers: Vec::new(),
@@ -245,6 +248,23 @@ impl Surface {
         area
     }
 
+    /// Tells the signals that follow the states of elements the states the tree holds now.
+    pub(crate) fn refresh_followed_states(&mut self, runtime: &mut Runtime<Surfaces>) {
+        for (element, states) in &self.state_followers {
+            let now = self.tree.states(*element);
+            if runtime.untracked(|runtime| runtime.get(*states)) != now {
+                runtime.set(*states, now);
+            }
+        }
+    }
+
+    /// Starts to follow the states of an element by a signal.
+    pub(crate) fn follow_states(&mut self, runtime: &mut Runtime<Surfaces>, element: ElementId) -> Signal<States> {
+        let states = runtime.signal(self.tree.states(element));
+        self.state_followers.push((element, states));
+        states
+    }
+
     /// Takes a scroll of the wheel or the trackpad over the surface.
     pub fn scroll_input(&mut self, input: &ScrollInput) {
         self.tree.scroll_input(input);
@@ -365,6 +385,7 @@ impl Surface {
         self.event_handlers.forget_shortcuts_of_removed_elements(&self.tree);
         let tree = &self.tree;
         self.scroll_followers.retain(|(scroller, _)| tree.contains(*scroller));
+        self.state_followers.retain(|(element, _)| tree.contains(*element));
         self.timer_handlers.retain(|_, handler| tree.contains(handler.owner));
     }
 }

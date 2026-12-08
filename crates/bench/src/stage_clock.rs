@@ -101,6 +101,7 @@ mod tests {
         for (stage, budget_stage) in [
             (SurfaceStage::Hover, Stage::Events),
             (SurfaceStage::Scrolls, Stage::Events),
+            (SurfaceStage::States, Stage::Events),
             (SurfaceStage::Timers, Stage::Events),
             (SurfaceStage::Effects, Stage::Events),
             (SurfaceStage::Tree(FrameStage::Styles), Stage::Events),

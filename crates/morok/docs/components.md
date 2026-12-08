@@ -162,6 +162,50 @@ fn documents(mount: &mut Mount<'_>) -> ElementId {
 }
 ```
 
+### Rows of the application's own
+
+A `RowList` holds rows the application composes, as many as there may be, and the user opens
+them: no row is ever selected. `RowList::new(count, row_height, row)` takes the number of rows,
+their height in pixels and `row`, which builds the content of a row slot once and is given a
+`Memo<usize>` of the row the slot shows: what the content shows follows the memo as the slot
+moves from row to row. The height is the one the stylesheet gives a row, the value of a
+`--size-…` token the application keeps the number equal to.
+
+```rust
+use morok::components::RowList;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+use morok::reactive::Memo;
+
+fn file_row(mount: &mut Mount<'_>, row: Memo<usize>) -> ElementId {
+    let name = mount.runtime().memo(move |runtime| format!("File {}", runtime.get(row) + 1));
+    let name = mount.text(name).id();
+    mount.element().child(name).id()
+}
+
+fn files(mount: &mut Mount<'_>) -> ElementId {
+    RowList::new(10_000, 44.0, file_row)
+        .on_open(|_runtime, row| println!("open file {}", row + 1))
+        .label("Files")
+        .mount(mount)
+}
+```
+
+- `on_open` runs with the index of the row on a press of the row, on Return over the row the
+  keyboard is on, and when an assistive technology asks the row for its default action. The
+  second click of a double click opens nothing again.
+- The list is one tab stop. ↑ and ↓ move the row the keyboard is on by a row, Home and End to
+  the first and the last row, Page Up and Page Down by the rows the viewport holds less one, and
+  the list scrolls to keep that row in view. Space and every other key go on to the elements
+  around the list.
+- The row the keyboard is on carries `:focus-visible` while the list has the focus of the
+  keyboard: after a Tab, and after a key that follows a press of the pointer. The stylesheet of
+  the application draws the ring with a rule of the class of its row, `.file-row:focus-visible`;
+  the list draws none of its own.
+- The element `row` returns takes the presses of the row and the role of an item of a list: a
+  handler of its own on that element gives way to the list's, while an element inside it, a «…»
+  button, handles its own presses first.
+
 ## The scaffolding of a window
 
 `scaffolding_page.rs`; the window of the catalog itself, `crates/catalog/src/catalog_window.rs`,

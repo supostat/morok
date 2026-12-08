@@ -7,6 +7,8 @@ pub enum SurfaceStage {
     Hover,
     /// The signals that follow the `Scroll` elements learn how far each is scrolled.
     Scrolls,
+    /// The signals that follow the states of elements learn those the input set since.
+    States,
     /// The timers that fall due run what they were started for.
     Timers,
     /// The effects that wait run.

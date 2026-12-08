@@ -1,5 +1,6 @@
 use morok_core::{CanvasId, ElementId, ElementTree, IconId, ImageId, Role, VideoId};
 use morok_reactive::{Effect, Runtime, Scope, Signal};
+use morok_style::States;
 
 use crate::kit_icon::KitIcon;
 use crate::view::element_builder::ElementBuilder;
@@ -75,6 +76,13 @@ impl<'a> Mount<'a> {
     /// A signal that follows the scroll of a `Scroll` element of the surface from frame to frame.
     pub fn follow_scroll(&mut self, scroller: ElementId) -> Signal<ScrollArea> {
         self.surface.follow_scroll(self.runtime, scroller)
+    }
+
+    /// A signal that follows the states of an element of the surface from frame to frame: those
+    /// the input sets, as the focus and the pointer over it, among them. It learns them at the
+    /// start of a frame, before the effects of the frame run and the tree is styled.
+    pub fn follow_states(&mut self, element: ElementId) -> Signal<States> {
+        self.surface.follow_states(self.runtime, element)
     }
 
     /// Creates one line of text the user edits and builds on it.

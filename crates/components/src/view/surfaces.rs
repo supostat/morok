@@ -149,6 +149,8 @@ impl Surfaces {
         observer.stage_ended(SurfaceStage::Hover);
         shown.follow_scrolls(runtime);
         observer.stage_ended(SurfaceStage::Scrolls);
+        shown.refresh_followed_states(runtime);
+        observer.stage_ended(SurfaceStage::States);
         shown.run_due_timers(runtime, frame.now);
         observer.stage_ended(SurfaceStage::Timers);
         runtime.flush(self)?;
