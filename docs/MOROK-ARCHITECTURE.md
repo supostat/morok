@@ -116,12 +116,25 @@ by `cargo xtask check`:
   of the kit (rectangles, ring sectors) and the Metal encoder, and carries the theme of the
   surface, so a canvas follows the theme and the token set as the boxes do.
 - **Images.** An application adds a picture as its encoded bytes,
-  `Application::add_image(Vec<u8>) -> ImageId`; the renderer decodes it off the main thread and
-  `Application::image_status` tells whether it is still decoding, decoded at its natural size or
-  unreadable. The `Image` component shows an `ImageId`, fitted by the `object-fit` of its class:
-  a box of its CSS size while the picture decodes, the natural size once it is decoded, the box
-  and its name when it is unreadable. Bytes are the one way in — the application reads files
-  itself, and the same picture shown in every window is decoded once.
+  `Application::add_image(Vec<u8>)`, or as pixels it decoded or drew itself,
+  `Application::add_pixels(BgraPixels)` — premultiplied BGRA in sRGB, ready at once. Either
+  returns a `Picture`, the handle that owns the picture: a clone is another handle, and the last
+  one dropped releases it. The renderer decodes encoded bytes off the main thread and
+  `Application::image_status` tells whether a picture is still decoding, decoded at its natural
+  size, unreadable or released. The `Image` component shows the `ImageId` of a picture, fitted by
+  the `object-fit` of its class: a box of its CSS size while the picture decodes, the natural size
+  once it is decoded, the box and its name when it is unreadable or released. Bytes and pixels are
+  the ways in — the application reads files itself, and the same picture shown in every window is
+  decoded once.
+- **Videos.** An application shows the frames of a `VideoSource` of its own —
+  `frame_at(time) -> Option<VideoFrame>` and `is_running()` — through
+  `Application::add_video_source`, which returns the `VideoStream` that owns the stream. A frame
+  is a `CVPixelBuffer` of BGRA on an IOSurface (`VideoFrame::new`) or pixels
+  (`VideoFrame::from_pixels`). Before its tree runs, a window asks every source that runs for its
+  frame at the time of the frame of the screen, once per time; a paused source is asked nothing
+  and the display links of its windows stop, and `VideoStream::source_changed` asks it once more
+  after a seek or a start. The `Video` component shows the `VideoId` of a stream, sized and
+  fitted as an `Image` is.
 - **Closing.** The button of the frame closes a window: its surface view hears
   `NSWindowWillCloseNotification`, the content learns that the window closed, its overlays go,
   its frame loop stops and the menu bar forgets its menus. The handler of `Window::on_closed`
@@ -135,9 +148,9 @@ by `cargo xtask check`:
 
 - Nodes live in an arena and are addressed by ID handles (generational index): no
   `Rc<RefCell>` graphs; references to parent/children/focus are IDs.
-- A node holds: a role tag (`Element`, `Text`, `Image`, `Icon`, `Canvas`, `Scroll`), a set of
-  classes and state flags (`hover`, `focus-visible`, `active`, `disabled`, `checked`, …), the
-  computed style, the layout result, damage flags, and an AccessKit node.
+- A node holds: a role tag (`Element`, `Text`, `Image`, `Video`, `Icon`, `Canvas`, `Scroll`), a
+  set of classes and state flags (`hover`, `focus-visible`, `active`, `disabled`, `checked`, …),
+  the computed style, the layout result, damage flags, and an AccessKit node.
 - Computed style = the class's static rule + state overlays + inline overrides from signals. A
   state change (mouse hover) flips a flag; it does not recompute a cascade.
 - Taffy computes layout only for subtrees marked dirty; text measurement is cached by
@@ -175,7 +188,10 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
 ## 8. Rendering
 
 - Primitives are instanced quads: SDF rectangle (per-corner radius, border, shadows, gradients),
-  glyph from the atlas, icon from the atlas, image, `Canvas` region.
+  glyph from the atlas, icon from the atlas, image, video frame, `Canvas` region.
+- A video frame is drawn by the pipeline of images, from a texture the `CVMetalTextureCache`
+  makes of its buffer, under the rounded clips of the boxes around it. A texture of a picture or
+  a frame that is let go leaves once every frame renderer finished the frames that read it.
 - Clipping: rectangular — scissor; rounded (`overflow: hidden` + `border-radius`) — an SDF mask in
   the shader.
 - Effects (group `opacity`, `filter`, `backdrop-filter: blur`, `mix-blend-mode`) — an offscreen
@@ -210,6 +226,9 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
   corner of its surface, a dialog and a sheet stand over a scrim that covers it.
 - `ContextMenu`: `native` mode (`NSMenu`, the default) or `custom` (a Metal window).
 - Menu bar, file dialogs, printing — system APIs.
+- Sound, video and PDF are decoded and played by the application with the frameworks of the
+  system (`AVFoundation`, the PDF of Core Graphics); the kit hosts no view of theirs. It shows
+  the pixels (`Application::add_pixels`) and the frames (`VideoSource`) the application hands it.
 
 ## 11. Accessibility and keyboard
 

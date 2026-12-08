@@ -35,7 +35,9 @@ impl CollectionScroll {
         let dropping = renderer.clone();
         let gallery = Gallery::new(
             |encoded| renderer.add_image(encoded),
+            |pixels| renderer.add_pixels(pixels),
             move |encoded| Some(dropping.add_image(encoded)),
+            |_| None,
         );
         let pipeline = SurfacePipeline::new(renderer, styles(), VIEWPORT, None, |mount| page.mount(mount, &gallery));
         let parts = collection.parts(pipeline.tree());

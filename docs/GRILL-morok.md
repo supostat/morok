@@ -80,6 +80,9 @@ the component catalog and screen mockups — `design/morok-design-book.html`; ba
   layer). Everything present in etalons (dropdowns, popovers, tooltips, custom menus) is drawn by
   Metal — each in its own borderless window so it can extend past the main window. The context menu
   is a component setting: native `NSMenu` by default, custom when needed.
+  Added on 2026-12-08: sound, video and PDF are decoded and played by the application with the
+  frameworks of the system (`AVFoundation`, the PDF of Core Graphics); the kit hosts no view of
+  theirs and shows only the pixels and the frames the application hands it.
 - **Text editing is plain text only**, single-line and multi-line fields: caret, selection, IME via
   `NSTextInputClient` (marked text), system dictation, undo/redo, clipboard, line wrapping,
   scrolling inside the field. Rich text and a code editor are outside the kit.
@@ -150,6 +153,9 @@ Locked decisions — closed in discussion on 2026-11-09, not to be silently revi
     - overlays: `Popover`, `Tooltip`, `Menu`, `ContextMenu`, `Dialog`/`Sheet`, `Toast`;
     - cross-cutting mechanisms: focus and keyboard navigation, keyboard shortcuts, drag-and-drop
       (including files Finder ↔ app), clipboard, light/dark theme, multiple windows.
+    - amended on 2026-12-08: `Image` also takes pixels the application decoded or drew itself
+      (`BgraPixels`), and the application owns each picture through a `Picture`; `Video` shows
+      the frames of a source of the application (`VideoSource`), held through a `VideoStream`.
 
 ## Открытые ветки
 

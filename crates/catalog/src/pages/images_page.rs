@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use morok::Picture;
-use morok::components::Image;
 use morok::components::view::{ElementEvent, Mount, Surfaces};
+use morok::components::{Button, Image, Video};
 use morok::core::{DragEventKind, DragReach, DragStart, ElementId, Payload, PayloadType, Propagation};
 use morok::reactive::{Runtime, Signal};
 use morok::style::Class;
@@ -33,11 +33,12 @@ struct DroppedPicture {
     file: Option<PathBuf>,
 }
 
-/// The image of the kit: the two pictures of the catalog, a PNG and a JPEG, in a box of one
-/// size under every `object-fit`; the PNG at its natural size beside bytes no decoder reads;
-/// and a zone that shows a picture of the page dragged onto it from any window of the catalog
-/// or an image file dropped on it from Finder, and gives the file back when the picture of a
-/// file is dragged out of it.
+/// The image and the video of the kit: the two pictures of the catalog, a PNG and a JPEG, in a
+/// box of one size under every `object-fit`; the PNG at its natural size beside bytes no
+/// decoder reads; the swatch the catalog computes beside a clip the page plays while it shows,
+/// with a button that pauses and plays it; and a zone that shows a picture of the page dragged
+/// onto it from any window of the catalog or an image file dropped on it from Finder, and gives
+/// the file back when the picture of a file is dragged out of it.
 pub(crate) fn mount(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
     let meadow_fits = fitted_pictures(mount, gallery, GalleryPicture::Meadow);
     let dunes_fits = fitted_pictures(mount, gallery, GalleryPicture::Dunes);
@@ -56,16 +57,63 @@ pub(crate) fn mount(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
         "unreadable bytes",
     );
     let states = row(mount, &[natural, unreadable]);
+    let swatch = picture_cell(
+        mount,
+        &[CLASSES.page_picture],
+        gallery,
+        GalleryPicture::Swatch,
+        "computed pixels",
+    );
+    let clip = clip_player(mount, gallery);
+    let computed = row(mount, &[swatch, clip]);
     let zone = drop_zone(mount, gallery.clone());
     let png_section = section(mount, "OBJECT-FIT · PNG", meadow_fits);
     let jpeg_section = section(mount, "OBJECT-FIT · JPEG", dunes_fits);
     let states_section = section(mount, "NATURAL SIZE AND UNREADABLE", states);
+    let computed_section = section(mount, "PIXELS AND VIDEO", computed);
     let drop_section = section(mount, "DRAG AND DROP", zone);
     page(
         mount,
         "Images",
-        &[png_section, jpeg_section, states_section, drop_section],
+        &[
+            png_section,
+            jpeg_section,
+            states_section,
+            computed_section,
+            drop_section,
+        ],
     )
+}
+
+/// A clip the page plays from the moment it shows, in a frame, with a button under it that
+/// pauses and plays it. The clip goes when the page goes.
+///
+/// # Panics
+///
+/// When the catalog has closed: a page shows only in a window of a catalog that lives.
+fn clip_player(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
+    let clip = gallery
+        .add_clip()
+        .expect("a page plays a clip only in a window of a catalog that lives");
+    let video = Video::new(clip.video(), "Generated clip").mount(mount);
+    let frame = mount.element().class(CLASSES.page_picture).child(video).id();
+    let is_playing = mount.runtime().signal(true);
+    mount
+        .runtime()
+        .effect(move |runtime, _| clip.set_playing(runtime.get(is_playing)));
+    let label = mount.runtime().memo(move |runtime| {
+        let label = if runtime.get(is_playing) { "Pause" } else { "Play" };
+        label.to_owned()
+    });
+    let button = Button::new(label)
+        .on_press(move |runtime| runtime.update(is_playing, |is_playing| *is_playing = !*is_playing))
+        .mount(mount);
+    mount
+        .element()
+        .class(CLASSES.page_picture_cell)
+        .child(frame)
+        .child(button)
+        .id()
 }
 
 /// The picture in a box under every fit, each with the name of its fit under it.

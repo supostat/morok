@@ -29,7 +29,9 @@ impl ScreenFrames {
         let dropping = renderer.clone();
         let gallery = Gallery::new(
             |encoded| renderer.add_image(encoded),
+            |pixels| renderer.add_pixels(pixels),
             move |encoded| Some(dropping.add_image(encoded)),
+            |_| None,
         );
         let pipeline = SurfacePipeline::new(
             renderer,

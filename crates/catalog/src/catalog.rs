@@ -3,11 +3,12 @@ use std::rc::{Rc, Weak};
 
 use morok::core::Size;
 use morok::reactive::Signal;
-use morok::{Appearance, Application, Picture, RendererError, Styles, Window, WindowOptions};
+use morok::{Appearance, Application, Picture, RendererError, Styles, VideoStream, Window, WindowOptions};
 
 use crate::catalog_window;
 use crate::disk_map::DiskMap;
 use crate::gallery::Gallery;
+use crate::gradient_source::GradientSource;
 use crate::page::Page;
 use crate::styles::STYLE_SHEET;
 use crate::token_set::TokenSet;
@@ -70,6 +71,14 @@ impl CatalogLink {
             .map(|shared| shared.application.add_image(encoded))
     }
 
+    /// Hands the application of the catalog the source of a clip; none once the catalog has
+    /// closed.
+    fn add_video_source(&self, source: GradientSource) -> Option<VideoStream> {
+        self.shared
+            .upgrade()
+            .map(|shared| shared.application.add_video_source(source))
+    }
+
     /// Runs `work` with the application of the catalog once the event the application is
     /// handling is over; nothing runs once the catalog has closed.
     fn defer(&self, work: impl FnOnce(&Application) + 'static) {
@@ -106,10 +115,13 @@ impl Catalog {
             application.update(|runtime| (runtime.signal(Appearance::System), runtime.signal(TokenSet::Base)));
         let shared = Rc::new_cyclic(|shared| {
             let dropping = CatalogLink { shared: shared.clone() };
+            let playing = CatalogLink { shared: shared.clone() };
             Shared {
                 gallery: Gallery::new(
                     |encoded| application.add_image(encoded),
+                    |pixels| application.add_pixels(pixels),
                     move |encoded| dropping.add_image(encoded),
+                    move |source| playing.add_video_source(source),
                 ),
                 application,
                 windows: RefCell::new(Vec::new()),

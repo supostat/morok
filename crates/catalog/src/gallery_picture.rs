@@ -10,10 +10,12 @@ pub enum GalleryPicture {
     Dunes,
     /// Bytes no decoder reads.
     Unreadable,
+    /// A swatch of 160 by 100 pixels the catalog computes rather than decodes.
+    Swatch,
 }
 
 impl GalleryPicture {
-    pub const ALL: [Self; 3] = [Self::Meadow, Self::Dunes, Self::Unreadable];
+    pub const ALL: [Self; 4] = [Self::Meadow, Self::Dunes, Self::Unreadable, Self::Swatch];
     /// The type of the catalog's own a picture is dragged in: its name.
     pub const DRAGGED_TYPE: &str = "org.morok.catalog.picture";
 
@@ -23,6 +25,7 @@ impl GalleryPicture {
             Self::Meadow => "Meadow",
             Self::Dunes => "Dunes",
             Self::Unreadable => "Unreadable picture",
+            Self::Swatch => "Swatch",
         }
     }
 

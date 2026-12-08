@@ -68,7 +68,7 @@ impl Page {
         match self {
             Self::Buttons => "Button · IconButton",
             Self::Icons => "the icons of the kit",
-            Self::Images => "Image",
+            Self::Images => "Image · Video",
             Self::TextFields => "TextField · SearchField · TextArea",
             Self::Controls => "Checkbox · RadioGroup · Switch · Slider · SegmentedControl · ProgressBar · Spinner",
             Self::Collections => "List · Tree · Tabs",
