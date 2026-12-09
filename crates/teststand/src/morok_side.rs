@@ -5,6 +5,8 @@ use morok_core::{ImageId, ImageStatus};
 use morok_platform::{BgraPixels, CoreTextShaper, OffscreenTarget, Renderer, VideoFrame};
 use morok_style::ColorScheme;
 
+#[cfg(feature = "frame-capture")]
+use crate::captured_case_rendering::CapturedCaseRendering;
 use crate::case::Case;
 use crate::case_rendering::CaseRendering;
 use crate::compiled_suite::CompiledSuite;
@@ -33,13 +35,31 @@ impl MorokSide {
 
     /// Draws the case under both color schemes, at its moment.
     pub fn render_case(&mut self, suite: &CompiledSuite<'_>, case: &Case) -> CaseRendering {
-        CaseRendering {
-            light: self.render(suite, case, ColorScheme::Light),
-            dark: self.render(suite, case, ColorScheme::Dark),
+        let (light, ()) = self.render(suite, case, ColorScheme::Light, |_| ());
+        let (dark, ()) = self.render(suite, case, ColorScheme::Dark, |_| ());
+        CaseRendering { light, dark }
+    }
+
+    /// Draws the case as `render_case` does and captures each frame from its target.
+    #[cfg(feature = "frame-capture")]
+    pub fn render_case_captured(&mut self, suite: &CompiledSuite<'_>, case: &Case) -> CapturedCaseRendering {
+        let (light, light_capture) = self.render(suite, case, ColorScheme::Light, OffscreenTarget::capture);
+        let (dark, dark_capture) = self.render(suite, case, ColorScheme::Dark, OffscreenTarget::capture);
+        CapturedCaseRendering {
+            rendering: CaseRendering { light, dark },
+            light: light_capture,
+            dark: dark_capture,
         }
     }
 
-    fn render(&mut self, suite: &CompiledSuite<'_>, case: &Case, color_scheme: ColorScheme) -> Rendering {
+    /// Draws the case under the color scheme and hands its target, once drawn, to `read`.
+    fn render<Read>(
+        &mut self,
+        suite: &CompiledSuite<'_>,
+        case: &Case,
+        color_scheme: ColorScheme,
+        read: impl FnOnce(&OffscreenTarget) -> Read,
+    ) -> (Rendering, Read) {
         let mut scene = suite.scene(case, color_scheme);
         for (element, icon) in scene.icons().to_vec() {
             let id = self
@@ -95,10 +115,11 @@ impl MorokSide {
             image: target.render(tree.display_list(), tree.theme()),
             boxes: scene.element_boxes(scene.elements().into_iter().map(|element| tree.surface_box(element))),
         };
+        let read_from_target = read(&target);
         for video in streams_of_the_case {
             self.renderer.release_video(video);
         }
-        rendering
+        (rendering, read_from_target)
     }
 
     /// Waits until the decoder has read the image or found it unreadable: a case is drawn

@@ -9,7 +9,6 @@ use crate::comparison::compare;
 use crate::compiled_suite::CompiledSuite;
 use crate::diff_image;
 use crate::etalon_store::EtalonStore;
-use crate::frame_png;
 use crate::morok_side::MorokSide;
 use crate::stand::Stand;
 use crate::stand_error::StandError;
@@ -50,13 +49,12 @@ pub fn check(suite: &Suite, stand: &Stand) -> Result<SuiteReport, StandError> {
         });
         for (color_scheme, comparison) in COLOR_SCHEMES.into_iter().zip([&light, &dark]) {
             if !comparison.matches() {
-                let path = diffs_directory.join(format!("{}-{color_scheme}.png", case.name));
-                let diff = diff_image::of(
+                diff_image::write(
+                    &diffs_directory.join(format!("{}-{color_scheme}.png", case.name)),
                     etalon.rendering.under(color_scheme),
                     candidate.under(color_scheme),
                     comparison,
-                );
-                fs::write(&path, frame_png::encode(&diff)).map_err(|error| file_error(&path, error))?;
+                )?;
             }
         }
         report.add(case.name, CaseVerdict::of_comparisons(&light, &dark));

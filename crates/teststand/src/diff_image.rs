@@ -1,10 +1,15 @@
+use std::fs;
+use std::path::Path;
+
 use morok_core::Rect;
 use morok_platform::FrameImage;
 
 use crate::comparison::Comparison;
+use crate::frame_png;
 use crate::mismatch::Mismatch;
 use crate::pixel_class::PixelClass;
 use crate::rendering::{DEVICE_SCALE, Rendering};
+use crate::stand_error::StandError;
 
 const CHANNELS: usize = 4;
 const ALPHA: usize = 3;
@@ -20,6 +25,19 @@ const MISMATCHING_PIXEL: [u8; 3] = [255, 0, 0];
 const ANTI_ALIASING_PIXEL: [u8; 3] = [255, 196, 0];
 const ETALON_BOX: [u8; 3] = [0, 150, 70];
 const CANDIDATE_BOX: [u8; 3] = [200, 0, 220];
+
+/// Writes the picture of what the comparison found as a PNG at the path.
+pub fn write(
+    path: &Path,
+    etalon: &Rendering,
+    candidate: &Rendering,
+    comparison: &Comparison,
+) -> Result<(), StandError> {
+    fs::write(path, frame_png::encode(&of(etalon, candidate, comparison))).map_err(|error| StandError::File {
+        path: path.to_path_buf(),
+        error,
+    })
+}
 
 /// A picture of what a comparison found, three panels wide: the etalon, the rendering, and
 /// the marks. Both frames are laid over white. The marks are drawn on the etalon faded to

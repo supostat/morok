@@ -11,6 +11,7 @@ members = [
     "crates/teststand",
     "crates/bench",
     "crates/catalog",
+    "crates/wgpu-probe",
     "crates/xtask",
 ]
 
@@ -30,6 +31,7 @@ morok-platform = { path = "crates/platform", version = "=0.1.0" }
 morok-components = { path = "crates/components", version = "=0.1.0" }
 morok = { path = "crates/morok", version = "=0.1.0" }
 morok-catalog = { path = "crates/catalog" }
+morok-teststand = { path = "crates/teststand" }
 accesskit = "=0.25.2"
 accesskit_macos = "=0.27.2"
 bytemuck = { version = "=1.25.2", features = ["derive"] }
@@ -60,6 +62,7 @@ taffy = { version = "=0.15.1", default-features = false, features = ["std", "fle
 tokio = { version = "=1.54.1", features = ["rt"] }
 toml = "=1.1.8"
 unicode-segmentation = "=1.13.3"
+wgpu = { version = "=31.0.1", default-features = false, features = ["std", "metal", "wgsl"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -5,6 +5,8 @@ mod canvas_markup;
 mod canvas_outline;
 mod canvas_painters;
 mod canvas_shape;
+#[cfg(feature = "frame-capture")]
+mod captured_case_rendering;
 mod case;
 mod case_rendering;
 mod case_verdict;
@@ -14,7 +16,7 @@ mod chrome_side;
 mod color_gate;
 mod comparison;
 mod compiled_suite;
-mod diff_image;
+pub mod diff_image;
 mod element_box;
 mod etalon;
 mod etalon_store;
@@ -47,6 +49,8 @@ mod thresholds;
 mod toml_file;
 
 pub use canvas_shape::CanvasShape;
+#[cfg(feature = "frame-capture")]
+pub use captured_case_rendering::CapturedCaseRendering;
 pub use case::Case;
 pub use case_rendering::{COLOR_SCHEMES, CaseRendering};
 pub use case_verdict::CaseVerdict;

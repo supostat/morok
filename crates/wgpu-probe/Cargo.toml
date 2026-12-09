@@ -1,0 +1,23 @@
+[package]
+name = "morok-wgpu-probe"
+description = "Probe of wgpu as the renderer of the morok UI kit: captured frames replayed through wgpu and measured"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+futures.workspace = true
+morok-platform = { workspace = true, features = ["frame-capture"] }
+wgpu.workspace = true
+
+[dev-dependencies]
+morok-teststand = { workspace = true, features = ["frame-capture"] }
+
+[[test]]
+name = "replay_parity"
+harness = false

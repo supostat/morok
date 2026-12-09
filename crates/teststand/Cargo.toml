@@ -10,6 +10,9 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+frame-capture = ["morok-platform/frame-capture"]
+
 [dependencies]
 chromiumoxide.workspace = true
 cssparser.workspace = true
