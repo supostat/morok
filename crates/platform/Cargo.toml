@@ -10,6 +10,9 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[features]
+frame-capture = []
+
 [dependencies]
 accesskit_macos.workspace = true
 bytemuck.workspace = true
@@ -201,6 +204,10 @@ harness = false
 [[test]]
 name = "event_translation"
 harness = false
+
+[[test]]
+name = "frame_capture"
+required-features = ["frame-capture"]
 
 [[test]]
 name = "overlay_placement"

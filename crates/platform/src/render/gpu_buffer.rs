@@ -87,6 +87,13 @@ impl<Entry: Pod> GpuBuffer<Entry> {
         unsafe { self.entries.add(index).read() }
     }
 
+    #[cfg(feature = "frame-capture")]
+    pub(crate) fn entries(&self) -> &[Entry] {
+        // SAFETY: every entry below `length` was written by `push`, and the memory stays
+        // where it is while `self` is borrowed.
+        unsafe { std::slice::from_raw_parts(self.entries, self.length) }
+    }
+
     /// The address the shaders read the first entry at.
     pub(crate) fn gpu_address(&self) -> MTLGPUAddress {
         self.buffer.gpuAddress()

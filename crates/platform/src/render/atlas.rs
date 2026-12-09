@@ -10,6 +10,10 @@ use objc2_metal::{
 
 use crate::atlas_usage::AtlasUsage;
 use crate::render::atlas_key::AtlasKey;
+#[cfg(feature = "frame-capture")]
+use crate::render::captured_atlas_page::CapturedAtlasPage;
+#[cfg(feature = "frame-capture")]
+use crate::render::captured_texel_format::CapturedTexelFormat;
 use crate::render::glyph_extent::GlyphExtent;
 use crate::render::glyph_hasher::GlyphMap;
 use crate::render::shared_texture::SharedTexture;
@@ -128,6 +132,36 @@ impl Atlas {
 
     pub(crate) fn texture(&self, page: usize) -> &ProtocolObject<dyn MTLTexture> {
         &self.pages[page].texture.0
+    }
+
+    /// The texels of a page as the shaders read them.
+    #[cfg(feature = "frame-capture")]
+    pub(crate) fn capture_page(&self, page: usize) -> CapturedAtlasPage {
+        let format = match self.pixel_format {
+            MTLPixelFormat::R8Unorm => CapturedTexelFormat::R8Unorm,
+            MTLPixelFormat::BGRA8Unorm => CapturedTexelFormat::Bgra8Unorm,
+            other => unreachable!("an atlas holds texels of R8 or BGRA8, not of {other:?}"),
+        };
+        let side = self.page_side as usize;
+        let mut pixels = vec![0_u8; side * side * self.bytes_per_texel];
+        // SAFETY: the vector holds `side` rows of `side` texels of the format of the page, the
+        // region is the whole page, and its storage is shared with the CPU.
+        unsafe {
+            self.texture(page).getBytes_bytesPerRow_fromRegion_mipmapLevel(
+                NonNull::new(pixels.as_mut_ptr().cast::<c_void>()).expect("a vector is not null"),
+                side * self.bytes_per_texel,
+                MTLRegion {
+                    origin: MTLOrigin { x: 0, y: 0, z: 0 },
+                    size: MTLSize {
+                        width: side,
+                        height: side,
+                        depth: 1,
+                    },
+                },
+                0,
+            );
+        }
+        CapturedAtlasPage { format, side, pixels }
     }
 
     pub(crate) fn usage(&self) -> AtlasUsage {

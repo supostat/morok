@@ -1,6 +1,8 @@
 use std::fmt::{self, Debug, Formatter};
 use std::ptr::NonNull;
 use std::sync::Arc;
+#[cfg(feature = "frame-capture")]
+use std::time::Instant;
 
 use morok_core::DisplayList;
 use morok_style::Theme;
@@ -13,13 +15,19 @@ use objc2_metal::{
 
 use crate::canvas::canvas_painter::CanvasPainter;
 use crate::render::atlas_kind::AtlasKind;
+#[cfg(feature = "frame-capture")]
+use crate::render::captured_frame::CapturedFrame;
 use crate::render::display_list_encoder::{DisplayListEncoder, MediaSources};
+#[cfg(feature = "frame-capture")]
+use crate::render::draw_times::DrawTimes;
 use crate::render::frame_clock::FrameClock;
 use crate::render::frame_execution::{FrameExecution, OpenGroup, Target};
 use crate::render::frame_resources::FrameResources;
 use crate::render::renderer::Renderer;
 use crate::render::screen_target::ScreenTarget;
 use crate::render::target_geometry::TargetGeometry;
+#[cfg(feature = "frame-capture")]
+use crate::render::uncaptured_frame::UncapturedFrame;
 
 const TRANSPARENT: MTLClearColor = MTLClearColor {
     red: 0.0,
@@ -53,6 +61,9 @@ pub(crate) struct FrameRenderer {
     open_groups: Vec<OpenGroup>,
     /// Draws the canvases of the surface; none draws nothing into them.
     canvas_painter: Option<Box<dyn CanvasPainter>>,
+    /// None until the first draw.
+    #[cfg(feature = "frame-capture")]
+    last_draw: Option<DrawTimes>,
 }
 
 impl FrameRenderer {
@@ -90,6 +101,8 @@ impl FrameRenderer {
             targets: Vec::new(),
             open_groups: Vec::new(),
             canvas_painter: None,
+            #[cfg(feature = "frame-capture")]
+            last_draw: None,
         }
     }
 
@@ -116,6 +129,8 @@ impl FrameRenderer {
         target: &ProtocolObject<dyn MTLTexture>,
         screen: Option<ScreenTarget<'_>>,
     ) {
+        #[cfg(feature = "frame-capture")]
+        let began = Instant::now();
         let position = self.next_frame_resources;
         self.next_frame_resources = (position + 1) % self.frames.len();
         self.clock.wait_for(self.frames[position].last_frame);
@@ -136,6 +151,8 @@ impl FrameRenderer {
                 videos: &video_textures,
             },
         );
+        #[cfg(feature = "frame-capture")]
+        let encoded = Instant::now();
         drop(icons);
         resources.bind_buffers();
         for (kind, resident_pages) in [
@@ -199,11 +216,31 @@ impl FrameRenderer {
         // A texture let go from here on counts this frame among those that may read it.
         drop(image_textures);
         drop(video_textures);
+        #[cfg(feature = "frame-capture")]
+        {
+            self.last_draw = Some(DrawTimes {
+                instance_writing: encoded - began,
+                command_encoding: encoded.elapsed(),
+            });
+        }
     }
 
     /// Blocks until the GPU has drawn every frame handed to it.
     pub(crate) fn wait_until_rendered(&self) {
         self.clock.wait_for(self.clock.submitted_frames());
+    }
+
+    /// What the last draw into a target of `geometry` handed the GPU.
+    #[cfg(feature = "frame-capture")]
+    pub(crate) fn capture(&self, geometry: &TargetGeometry) -> Result<CapturedFrame, UncapturedFrame> {
+        let times = self.last_draw.ok_or(UncapturedFrame::NothingDrawn)?;
+        let last_drawn = (self.next_frame_resources + self.frames.len() - 1) % self.frames.len();
+        CapturedFrame::read(
+            &self.frames[last_drawn],
+            &self.renderer.glyph_atlases(),
+            geometry,
+            times,
+        )
     }
 }
 

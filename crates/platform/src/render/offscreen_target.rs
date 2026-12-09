@@ -11,9 +11,13 @@ use objc2_metal::{
 
 use crate::canvas::canvas_painter::CanvasPainter;
 use crate::frame_image::FrameImage;
+#[cfg(feature = "frame-capture")]
+use crate::render::captured_frame::CapturedFrame;
 use crate::render::frame_renderer::FrameRenderer;
 use crate::render::renderer::{PIXEL_FORMAT, Renderer};
 use crate::render::target_geometry::TargetGeometry;
+#[cfg(feature = "frame-capture")]
+use crate::render::uncaptured_frame::UncapturedFrame;
 
 const BYTES_PER_PIXEL: usize = 4;
 const BLUE: usize = 0;
@@ -79,6 +83,13 @@ impl OffscreenTarget {
     /// Blocks until the GPU has drawn every display list handed to it.
     pub fn wait_until_drawn(&self) {
         self.frame_renderer.wait_until_rendered();
+    }
+
+    /// What the last draw handed the GPU, read without waiting for it: the GPU reads what the
+    /// capture reads and writes none of it.
+    #[cfg(feature = "frame-capture")]
+    pub fn capture(&self) -> Result<CapturedFrame, UncapturedFrame> {
+        self.frame_renderer.capture(&self.geometry)
     }
 
     /// Draws the display list on a transparent surface, its canvases under `theme`, and returns
