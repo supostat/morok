@@ -114,8 +114,8 @@ one signal may be shown in several of them: a write to it changes them all.
 
 ## The last window and the Dock icon
 
-An application runs on after its last window closes: only the line "Quit" of its menu ends it.
-While none of its windows is visible, a click on its
+An application runs on after its last window closes: only the line of its menu that quits it
+ends it ([below](#the-line-that-quits)). While none of its windows is visible, a click on its
 icon in the Dock calls the handler `Application::on_reopen` names, and the application opens its
 window again there. The handler runs while no window handles an event, so it may open one in
 place. A minimised window comes back by itself, without the handler.
@@ -165,6 +165,16 @@ fn main() -> Result<(), RendererError> {
 A second call of `on_reopen` takes the place of the handler named before. The window test
 `crates/morok/tests/application_lifecycle.rs` closes the only window, checks the application runs
 on, and sends the event of the Dock to its own process.
+
+## The line that quits
+
+The kit puts one line into the menu the system titles with the name of the application: the line
+that quits it, with ⌘Q. It reads "Quit" and the name of the process until the application names
+it with `Application::set_quit_title`. The title is whole, because the order of words is the
+application's language: an application in German names it "Dateien beenden". The menu bar shown
+now takes the title at once, and every bar after it; a second call takes the place of the first.
+⌘Q quits the application whatever the line reads. The title of the menu itself is not the kit's:
+the system gives it.
 
 ## `defer`: what a handler cannot do at once
 

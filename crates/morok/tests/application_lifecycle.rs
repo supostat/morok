@@ -16,7 +16,8 @@ use objc2_app_kit::{
     NSApplication, NSApplicationWillTerminateNotification, NSEvent, NSEventModifierFlags, NSEventType, NSWindow,
 };
 use objc2_foundation::{
-    NSAppleEventDescriptor, NSAppleEventSendOptions, NSError, NSNotification, NSNotificationCenter, NSPoint, NSSize,
+    NSAppleEventDescriptor, NSAppleEventSendOptions, NSError, NSNotification, NSNotificationCenter, NSPoint,
+    NSProcessInfo, NSSize,
 };
 use support::Expectations;
 
@@ -30,6 +31,8 @@ const CONTENT_MIN_SIZE: Size = Size {
 };
 const FIRST_TITLE: &str = "morok: the only window";
 const REOPENED_TITLE: &str = "morok: opened again";
+/// The title an application in another language than English names for the line that quits.
+const QUIT_TITLE: &str = "Завершить Ларец";
 /// Long enough for a window to come on screen and for its first frames to be drawn.
 const SETTLING: Duration = Duration::from_millis(1500);
 /// Long enough for a window to close and for what that sets off in `AppKit` to run.
@@ -113,6 +116,7 @@ fn main() -> ExitCode {
         reopened_window: Rc::default(),
     });
     stage.check_the_smallest_size();
+    stage.name_the_quit_line();
     stage.name_reopen_handlers();
 
     let closing = Rc::clone(&stage);
@@ -148,6 +152,46 @@ impl Stage {
             "the window keeps the smallest size of its surface",
             &format!("{smallest:?}"),
         );
+    }
+
+    /// The bar of the first window is shown by now; the title named afterwards reaches its line
+    /// with no frame in between.
+    fn name_the_quit_line(&self) {
+        let unnamed = quit_line_titled(&format!("Quit {}", NSProcessInfo::processInfo().processName()));
+        let shown = self.quit_line();
+        self.expect(
+            shown.as_ref() == Some(&unnamed),
+            "the line that quits reads Quit and the name of the process, with ⌘Q, until the application names it",
+            &format!("{shown:?}"),
+        );
+        self.application.set_quit_title(QUIT_TITLE);
+        self.expect_the_named_quit_line("the line that quits takes the title the application names at once, with ⌘Q");
+    }
+
+    fn expect_the_named_quit_line(&self, expectation: &str) {
+        let shown = self.quit_line();
+        self.expect(
+            shown == Some(quit_line_titled(QUIT_TITLE)),
+            expectation,
+            &format!("{shown:?}"),
+        );
+    }
+
+    /// The line of the menu of the application whose action quits it. `AppKit` shows the submenu
+    /// of the first item of the main menu as the menu of the application.
+    fn quit_line(&self) -> Option<QuitLine> {
+        let bar = NSApplication::sharedApplication(self.main_thread).mainMenu()?;
+        let menu = bar.itemAtIndex(0)?.submenu()?;
+        (0..menu.numberOfItems())
+            .filter_map(|position| menu.itemAtIndex(position))
+            .find(|line| line.action() == Some(sel!(terminate:)))
+            .map(|line| {
+                (
+                    line.title().to_string(),
+                    line.keyEquivalent().to_string(),
+                    line.keyEquivalentModifierMask(),
+                )
+            })
     }
 
     /// The first handler is named only to be replaced: the second takes its place, counts the
@@ -197,6 +241,9 @@ impl Stage {
             visible == 0,
             "no window of the application is visible after the only one closed",
             &format!("{visible} visible"),
+        );
+        self.expect_the_named_quit_line(
+            "the line that quits keeps the named title in the bar built anew after the window closed",
         );
 
         let ran = Rc::new(Cell::new(false));
@@ -255,6 +302,7 @@ impl Stage {
             "the window the reopen handler opens is on screen",
             "no visible window carries its title",
         );
+        self.expect_the_named_quit_line("the line that quits keeps the named title once the Dock reopened a window");
         self.stop_the_event_loop();
     }
 
@@ -285,6 +333,13 @@ impl Stage {
             .into_iter()
             .find(|window| window.isVisible() && window.title().to_string() == title)
     }
+}
+
+/// What the line that quits shows: its title, its key and the keys held with it.
+type QuitLine = (String, String, NSEventModifierFlags);
+
+fn quit_line_titled(title: &str) -> QuitLine {
+    (String::from(title), String::from("q"), NSEventModifierFlags::Command)
 }
 
 fn options(title: &str) -> WindowOptions {

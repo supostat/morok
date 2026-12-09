@@ -1,6 +1,7 @@
 pub(crate) mod menu_bar_target;
+mod quit_line;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ptr;
 
 use morok_core::NativeMenuItem;
@@ -8,15 +9,17 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, sel};
 use objc2_app_kit::{NSApplication, NSMenu, NSMenuItem};
-use objc2_foundation::{NSProcessInfo, NSString};
+use objc2_foundation::NSString;
 
 use crate::menu_bar::menu_bar_target::MenuBarTarget;
+use crate::menu_bar::quit_line::QuitLine;
 use crate::native_menu;
 use crate::surface_view::SurfaceView;
 
 thread_local! {
     /// The view whose menus the menu bar shows, by its address; none until a view showed any.
     static SHOWN_FOR: Cell<Option<usize>> = const { Cell::new(None) };
+    static QUIT_LINE: RefCell<QuitLine> = const { RefCell::new(QuitLine::new()) };
 }
 
 /// Whether the menu bar shows the menus of `view`.
@@ -56,18 +59,23 @@ pub(crate) fn forget(view: &SurfaceView, main_thread: MainThreadMarker) {
     SHOWN_FOR.set(None);
 }
 
+/// Names the title of the line that quits the application, in the bar shown now too. The
+/// marker keeps the call on the main thread, whose thread local holds the line.
+pub(crate) fn set_quit_title(title: &str, _main_thread: MainThreadMarker) {
+    QUIT_LINE.with_borrow_mut(|line| line.name(title));
+}
+
 /// The menu the system titles with the name of the application; the kit puts the line that
 /// quits the application into it.
 fn application_menu(main_thread: MainThreadMarker) -> Retained<NSMenuItem> {
-    let name = NSProcessInfo::processInfo().processName();
     let quit = NSMenuItem::new(main_thread);
-    quit.setTitle(&NSString::from_str(&format!("Quit {name}")));
     quit.setKeyEquivalent(&NSString::from_str("q"));
     // SAFETY: the application implements the selector, and a line with no target goes to
     // the first responder that does.
     unsafe { quit.setAction(Some(sel!(terminate:))) };
     let menu = NSMenu::new(main_thread);
     menu.addItem(&quit);
+    QUIT_LINE.with_borrow_mut(|line| line.show(quit));
     let opener = NSMenuItem::new(main_thread);
     opener.setSubmenu(Some(&menu));
     opener

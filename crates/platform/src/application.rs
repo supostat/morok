@@ -12,6 +12,7 @@ use crate::appearance::{Appearance, color_scheme_of};
 use crate::application_delegate::ApplicationDelegate;
 use crate::main_queue;
 use crate::main_sender::MainSender;
+use crate::menu_bar;
 use crate::render::renderer::Renderer;
 use crate::renderer_error::RendererError;
 use crate::surface_settings::SurfaceSettings;
@@ -52,6 +53,13 @@ impl Application {
     /// event, and takes the place of a handler named before.
     pub fn on_reopen(&self, handler: impl Fn() + 'static) {
         self.delegate.set_reopen_handler(Rc::new(handler));
+    }
+
+    /// Names the whole title of the line of the menu of the application that quits it, in place
+    /// of "Quit" and the name of the process. The line keeps ⌘Q, and the bar shown now takes the
+    /// title at once.
+    pub fn set_quit_title(&self, title: &str) {
+        menu_bar::set_quit_title(title, self.main_thread);
     }
 
     /// The renderer every window of the application draws with.

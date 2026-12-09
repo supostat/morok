@@ -173,6 +173,14 @@ impl Application {
         self.platform.on_reopen(handler);
     }
 
+    /// Names the line of the menu of the application that quits it. The title is whole, in the
+    /// language and the order of words of the application; until it is named the line reads
+    /// "Quit" and the name of the process. The line keeps ⌘Q. The menu bar shown now takes the
+    /// title at once, and every bar after it; a second call takes the place of the first.
+    pub fn set_quit_title(&self, title: &str) {
+        self.platform.set_quit_title(title);
+    }
+
     /// Takes an icon of the application as SVG, for [`Mount::icon`] to show in any window.
     /// `currentColor` in it is the `color` of the element that shows it, so an icon drawn in
     /// `currentColor` alone follows the theme like a text, and an icon with colors of its own
