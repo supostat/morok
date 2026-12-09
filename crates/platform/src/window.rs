@@ -19,6 +19,7 @@ use crate::surface_content::SurfaceContent;
 use crate::surface_settings::SurfaceSettings;
 use crate::surface_view::SurfaceView;
 use crate::window_options::WindowOptions;
+use crate::window_visibility::WindowVisibility;
 
 /// A window of the system showing one surface. The window is on screen until the value is
 /// dropped or the button of its frame closes it, whichever comes first.
@@ -77,6 +78,7 @@ impl<Content: SurfaceContent + 'static> Window<Content> {
         native.makeFirstResponder(Some(&view));
         native.center();
         native.makeKeyAndOrderFront(None);
+        view.read_visibility();
         Self { native, view, content }
     }
 
@@ -97,9 +99,26 @@ impl<Content> Window<Content> {
         self.view.scale()
     }
 
-    /// Whether the window is on screen: false once the button of its frame closed it.
+    /// Whether the window is open: false once the button of its frame closed it.
     pub fn is_open(&self) -> bool {
         !self.view.is_closed()
+    }
+
+    /// What the user sees of the window: shown, minimised into the Dock, or hidden with the
+    /// application.
+    ///
+    /// # Panics
+    ///
+    /// When the frame closed the window: closing is no visibility, and `is_open` tells of it.
+    pub fn visibility(&self) -> WindowVisibility {
+        self.view.visibility()
+    }
+
+    /// Names what runs once the user sees the window otherwise: minimised, hidden with the
+    /// application, or back on screen. It runs on a later turn of the run loop, once for every
+    /// change, and not for the window closing. It takes the place of a handler named before.
+    pub fn on_visibility_changed(&self, handler: impl Fn(WindowVisibility) + 'static) {
+        self.view.set_visibility_handler(Rc::new(handler));
     }
 
     /// Names what runs once the button of the frame, or a command of the system, closed the

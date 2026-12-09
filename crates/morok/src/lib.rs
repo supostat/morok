@@ -25,7 +25,7 @@ pub use morok_core as core;
 pub use morok_platform::{
     Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, FontError,
     FrameImage, FrameStatistics, MainSender, Picture, RendererError, RingSector, Timer, UnsupportedFrame, VideoFrame,
-    VideoSource, WindowOptions, register_font_file as register_font,
+    VideoSource, WindowOptions, WindowVisibility, register_font_file as register_font,
 };
 pub use morok_reactive as reactive;
 pub use morok_style as style;

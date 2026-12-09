@@ -105,12 +105,37 @@ one signal may be shown in several of them: a write to it changes them all.
 
 - The application keeps every `Window`; dropping one closes it.
 - The button of the frame closes a window too. `Window::on_closed` names what runs after that, and
-  `Window::is_open` tells whether the window is still on screen. Everything mounted in a closed
-  window is gone: its elements, and the signals and effects its components created.
+  `Window::is_open` tells whether the window is still open. Everything mounted in a closed window
+  is gone: its elements, and the signals and effects its components created.
 - `Window::set_content_size`, `Window::viewport`, `Window::frame_image` and `Window::with_tree`
   reach the window from outside.
 - `Window::set_content_min_size` keeps the user from making the surface smaller than a size, in
   CSS pixels, when they resize the window by its frame.
+
+## What the user sees of a window
+
+`Window::visibility` tells what the user sees of an open window: `WindowVisibility::Shown`,
+`Miniaturized` when it is in the Dock, or `Hidden` when the application is hidden, by ⌘H or by a
+command of the system. A window behind the windows of another application, or on another
+desktop, is `Shown`. `Window::on_visibility_changed` names what runs once that changes: on a
+later turn of the run loop, once for every change; a second call takes the place of the first.
+A window minimised before the application was hidden is `Hidden` while the application is, and
+`Miniaturized` once it is shown again.
+
+Closing is no visibility. The handler does not hear of it, and `visibility` panics once the
+frame closed the window: `is_open` and `on_closed` tell of that. An application that pauses its
+work while its window is out of sight reads both:
+
+```rust,no_run
+use morok::{Window, WindowVisibility};
+
+fn is_in_sight(window: &Window) -> bool {
+    window.is_open() && window.visibility() == WindowVisibility::Shown
+}
+```
+
+The window test `crates/morok/tests/window_visibility.rs` minimises a window, hides and shows the
+application, and closes a window by the button of its frame.
 
 ## The last window and the Dock icon
 

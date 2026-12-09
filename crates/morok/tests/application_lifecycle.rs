@@ -5,21 +5,18 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::time::Duration;
 
-use dispatch2::{DispatchQueue, DispatchTime, MainThreadBound};
 use morok::components::Button;
 use morok::core::Size;
 use morok::{Application, Styles, Window, WindowOptions};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{
-    NSApplication, NSApplicationWillTerminateNotification, NSEvent, NSEventModifierFlags, NSEventType, NSWindow,
-};
+use objc2_app_kit::{NSApplication, NSApplicationWillTerminateNotification, NSEventModifierFlags, NSWindow};
 use objc2_foundation::{
-    NSAppleEventDescriptor, NSAppleEventSendOptions, NSError, NSNotification, NSNotificationCenter, NSPoint,
-    NSProcessInfo, NSSize,
+    NSAppleEventDescriptor, NSAppleEventSendOptions, NSError, NSNotification, NSNotificationCenter, NSProcessInfo,
+    NSSize,
 };
-use support::Expectations;
+use support::{Expectations, later, stop_the_event_loop};
 
 const CONTENT_SIZE: Size = Size {
     width: 480.0,
@@ -126,7 +123,7 @@ fn main() -> ExitCode {
         DEADLINE,
         move || {
             giving_up.expect(false, "the steps of the test finish", "the deadline came first");
-            giving_up.stop_the_event_loop();
+            stop_the_event_loop(giving_up.main_thread);
         },
         main_thread,
     );
@@ -270,7 +267,7 @@ impl Stage {
     fn reopen_from_the_dock(self: Rc<Self>) {
         if let Err(error) = send_reopen_event() {
             self.expect(false, "the reopen event is handled", &error.to_string());
-            self.stop_the_event_loop();
+            stop_the_event_loop(self.main_thread);
             return;
         }
         let reopens_at_once = self.reopens.get();
@@ -303,27 +300,7 @@ impl Stage {
             "no visible window carries its title",
         );
         self.expect_the_named_quit_line("the line that quits keeps the named title once the Dock reopened a window");
-        self.stop_the_event_loop();
-    }
-
-    /// `stop` takes effect once the loop has handled an event, so the test posts one.
-    fn stop_the_event_loop(&self) {
-        let native = NSApplication::sharedApplication(self.main_thread);
-        native.stop(None);
-        let wake =
-            NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
-                NSEventType::ApplicationDefined,
-                NSPoint::ZERO,
-                NSEventModifierFlags::empty(),
-                0.0,
-                0,
-                None,
-                0,
-                0,
-                0,
-            )
-            .expect("the event is made");
-        native.postEvent_atStart(&wake, true);
+        stop_the_event_loop(self.main_thread);
     }
 
     fn visible_window(&self, title: &str) -> Option<Retained<NSWindow>> {
@@ -348,20 +325,6 @@ fn options(title: &str) -> WindowOptions {
         content_size: CONTENT_SIZE,
         blur_behind: false,
     }
-}
-
-/// Runs `step` on the main thread `delay` from now, inside the event loop.
-fn later(delay: Duration, step: impl FnOnce() + 'static, main_thread: MainThreadMarker) {
-    let step = MainThreadBound::new(Cell::new(Some(Box::new(step) as Box<dyn FnOnce()>)), main_thread);
-    let when = DispatchTime::try_from(delay).expect("the delay is short enough for a dispatch time");
-    DispatchQueue::main()
-        .after(when, move || {
-            let main_thread = MainThreadMarker::new().expect("the main queue runs on the main thread");
-            if let Some(step) = step.get(main_thread).take() {
-                step();
-            }
-        })
-        .expect("the main queue takes work for later");
 }
 
 fn send_reopen_event() -> Result<(), Retained<NSError>> {

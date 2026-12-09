@@ -15,6 +15,7 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `Styles` | The style tables an application is built with: its style sheet and the values of its tokens under each color scheme. | `crates/catalog/src/catalog.rs` | `crates/morok/src/styles.rs` |
 | `Runtime` | The signal graph of an application: `morok::reactive::Runtime` whose effects act on the surfaces. | — | `crates/morok/src/lib.rs` |
 | `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
+| `WindowVisibility` | What the user sees of an open window: shown, minimised into the Dock, or hidden with the application. | — | `crates/platform/src/window_visibility.rs` |
 | `Appearance` | Whether the application follows the system or shows itself light or dark. | `crates/catalog/src/catalog_window.rs` | `crates/platform/src/appearance.rs` |
 | `RendererError` | Why `Application::new` could not create the renderer. | `crates/catalog/src/catalog.rs` | `crates/platform/src/renderer_error.rs` |
 | `register_font` | Registers the fonts of a file for the process, before the first window, so that a `--font-…` token names them by their family. | `crates/catalog/src/main.rs` | `crates/platform/src/text/font_registration.rs` |

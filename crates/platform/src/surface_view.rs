@@ -1,6 +1,7 @@
 mod dragging;
 mod key_routing;
 mod text_input;
+mod window_visibility;
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
@@ -55,10 +56,13 @@ use crate::render::target_geometry::TargetGeometry;
 use crate::surface_content::SurfaceContent;
 use crate::surface_key::SurfaceKey;
 use crate::surface_settings::SurfaceSettings;
+use crate::window_visibility::WindowVisibility;
 use key_routing::KeyRouting;
 
 /// A layer hands out three drawables, so three frames may be on their way to the screen.
 const FRAMES_IN_FLIGHT: usize = 3;
+
+type VisibilityHandler = Rc<dyn Fn(WindowVisibility)>;
 
 pub(crate) struct SurfaceState {
     layer: Retained<CAMetalLayer>,
@@ -105,6 +109,10 @@ pub(crate) struct SurfaceState {
     is_closed: Cell<bool>,
     /// What runs once the window closed on its own.
     closed_handler: RefCell<Option<Box<dyn FnOnce()>>>,
+    /// What the user sees of the window, as `AppKit` told it last.
+    visibility: Cell<WindowVisibility>,
+    /// What runs once the user sees the window otherwise.
+    visibility_handler: RefCell<Option<VisibilityHandler>>,
 }
 
 define_class!(
@@ -181,6 +189,18 @@ define_class!(
             if self.is_about_own_window(notification) {
                 self.window_closed();
             }
+        }
+
+        #[unsafe(method(windowMiniaturizationDidChange:))]
+        fn window_miniaturization_did_change(&self, notification: &NSNotification) {
+            if self.is_about_own_window(notification) {
+                self.read_visibility();
+            }
+        }
+
+        #[unsafe(method(applicationHidingDidChange:))]
+        fn application_hiding_did_change(&self, _notification: &NSNotification) {
+            self.read_visibility();
         }
 
         #[unsafe(method(accessibilityChildren))]
@@ -503,6 +523,8 @@ impl SurfaceView {
             handed_picture: RefCell::new(None),
             is_closed: Cell::new(false),
             closed_handler: RefCell::new(None),
+            visibility: Cell::new(WindowVisibility::Shown),
+            visibility_handler: RefCell::new(None),
             overlays: RefCell::new(Vec::new()),
             overlay_requests: RefCell::new(Vec::new()),
         };
@@ -518,7 +540,37 @@ impl SurfaceView {
             .frame_loop
             .set(Rc::new(FrameLoop::new(display_link)))
             .expect("a view gets its frame loop once");
-        let observer: &AnyObject = &view;
+        view.observe_notifications();
+        view.observe_visibility();
+        // The area follows the visible part of the view by itself, so its rectangle is not
+        // read. The pointer is followed in the active application only, as controls of the
+        // system follow it.
+        let tracking_options = NSTrackingAreaOptions::MouseEnteredAndExited
+            | NSTrackingAreaOptions::MouseMoved
+            | NSTrackingAreaOptions::ActiveInActiveApp
+            | NSTrackingAreaOptions::InVisibleRect;
+        let owner: &AnyObject = &view;
+        // SAFETY: the owner is the view, which implements the mouse methods the area calls, and
+        // no user info is passed.
+        let tracking_area = unsafe {
+            NSTrackingArea::initWithRect_options_owner_userInfo(
+                NSTrackingArea::alloc(),
+                NSRect::ZERO,
+                tracking_options,
+                Some(owner),
+                None,
+            )
+        };
+        view.addTrackingArea(&tracking_area);
+        view.surface_changed();
+        view
+    }
+
+    /// The view hears of the settings of accessibility, of the keyboard going from window to
+    /// window, of the application losing the front, and of its window moving and closing,
+    /// until it closes.
+    fn observe_notifications(&self) {
+        let observer: &AnyObject = self;
         // SAFETY: the view implements the selectors, each taking the notification, and it
         // stops observing when its window closes. The names are constants of `AppKit`.
         unsafe {
@@ -562,27 +614,6 @@ impl SurfaceView {
                 None,
             );
         }
-        // The area follows the visible part of the view by itself, so its rectangle is not
-        // read. The pointer is followed in the active application only, as controls of the
-        // system follow it.
-        let tracking_options = NSTrackingAreaOptions::MouseEnteredAndExited
-            | NSTrackingAreaOptions::MouseMoved
-            | NSTrackingAreaOptions::ActiveInActiveApp
-            | NSTrackingAreaOptions::InVisibleRect;
-        // SAFETY: the owner is the view, which implements the mouse methods the area calls, and
-        // no user info is passed.
-        let tracking_area = unsafe {
-            NSTrackingArea::initWithRect_options_owner_userInfo(
-                NSTrackingArea::alloc(),
-                NSRect::ZERO,
-                tracking_options,
-                Some(observer),
-                None,
-            )
-        };
-        view.addTrackingArea(&tracking_area);
-        view.surface_changed();
-        view
     }
 
     /// The port through which the tree the view shows asks for frames.

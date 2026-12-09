@@ -91,3 +91,7 @@ harness = false
 [[test]]
 name = "video_frames"
 harness = false
+
+[[test]]
+name = "window_visibility"
+harness = false

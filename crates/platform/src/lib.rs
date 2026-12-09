@@ -35,6 +35,7 @@ mod timer;
 mod video_statistics;
 mod window;
 mod window_options;
+mod window_visibility;
 
 pub use appearance::Appearance;
 pub use application::Application;
@@ -88,3 +89,4 @@ pub use timer::Timer;
 pub use video_statistics::VideoStatistics;
 pub use window::Window;
 pub use window_options::WindowOptions;
+pub use window_visibility::WindowVisibility;

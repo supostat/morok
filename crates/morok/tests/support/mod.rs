@@ -1,9 +1,11 @@
 #![allow(dead_code)]
 
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::process::ExitCode;
 use std::time::Duration;
 
+use dispatch2::{DispatchQueue, DispatchTime, MainThreadBound};
 use morok::core::{Point, Size};
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -42,6 +44,41 @@ impl Expectations {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Runs `step` on the main thread `delay` from now, inside the event loop of `run`, where
+/// `AppKit` decides about the last window and posts what the user does to the windows.
+pub(crate) fn later(delay: Duration, step: impl FnOnce() + 'static, main_thread: MainThreadMarker) {
+    let step = MainThreadBound::new(Cell::new(Some(Box::new(step) as Box<dyn FnOnce()>)), main_thread);
+    let when = DispatchTime::try_from(delay).expect("the delay is short enough for a dispatch time");
+    DispatchQueue::main()
+        .after(when, move || {
+            let main_thread = MainThreadMarker::new().expect("the main queue runs on the main thread");
+            if let Some(step) = step.get(main_thread).take() {
+                step();
+            }
+        })
+        .expect("the main queue takes work for later");
+}
+
+/// Ends the event loop of `run`. `stop` takes effect once the loop has handled an event, so an
+/// event is posted after it.
+pub(crate) fn stop_the_event_loop(main_thread: MainThreadMarker) {
+    let application = NSApplication::sharedApplication(main_thread);
+    application.stop(None);
+    let wake = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+        NSEventType::ApplicationDefined,
+        NSPoint::ZERO,
+        NSEventModifierFlags::empty(),
+        0.0,
+        0,
+        None,
+        0,
+        0,
+        0,
+    )
+    .expect("the event is made");
+    application.postEvent_atStart(&wake, true);
 }
 
 /// How long the system has at most to bring the application to the front.

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use morok_components::view::SurfaceId;
 use morok_core::{ElementTree, Size};
-use morok_platform::{FrameImage, FrameStatistics, OffscreenTarget};
+use morok_platform::{FrameImage, FrameStatistics, OffscreenTarget, WindowVisibility};
 
 use crate::hosted_surface::HostedSurface;
 use crate::shared_canvas_painter::SharedCanvasPainter;
@@ -41,9 +41,29 @@ impl Window {
         self.platform.frame_statistics()
     }
 
-    /// Whether the window is on screen: false once the button of its frame closed it.
+    /// Whether the window is open: false once the button of its frame closed it.
     pub fn is_open(&self) -> bool {
         self.platform.is_open()
+    }
+
+    /// What the user sees of the window: shown, minimised into the Dock, or hidden with the
+    /// application. A window behind the windows of another application, or on another
+    /// desktop, is shown.
+    ///
+    /// # Panics
+    ///
+    /// When the frame closed the window: closing is no visibility, and
+    /// [`is_open`](Self::is_open) tells of it.
+    pub fn visibility(&self) -> WindowVisibility {
+        self.platform.visibility()
+    }
+
+    /// Names what runs once the user sees the window otherwise: minimised into the Dock, hidden
+    /// with the application, or back on screen. It runs on a later turn of the run loop, once
+    /// for every change; the window closing does not reach it. It takes the place of a handler
+    /// named before.
+    pub fn on_visibility_changed(&self, handler: impl Fn(WindowVisibility) + 'static) {
+        self.platform.on_visibility_changed(handler);
     }
 
     /// Names what runs once the button of the frame closed the window. Everything mounted on
