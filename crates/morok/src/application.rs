@@ -173,6 +173,20 @@ impl Application {
         self.platform.on_reopen(handler);
     }
 
+    /// Whether the screen of the session the application runs in is locked: while the system
+    /// shows its lock window, and while the user switched to another session. Sleep and a dark
+    /// display count only when the system locks the screen with them.
+    pub fn is_screen_locked(&self) -> bool {
+        self.platform.is_screen_locked()
+    }
+
+    /// Names what runs once the screen locks or unlocks, told whether it is locked now: on a
+    /// later turn of the run loop, once for every change. It takes the place of a handler named
+    /// before.
+    pub fn on_screen_lock_changed(&self, handler: impl Fn(bool) + 'static) {
+        self.platform.on_screen_lock_changed(handler);
+    }
+
     /// Names the line of the menu of the application that quits it. The title is whole, in the
     /// language and the order of words of the application; until it is named the line reads
     /// "Quit" and the name of the process. The line keeps ⌘Q. The menu bar shown now takes the

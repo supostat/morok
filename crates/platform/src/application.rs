@@ -15,6 +15,7 @@ use crate::main_sender::MainSender;
 use crate::menu_bar;
 use crate::render::renderer::Renderer;
 use crate::renderer_error::RendererError;
+use crate::screen_lock_watch::ScreenLockWatch;
 use crate::surface_settings::SurfaceSettings;
 use crate::timer::Timer;
 
@@ -25,6 +26,7 @@ pub struct Application {
     native: Retained<NSApplication>,
     /// `AppKit` holds its delegate weakly: the application keeps it alive.
     delegate: Retained<ApplicationDelegate>,
+    screen_lock_watch: Retained<ScreenLockWatch>,
     main_thread: MainThreadMarker,
     renderer: Renderer,
 }
@@ -39,11 +41,13 @@ impl Application {
         native.setActivationPolicy(NSApplicationActivationPolicy::Regular);
         let delegate = ApplicationDelegate::new(main_thread);
         native.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        let renderer = Renderer::new()?;
         Ok(Self {
             native,
             delegate,
+            screen_lock_watch: ScreenLockWatch::start(main_thread),
             main_thread,
-            renderer: Renderer::new()?,
+            renderer,
         })
     }
 
@@ -53,6 +57,19 @@ impl Application {
     /// event, and takes the place of a handler named before.
     pub fn on_reopen(&self, handler: impl Fn() + 'static) {
         self.delegate.set_reopen_handler(Rc::new(handler));
+    }
+
+    /// Whether the screen of the session the application runs in is locked: while the system
+    /// shows its lock window, and while the user switched to another session.
+    pub fn is_screen_locked(&self) -> bool {
+        self.screen_lock_watch.is_locked()
+    }
+
+    /// Names what runs once the screen locks or unlocks, told whether it is locked now: on a
+    /// later turn of the run loop, once for every change. It takes the place of a handler named
+    /// before.
+    pub fn on_screen_lock_changed(&self, handler: impl Fn(bool) + 'static) {
+        self.screen_lock_watch.set_handler(Rc::new(handler));
     }
 
     /// Names the whole title of the line of the menu of the application that quits it, in place
@@ -129,5 +146,11 @@ impl Application {
 
     pub(crate) fn main_thread(&self) -> MainThreadMarker {
         self.main_thread
+    }
+}
+
+impl Drop for Application {
+    fn drop(&mut self) {
+        self.screen_lock_watch.stop();
     }
 }

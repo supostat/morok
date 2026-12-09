@@ -24,6 +24,7 @@ mod pasteboard_payload;
 mod render;
 mod renderer_error;
 mod renderer_options;
+mod screen_lock_watch;
 mod surface_content;
 mod surface_key;
 mod surface_settings;

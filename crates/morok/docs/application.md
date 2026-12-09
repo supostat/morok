@@ -137,6 +137,31 @@ fn is_in_sight(window: &Window) -> bool {
 The window test `crates/morok/tests/window_visibility.rs` minimises a window, hides and shows the
 application, and closes a window by the button of its frame.
 
+## The lock of the screen
+
+`Application::is_screen_locked` tells whether the screen of the session the application runs in
+is locked: while the system shows its lock window, and while the user switched to another
+session. Sleep and a dark display count only when the system locks the screen with them.
+`Application::on_screen_lock_changed` names what runs once the screen locks or unlocks, told
+whether it is locked now: on a later turn of the run loop, once for every change; a second call
+takes the place of the first.
+
+The kit tells what happens to the windows and to the screen; when the application counts itself
+out of sight is its own rule. An application with one window that pauses while the user cannot
+see it puts the facts together:
+
+```rust,no_run
+use morok::{Application, Window, WindowVisibility};
+
+fn is_out_of_sight(application: &Application, window: &Window) -> bool {
+    application.is_screen_locked() || !window.is_open() || window.visibility() != WindowVisibility::Shown
+}
+```
+
+No test locks the screen of the person at work: the window test
+`crates/morok/tests/application_lifecycle.rs` checks only that the screen of the session it runs
+in reads as unlocked.
+
 ## The last window and the Dock icon
 
 An application runs on after its last window closes: only the line of its menu that quits it

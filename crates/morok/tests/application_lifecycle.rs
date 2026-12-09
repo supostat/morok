@@ -113,6 +113,7 @@ fn main() -> ExitCode {
         reopened_window: Rc::default(),
     });
     stage.check_the_smallest_size();
+    stage.check_the_screen_is_unlocked();
     stage.name_the_quit_line();
     stage.name_reopen_handlers();
 
@@ -148,6 +149,15 @@ impl Stage {
             smallest == asked,
             "the window keeps the smallest size of its surface",
             &format!("{smallest:?}"),
+        );
+    }
+
+    /// A gate runs in a session on the console whose screen is not locked.
+    fn check_the_screen_is_unlocked(&self) {
+        self.expect(
+            !self.application.is_screen_locked(),
+            "the screen of the session the test runs in reads as not locked",
+            "it reads as locked",
         );
     }
 
