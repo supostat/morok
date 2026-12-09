@@ -306,7 +306,7 @@ impl Stage {
     /// `parent_corner` of the screen: the surface of the overlay on the screen, the side of
     /// its anchor and how far the edges of the screen moved it along that side. None while
     /// its anchor has no box.
-    fn placement_of(&self, overlay: SurfaceId, parent_corner: Point) -> Option<PlacedOverlay> {
+    pub(crate) fn placement_of(&self, overlay: SurfaceId, parent_corner: Point) -> Option<PlacedOverlay> {
         let geometry = self.surfaces.overlay_geometry(overlay)?;
         let anchor_on_screen = Rect {
             x: geometry.anchor.x + parent_corner.x,

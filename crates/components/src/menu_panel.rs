@@ -35,7 +35,8 @@ pub(crate) struct MenuPanel {
     pub(crate) close_all: MenuCloser,
     /// Closes this menu alone when it is the submenu of a line.
     pub(crate) close_submenu: Option<MenuCloser>,
-    /// Whether the first line is highlighted from the start, as in a submenu the keyboard opened.
+    /// Whether the first line that can be chosen is highlighted from the start, as in a menu
+    /// the keyboard opened.
     pub(crate) highlights_first: bool,
 }
 
@@ -99,7 +100,8 @@ impl MenuPanel {
 }
 
 /// Builds the line at `position`: a separator, or a row of the icon, the label and the
-/// shortcut of an item, or its chevron when it opens a submenu.
+/// shortcut of an item, or its chevron when it opens a submenu, with the note of the item
+/// wrapped under the label.
 fn mount_line(mount: &mut Mount<'_>, navigation: &MenuNavigation, position: usize) -> ElementId {
     let item = &navigation.items[position];
     if matches!(item.kind, MenuItemKind::Separator) {
@@ -109,6 +111,14 @@ fn mount_line(mount: &mut Mount<'_>, navigation: &MenuNavigation, position: usiz
         .icon
         .map(|icon| mount.kit_icon(icon).class(CLASSES.menu_item_icon).id());
     let label = mount.text(item.label.clone()).id();
+    let note = item.note.as_ref().map(|note| {
+        let mut note = mount.text(note.clone());
+        note.class(CLASSES.menu_item_note);
+        if icon.is_some() {
+            note.class(CLASSES.past_icon);
+        }
+        note.id()
+    });
     let trailing = match (&item.kind, item.shortcut) {
         (MenuItemKind::Submenu { .. }, _) => Some(mount.kit_icon(KitIcon::Right).class(CLASSES.menu_item_chevron).id()),
         (_, Some(chord)) => Some(mount.text(shortcut_label(chord)).class(CLASSES.menu_item_shortcut).id()),
@@ -120,13 +130,16 @@ fn mount_line(mount: &mut Mount<'_>, navigation: &MenuNavigation, position: usiz
     if item.is_destructive {
         line.class(CLASSES.danger);
     }
+    if item.note.is_some() {
+        line.class(CLASSES.with_note);
+    }
     line.state(States::DISABLED, item.is_disabled.clone())
         .focusable(Focusability::Focusable)
         .accessible_role(AccessibleRole::MenuItem)
         .accessible_name(item.label.clone())
         .accessible_actions(AccessibleActions::CLICK)
         .on_event(move |runtime, event| events.item_event(runtime, position, event));
-    for part in icon.into_iter().chain([label]).chain(trailing) {
+    for part in icon.into_iter().chain([label]).chain(trailing).chain(note) {
         line.child(part);
     }
     line.id()

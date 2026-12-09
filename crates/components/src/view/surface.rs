@@ -44,6 +44,9 @@ pub struct Surface {
     state_followers: Vec<(ElementId, Signal<States>)>,
     /// What ties the surface to the surface it is opened over; none for the surface of a window.
     pub(crate) overlay: Option<OverlayAttachment>,
+    /// Whether the user worked by the keyboard on the surface this one opened over, when it
+    /// opened: a menu opened so highlights its first line. False for the surface of a window.
+    pub(crate) opened_from_keyboard: bool,
     timer_handlers: HashMap<TimerId, TimerHandler>,
     /// Scratch space for the timers that fall due in a frame.
     due_timers: Vec<TimerId>,
@@ -66,6 +69,7 @@ impl Surface {
             scroll_followers: Vec::new(),
             state_followers: Vec::new(),
             overlay: None,
+            opened_from_keyboard: false,
             timer_handlers: HashMap::new(),
             due_timers: Vec::new(),
             native_menu: None,

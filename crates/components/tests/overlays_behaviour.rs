@@ -733,6 +733,140 @@ mod menu {
         assert!(stage.runtime.get(chosen).is_empty());
         assert!(stage.runtime.get(is_open));
     }
+
+    /// A stage with a button that opens and closes the menu `menu` builds for its signal.
+    fn stage_with_menu(menu: impl FnOnce(Signal<bool>) -> Menu) -> (Stage, ElementId) {
+        let (stage, trigger, _) = stage_with_trigger(|mount, trigger, is_open| menu(is_open).attach(mount, trigger));
+        (stage, trigger)
+    }
+
+    /// The lines of the only menu open over the surface of the window, with its overlay.
+    fn open_lines(stage: &Stage) -> (SurfaceId, Vec<ElementId>) {
+        let overlay = overlay_over(stage, stage.surface);
+        (
+            overlay,
+            stage.tree_of(overlay).children(panel_of(stage, overlay)).to_vec(),
+        )
+    }
+
+    #[test]
+    fn a_note_shows_under_the_label_of_its_command_and_the_label_names_the_line() {
+        let stop = "The device stops once it reaches the vault and asks to sign in again.";
+        let unlink = "The device loses its sign-in for good.";
+        let (mut stage, trigger) = stage_with_menu(|is_open| {
+            Menu::new(
+                is_open,
+                vec![
+                    MenuItem::new("Stop").note(stop),
+                    MenuItem::separator(),
+                    MenuItem::new("Unlink").icon(KitIcon::Trash).destructive().note(unlink),
+                ],
+            )
+        });
+
+        click(&mut stage, trigger);
+
+        let (overlay, lines) = open_lines(&stage);
+        let tree = stage.tree_of(overlay);
+        assert_eq!(tree.classes(lines[0]), [CLASSES.menu_item, CLASSES.with_note]);
+        let [label, note] = tree.children(lines[0]) else {
+            panic!("a command with a note and no icon holds two texts: its label and the note");
+        };
+        assert_eq!((tree.role(*label), tree.text(*label)), (Role::Text, "Stop"));
+        assert_eq!(
+            (tree.role(*note), tree.text(*note), tree.classes(*note)),
+            (Role::Text, stop, [CLASSES.menu_item_note].as_slice())
+        );
+        assert_eq!(
+            tree.classes(lines[2]),
+            [CLASSES.menu_item, CLASSES.danger, CLASSES.with_note]
+        );
+        let [_, label, note] = tree.children(lines[2]) else {
+            panic!("a command with an icon and a note holds the icon, its label and the note");
+        };
+        assert_eq!(tree.text(*label), "Unlink");
+        assert_eq!(
+            (tree.text(*note), tree.classes(*note)),
+            (unlink, [CLASSES.menu_item_note, CLASSES.past_icon].as_slice()),
+            "the note of a line with an icon starts past the icon, under the label"
+        );
+        let line = stage.accessible_node_on(overlay, lines[2]);
+        assert_eq!(
+            (line.role(), line.label()),
+            (AccessibleRole::MenuItem, Some("Unlink")),
+            "the label alone names a line with a note"
+        );
+    }
+
+    #[test]
+    fn a_menu_aligned_to_the_end_ends_where_its_anchor_ends() {
+        let (mut stage, trigger) =
+            stage_with_menu(|is_open| Menu::new(is_open, vec![MenuItem::new("Stop")]).align_end());
+        let window_corner = Point { x: 400.0, y: 100.0 };
+
+        stage.click(trigger);
+        stage.frame_all_with_window_at(window_corner);
+        stage.frame_all_with_window_at(window_corner);
+
+        let (overlay, _) = open_lines(&stage);
+        let geometry = stage
+            .surfaces
+            .overlay_geometry(overlay)
+            .expect("the anchor has a box after the frame");
+        assert_eq!(
+            (geometry.placement.side, geometry.placement.alignment),
+            (OverlaySide::Below, OverlayAlignment::End)
+        );
+        let placed = stage
+            .placement_of(overlay, window_corner)
+            .expect("the anchor has a box after the frame");
+        let anchor = stage.tree().border_box(trigger);
+        assert_eq!(
+            placed.edge_shift.to_bits(),
+            0.0_f32.to_bits(),
+            "the screen has room for the menu where it asked"
+        );
+        assert_eq!(
+            (placed.frame.x + geometry.panel.right()).to_bits(),
+            (window_corner.x + anchor.right()).to_bits(),
+            "the panel of the menu ends on the screen where its anchor ends"
+        );
+    }
+
+    #[test]
+    fn a_menu_opened_by_the_keyboard_highlights_its_first_line_that_can_be_chosen() {
+        let (mut stage, trigger) = stage_with_menu(|is_open| {
+            Menu::new(
+                is_open,
+                vec![
+                    MenuItem::new("Remove download").disabled(true),
+                    MenuItem::new("Quick Look"),
+                    MenuItem::new("Copy path"),
+                ],
+            )
+        });
+        click(&mut stage, trigger);
+        let (overlay, _) = open_lines(&stage);
+        assert_eq!(
+            stage.tree_of(overlay).focused(),
+            Some(panel_of(&stage, overlay)),
+            "a menu a press opened highlights nothing"
+        );
+        press(&mut stage, overlay, Key::Escape);
+        assert_eq!(stage.tree().focused(), Some(trigger));
+
+        let window = stage.surface;
+        assert!(press(&mut stage, window, Key::Space));
+
+        let (overlay, lines) = open_lines(&stage);
+        assert_eq!(
+            stage.tree_of(overlay).focused(),
+            Some(lines[1]),
+            "the keyboard opens the menu on its first line that can be chosen, past the disabled one"
+        );
+        assert!(press(&mut stage, overlay, Key::ArrowDown));
+        assert_eq!(stage.tree_of(overlay).focused(), Some(lines[2]));
+    }
 }
 
 mod context_menu {
@@ -769,6 +903,11 @@ mod context_menu {
         secondary_click(&mut stage, first);
 
         let overlay = overlay_over(&stage, stage.surface);
+        assert_eq!(
+            stage.tree_of(overlay).focused(),
+            Some(panel_of(&stage, overlay)),
+            "a menu the secondary button opened highlights nothing"
+        );
         let geometry = stage
             .surfaces
             .overlay_geometry(overlay)

@@ -45,8 +45,10 @@ impl Surfaces {
         opened_over.tree.request_frame();
         let style_sheet = opened_over.tree.style_sheet().clone();
         let theme = opened_over.tree.theme().clone();
+        let opened_from_keyboard = opened_over.tree.is_keyboard_in_use();
         let scope = runtime.scope_in(opened_over.scope, |_| {});
         let opened = self.open_in_scope(scope, style_sheet, theme);
+        self.surface_mut(opened).opened_from_keyboard = opened_from_keyboard;
         let tree = &mut self.surface_mut(opened).tree;
         let frame = tree.create(Role::Element);
         tree.add_class(frame, CLASSES.overlay_surface);

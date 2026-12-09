@@ -25,6 +25,7 @@ pub struct Menu {
     is_open: Signal<bool>,
     items: Vec<MenuItem>,
     label: String,
+    alignment: OverlayAlignment,
 }
 
 impl Menu {
@@ -35,6 +36,7 @@ impl Menu {
             is_open,
             items,
             label: String::new(),
+            alignment: OverlayAlignment::Start,
         }
     }
 
@@ -45,11 +47,27 @@ impl Menu {
         self
     }
 
+    /// Puts the menu under its anchor by the end edge in place of the start edge, as under a
+    /// «…» at the end of a row.
+    #[must_use]
+    pub fn align_end(mut self) -> Self {
+        self.alignment = OverlayAlignment::End;
+        self
+    }
+
     /// Shows the menu under `anchor`, an element of the surface of `mount`, while the signal
-    /// holds: in an overlay of its own, which flips over the anchor where the screen ends. A
-    /// press on the anchor is left to the anchor, which opens and closes the menu.
+    /// holds: in an overlay of its own, by the start edge of the anchor unless
+    /// [`align_end`](Self::align_end) says otherwise, flipped over the anchor where the screen
+    /// ends. A press on the anchor is left to the anchor, which opens and closes the menu. A
+    /// menu opened while the user works by the keyboard highlights its first line that can be
+    /// chosen.
     pub fn attach(self, mount: &mut Mount<'_>, anchor: ElementId) {
-        let Self { is_open, items, label } = self;
+        let Self {
+            is_open,
+            items,
+            label,
+            alignment,
+        } = self;
         let items: Rc<[MenuItem]> = items.into();
         let close: MenuCloser = Rc::new(move |runtime| runtime.set(is_open, false));
         let dismissed = Rc::clone(&close);
@@ -61,19 +79,20 @@ impl Menu {
                 let dismissed = Rc::clone(&dismissed);
                 Overlay {
                     anchor: OverlayAnchor::Element(anchor),
-                    placement: PLACEMENT,
+                    placement: OverlayPlacement { alignment, ..PLACEMENT },
                     interaction: OverlayInteraction::Interactive {
                         on_dismiss: Box::new(move |runtime| dismissed(runtime)),
                     },
                 }
             },
             move |mount, _| {
+                let highlights_first = mount.is_opened_from_keyboard();
                 MenuPanel {
                     items: Rc::clone(&items),
                     label: label.clone(),
                     close_all: Rc::clone(&close),
                     close_submenu: None,
-                    highlights_first: false,
+                    highlights_first,
                 }
                 .mount(mount)
             },
@@ -81,10 +100,12 @@ impl Menu {
     }
 
     /// Builds the panel of the menu on the surface of `mount` itself, for a host that shows
-    /// the panel in a place of its own. Choosing a command writes the signal as it does in
-    /// an overlay.
+    /// the panel in a place of its own; it highlights no line. Choosing a command writes the
+    /// signal as it does in an overlay.
     pub fn mount_panel(self, mount: &mut Mount<'_>) -> ElementId {
-        let Self { is_open, items, label } = self;
+        let Self {
+            is_open, items, label, ..
+        } = self;
         MenuPanel {
             items: items.into(),
             label,

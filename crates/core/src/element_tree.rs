@@ -1250,6 +1250,13 @@ impl ElementTree {
         self.input.focused
     }
 
+    /// Whether the user works with the surface by the keyboard: so it is before any input,
+    /// after a key pressed without ⌘ or ⌃ and after an assistive technology moved focus, until
+    /// a pointer button goes down.
+    pub fn is_keyboard_in_use(&self) -> bool {
+        self.input.modality == InputModality::Keyboard
+    }
+
     /// Gives keyboard focus to the element. Returns whether it has focus now: an element that
     /// is outside the tree, is not focusable, is disabled or lies outside the innermost focus
     /// trap takes none.

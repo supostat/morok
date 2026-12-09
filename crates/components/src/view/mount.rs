@@ -53,6 +53,11 @@ impl<'a> Mount<'a> {
         &mut self.surface.tree
     }
 
+    /// Whether the surface is an overlay the user opened by the keyboard on the surface under it.
+    pub(crate) fn is_opened_from_keyboard(&self) -> bool {
+        self.surface.opened_from_keyboard
+    }
+
     /// Creates a box that lays out children and builds on it.
     pub fn element(&mut self) -> ElementBuilder<'_, 'a> {
         let element = self.surface.tree.create(Role::Element);

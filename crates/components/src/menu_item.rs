@@ -15,6 +15,7 @@ pub struct MenuItem {
     pub(crate) shortcut: Option<KeyChord>,
     pub(crate) is_disabled: Property<bool>,
     pub(crate) is_destructive: bool,
+    pub(crate) note: Option<String>,
     pub(crate) kind: MenuItemKind,
 }
 
@@ -46,6 +47,7 @@ impl MenuItem {
             shortcut: None,
             is_disabled: Property::Fixed(false),
             is_destructive: false,
+            note: None,
             kind,
         }
     }
@@ -77,6 +79,23 @@ impl MenuItem {
     #[must_use]
     pub fn destructive(mut self) -> Self {
         self.is_destructive = true;
+        self
+    }
+
+    /// Says what choosing the command leads to: a menu the kit draws shows `text` under the
+    /// label, in the color of secondary text, wrapping. The menu of the system shows the label
+    /// alone, and the label stays the name of the line for an assistive technology.
+    ///
+    /// # Panics
+    ///
+    /// When the item is no command.
+    #[must_use]
+    pub fn note(mut self, text: impl Into<String>) -> Self {
+        assert!(
+            matches!(self.kind, MenuItemKind::Command { .. }),
+            "only a command carries a note"
+        );
+        self.note = Some(text.into());
         self
     }
 

@@ -122,12 +122,13 @@ fn show_custom_menu(
             }
         },
         move |mount, _| {
+            let highlights_first = mount.is_opened_from_keyboard();
             MenuPanel {
                 items: Rc::clone(&items),
                 label: label.clone(),
                 close_all: Rc::clone(&close),
                 close_submenu: None,
-                highlights_first: false,
+                highlights_first,
             }
             .mount(mount)
         },

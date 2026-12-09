@@ -29,6 +29,15 @@
   color: var(--color-danger);
 }
 
+/* A line with a note wraps the note onto a row of its own under the label. */
+.menu-item.with-note {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
 .menu-item:focus {
   background-color: var(--color-accent);
   color: var(--color-text-on-accent);
@@ -42,6 +51,28 @@
   flex-shrink: 0;
   width: 14px;
   height: 14px;
+}
+
+/* The note wraps within a width of its own, so that a long note does not widen the menu to
+   one line of it. */
+.menu-item-note {
+  flex-basis: 100%;
+  max-width: 260px;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.menu-item-note.past-icon {
+  margin-left: calc(14px + var(--space-2));
+}
+
+.menu-item:focus > .menu-item-note {
+  color: var(--color-text-on-accent);
+  opacity: 0.8;
+}
+
+.menu-item:disabled > .menu-item-note {
+  color: var(--color-text-3);
 }
 
 .menu-item-shortcut {

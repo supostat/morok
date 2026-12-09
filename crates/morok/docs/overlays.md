@@ -56,10 +56,12 @@ fn document_actions(mount: &mut Mount<'_>) -> ElementId {
             MenuItem::separator(),
             MenuItem::new("Move to Trash")
                 .destructive()
+                .note("Items in the Trash are deleted after 30 days.")
                 .on_choose(move |runtime| runtime.set(chosen, String::from("trash"))),
         ],
     )
     .label("Document actions")
+    .align_end()
     .attach(mount, more);
 
     let info = toggle(mount, "Info", is_info_open);
@@ -85,6 +87,14 @@ fn document_actions(mount: &mut Mount<'_>) -> ElementId {
   signals it creates do not outlive it.
 - `MenuItem::shortcut` only shows a chord beside the label. The chord itself is registered with
   `ElementBuilder::shortcut` or `menu_command` ([Elements](elements.md#handlers)).
+- `MenuItem::note` says under the label of a command what choosing it leads to, in the color of
+  secondary text, wrapping. A menu the kit draws shows it; the menu of the system shows the label
+  alone, and the label stays the name of the line for an assistive technology.
+- A menu stands under its anchor by the start edge; `Menu::align_end` puts it by the end edge, as
+  under a «…» at the end of a row.
+- A menu opened while the user works by the keyboard highlights its first line that can be
+  chosen, past disabled lines. A menu a press of the pointer opened, the secondary button
+  included, highlights none: the down arrow then goes to the first line.
 
 ## Tooltip and context menu: built around a target
 
