@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 use morok_core::{Size, TreeFrame};
+#[cfg(feature = "frame-capture")]
+use morok_platform::{CapturedFrame, FrameImage, UncapturedFrame};
 use morok_platform::{CoreTextShaper, OffscreenTarget, Renderer};
 use morok_style::ColorScheme;
 
@@ -74,5 +76,17 @@ impl FramePipeline {
         let sample = clock.encoding_ended();
         self.target.wait_until_drawn();
         sample
+    }
+
+    /// What the target drew in the last frame, captured for a renderer to replay.
+    #[cfg(feature = "frame-capture")]
+    pub fn capture(&self) -> Result<CapturedFrame, UncapturedFrame> {
+        self.target.capture()
+    }
+
+    /// The pixels the target drew in the last frame, for a replay to be held against.
+    #[cfg(feature = "frame-capture")]
+    pub fn image(&self) -> FrameImage {
+        self.target.read()
     }
 }

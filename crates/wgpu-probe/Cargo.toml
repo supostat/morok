@@ -12,7 +12,10 @@ workspace = true
 
 [dependencies]
 futures.workspace = true
+morok-bench = { workspace = true, features = ["frame-capture"] }
+morok-core.workspace = true
 morok-platform = { workspace = true, features = ["frame-capture"] }
+morok-style.workspace = true
 wgpu.workspace = true
 
 [dev-dependencies]
@@ -20,4 +23,8 @@ morok-teststand = { workspace = true, features = ["frame-capture"] }
 
 [[test]]
 name = "replay_parity"
+harness = false
+
+[[test]]
+name = "wire_probe"
 harness = false

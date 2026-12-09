@@ -31,6 +31,7 @@ morok-platform = { path = "crates/platform", version = "=0.1.0" }
 morok-components = { path = "crates/components", version = "=0.1.0" }
 morok = { path = "crates/morok", version = "=0.1.0" }
 morok-catalog = { path = "crates/catalog" }
+morok-bench = { path = "crates/bench" }
 morok-teststand = { path = "crates/teststand" }
 accesskit = "=0.25.2"
 accesskit_macos = "=0.27.2"

@@ -96,6 +96,11 @@ impl OffscreenTarget {
     /// the frame.
     pub fn render(&mut self, display_list: &DisplayList, theme: &Theme) -> FrameImage {
         self.draw(display_list, theme);
+        self.read()
+    }
+
+    /// The pixels of the surface as the last draw left them; waits for the GPU to draw it.
+    pub fn read(&self) -> FrameImage {
         self.wait_until_drawn();
         let TargetGeometry {
             pixel_width: width,

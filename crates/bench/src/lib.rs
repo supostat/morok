@@ -38,12 +38,14 @@ mod stage;
 mod stage_budgets;
 mod stage_clock;
 mod surface_pipeline;
+mod timed_launch;
 mod verdict;
 
 pub use bench_error::BenchError;
 pub use budgets::Budgets;
 pub use check::Check;
 pub use cold_start_budget::ColdStartBudget;
+pub use cold_start_launch::launch_until_line;
 pub use collection_scroll::CollectionScroll;
 pub use counting_allocator::CountingAllocator;
 pub use frame_budget::FrameBudget;
@@ -54,6 +56,7 @@ pub use idle_budget::IdleBudget;
 pub use idle_observation::IdleObservation;
 pub use input_latency_budget::InputLatencyBudget;
 pub use milliseconds::Milliseconds;
+pub use percentile::percentile_95;
 pub use reference_scene::ReferenceScene;
 pub use scene::Scene;
 pub use scene_content::SceneContent;
@@ -62,6 +65,7 @@ pub use screen_frames::ScreenFrames;
 pub use scrolled_collection::ScrolledCollection;
 pub use stage::Stage;
 pub use stage_budgets::StageBudgets;
+pub use timed_launch::TimedLaunch;
 pub use verdict::Verdict;
 
 /// Every binary of the harness counts its allocations: the frame gates read the count.

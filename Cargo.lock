@@ -1432,7 +1432,10 @@ name = "morok-wgpu-probe"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "morok-bench",
+ "morok-core",
  "morok-platform",
+ "morok-style",
  "morok-teststand",
  "wgpu",
 ]
