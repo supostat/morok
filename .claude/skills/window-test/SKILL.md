@@ -48,7 +48,8 @@ A test takes every row its scenario needs, after its windows have opened:
 | The scenario needs | Do | Stands on |
 |---|---|---|
 | the menu bar, the key window or the blur | `bring_to_front(main_thread)` and expect it to return `true` | `multiple_windows.rs` |
-| typing | `bring_to_front` as above — **not checked** whether typing needs it | `wire_main_path.rs` |
+| keys into the focused element: Tab, the arrows, Home, End, Return (`press(KeyStroke)`) | `raise_without_activating(&window)`; the keys need no front | `wire_desktop.rs` |
+| letters typed into a text field (`type_letters`) | `bring_to_front` as above — **not checked** whether typing needs it | `wire_main_path.rs` |
 | the pointer to carry something into another window | raise both windows for that scenario and let them sink after (below), and `bring_to_front` as above — **not checked** whether a drag needs it | `wire_main_path.rs` |
 | none of the above | `raise_without_activating(&window)` | `wire_media`, `wire_frame_run` |
 
@@ -58,6 +59,11 @@ A test takes every row its scenario needs, after its windows have opened:
   Observed: `wire_frame_run` and `wire_media` printed «every expectation holds» while
   `lsappinfo front` answered «Ghostty», and `lsappinfo front` right after a passing run of
   `wire_media` answered «Google Chrome».
+- Keys go the same way: `press` gives each to the window with `sendEvent`, so they need no front
+  either. Observed: the first run of `wire_desktop` failed on «the catalog comes to the front for
+  the keys: the system kept another application in front» and on nothing else, while Tab, ↓, End
+  and Return reached the focused list and met every expectation; with `raise_without_activating`
+  it printed «wire desktop: every expectation holds».
 - An overlay is a child window ordered above its parent
   (`crates/platform/src/overlay/shown_overlay.rs`), so it goes with a raised window: the tooltip
   of `wire_frame_run` opens, sits under its button and closes without the front.
