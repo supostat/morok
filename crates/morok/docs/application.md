@@ -141,7 +141,9 @@ application, and closes a window by the button of its frame.
 
 `Application::is_screen_locked` tells whether the screen of the session the application runs in
 is locked: while the system shows its lock window, and while the user switched to another
-session. Sleep and a dark display count only when the system locks the screen with them.
+session. Sleep and a dark display count only when the system locks the screen with them. A
+process outside a session of the window server, such as one started over ssh, reads as locked
+from the start.
 `Application::on_screen_lock_changed` names what runs once the screen locks or unlocks, told
 whether it is locked now: on a later turn of the run loop, once for every change; a second call
 takes the place of the first.

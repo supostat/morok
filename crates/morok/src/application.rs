@@ -175,7 +175,9 @@ impl Application {
 
     /// Whether the screen of the session the application runs in is locked: while the system
     /// shows its lock window, and while the user switched to another session. Sleep and a dark
-    /// display count only when the system locks the screen with them.
+    /// display count only when the system locks the screen with them. A process outside a
+    /// session of the window server, such as one started over ssh, reads as locked from the
+    /// start.
     pub fn is_screen_locked(&self) -> bool {
         self.platform.is_screen_locked()
     }
