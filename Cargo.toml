@@ -59,7 +59,9 @@ resvg = { version = "=0.49.0", default-features = false }
 serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.1"
 syn = { version = "=3.0.9", features = ["full"] }
-taffy = { version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "content_size"] }
+# The published taffy sizes a flex container that fits its content past the maximum of its items.
+# The fork is 0.15.1 with that corrected; DioxusLabs/taffy#1298 reworks the same sizing upstream.
+taffy = { git = "https://github.com/supostat/taffy", rev = "8957c0643b1f014587870b6bcf19ea3c48bade78", version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "content_size"] }
 tokio = { version = "=1.54.1", features = ["rt"] }
 toml = "=1.1.8"
 unicode-segmentation = "=1.13.3"
