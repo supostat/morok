@@ -157,6 +157,11 @@ fn trash(mount: &mut Mount<'_>) -> ElementId {
 - A `Dialog` and a `Sheet` close themselves after either answer: the handler of the answer runs,
   then the signal is `false`. Return gives the default answer and Escape the cancelling one. While
   one is open, focus stays inside it, and goes back to where it was when it closes.
+- `Dialog::destructive_action(label, handler)` takes the place of the default answer for an
+  answer that does harm, as «Unlink» does: its button is in the colour of danger, and a click
+  presses it, or Space while it has focus, and no other key. Return and Escape give the cancelling
+  answer, and the dialog opens with focus on it. Such a dialog needs a cancelling answer: `mount`
+  panics without one.
 - A `Sheet` is built like a `Dialog` and hangs from the top edge.
 - A `Toast` is a value the application pushes onto a `Signal<Vec<Toast>>`; the stack takes it off
   again when its `lifetime` has passed. The `id` tells the toasts of a stack apart: every toast

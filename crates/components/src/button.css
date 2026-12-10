@@ -1,4 +1,4 @@
-/* A push button: the default look and the primary variant, in every state. */
+/* A push button: the default look, the primary variant and the danger variant, in every state. */
 
 .button {
   display: flex;
@@ -48,6 +48,11 @@
 
 .button.primary:active {
   background-color: var(--color-accent-active);
+}
+
+.button.danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
 }
 
 .button:disabled {

@@ -10,7 +10,8 @@ use crate::view::{Mount, Property, Surfaces};
 
 /// A question the user answers before going on: a panel in the middle of a scrim that covers
 /// the surface while the signal holds. Focus stays inside the dialog and goes back to where it
-/// was when the dialog closes. Return gives the default answer and Escape the cancelling one.
+/// was when the dialog closes. Return gives the default answer and Escape the cancelling one;
+/// in a confirmation of an answer that does harm both give the cancelling answer.
 #[derive(Debug)]
 pub struct Dialog {
     panel: ModalPanel,
@@ -47,6 +48,22 @@ impl Dialog {
         handler: impl FnMut(&mut Runtime<Surfaces>) + 'static,
     ) -> Self {
         self.panel.default_action = Some(ModalPanel::action(label.into(), handler));
+        self.panel.is_default_destructive = false;
+        self
+    }
+
+    /// The answer that does harm, in the place of the default one: a button in the colour of
+    /// danger that a click presses, or Space while it has focus, and no other key. Return and
+    /// Escape give the cancelling answer, and the dialog opens with focus on it. `handler`
+    /// runs and the dialog closes.
+    #[must_use]
+    pub fn destructive_action(
+        mut self,
+        label: impl Into<Property<String>>,
+        handler: impl FnMut(&mut Runtime<Surfaces>) + 'static,
+    ) -> Self {
+        self.panel.default_action = Some(ModalPanel::action(label.into(), handler));
+        self.panel.is_default_destructive = true;
         self
     }
 
@@ -64,7 +81,16 @@ impl Dialog {
 
     /// Builds the element that holds the dialog while it is open. The scrim covers the box
     /// that element is positioned against: mounted under the root, the whole surface.
+    ///
+    /// # Panics
+    ///
+    /// When the dialog has an answer that does harm and no cancelling one: no key could leave
+    /// it.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
+        assert!(
+            !self.panel.is_default_destructive || self.panel.cancel_action.is_some(),
+            "a dialog with an answer that does harm has a cancelling answer"
+        );
         self.panel.mount(
             mount,
             ModalClasses {

@@ -1158,6 +1158,27 @@ mod dialog {
         })
     }
 
+    /// A confirmation of an answer that does harm.
+    fn dangerous_confirmation() -> ModalStage {
+        opened(|mount, is_open, answers| {
+            Dialog::new(is_open, "Unlink the device?")
+                .message("The device signs out and forgets the account.")
+                .cancel_action("Cancel", move |runtime| {
+                    runtime.update(answers, |answers| answers.push("cancel"));
+                })
+                .destructive_action("Unlink", move |runtime| {
+                    runtime.update(answers, |answers| answers.push("unlink"));
+                })
+                .mount(mount)
+        })
+    }
+
+    /// Opens the dialog again with its button and runs the frame that shows it.
+    fn reopen(modal: &mut ModalStage) {
+        modal.stage.click(modal.opener);
+        modal.stage.frame();
+    }
+
     /// The panel on the layer the holder holds, and the two buttons of the panel.
     fn parts(modal: &ModalStage) -> (ElementId, ElementId, ElementId, ElementId) {
         let tree = modal.stage.tree();
@@ -1289,6 +1310,127 @@ mod dialog {
             ["cancel", "delete", "cancel"],
             "Return on a focused button presses that button"
         );
+    }
+
+    #[test]
+    fn a_dangerous_confirmation_opens_on_its_cancelling_answer_and_its_button_carries_danger() {
+        let modal = dangerous_confirmation();
+        let (_, _, cancel, dangerous) = parts(&modal);
+        let tree = modal.stage.tree();
+
+        assert_eq!(
+            tree.focused(),
+            Some(cancel),
+            "the layer opens with focus on the cancelling answer"
+        );
+        assert_eq!(tree.classes(cancel), [CLASSES.button]);
+        assert_eq!(
+            tree.classes(dangerous),
+            [CLASSES.button, CLASSES.danger],
+            "the answer that does harm is in the colour of danger"
+        );
+    }
+
+    #[test]
+    fn return_and_escape_cancel_a_dangerous_confirmation() {
+        let mut modal = dangerous_confirmation();
+        let (_, panel, _, _) = parts(&modal);
+        assert!(modal.stage.focus(panel));
+
+        assert!(modal.stage.press_key(Key::Enter, Modifiers::NONE));
+        modal.stage.frame();
+        assert_eq!(modal.stage.runtime.get(modal.answers), ["cancel"]);
+        assert!(!modal.stage.runtime.get(modal.is_open));
+        assert_eq!(modal.stage.tree().focused(), Some(modal.opener));
+
+        reopen(&mut modal);
+        let (_, _, _, dangerous) = parts(&modal);
+        assert!(modal.stage.press_key(Key::Tab, Modifiers::NONE));
+        assert_eq!(modal.stage.tree().focused(), Some(dangerous));
+        assert!(modal.stage.press_key(Key::Enter, Modifiers::NONE));
+        modal.stage.frame();
+        assert_eq!(
+            modal.stage.runtime.get(modal.answers),
+            ["cancel", "cancel"],
+            "Return on the dangerous button cancels"
+        );
+
+        reopen(&mut modal);
+        assert!(modal.stage.press_key(Key::Escape, Modifiers::NONE));
+        modal.stage.frame();
+        assert_eq!(modal.stage.runtime.get(modal.answers), ["cancel", "cancel", "cancel"]);
+        assert!(!modal.stage.runtime.get(modal.is_open));
+    }
+
+    #[test]
+    fn only_space_on_the_dangerous_button_and_a_press_of_the_pointer_confirm() {
+        let mut modal = dangerous_confirmation();
+        let (_, _, _, dangerous) = parts(&modal);
+
+        assert!(modal.stage.press_key(Key::Tab, Modifiers::NONE));
+        assert_eq!(
+            modal.stage.tree().focused(),
+            Some(dangerous),
+            "Tab goes on to the dangerous button"
+        );
+        assert!(modal.stage.press_key(Key::Space, Modifiers::NONE));
+        modal.stage.frame();
+        assert_eq!(
+            modal.stage.runtime.get(modal.answers),
+            ["unlink"],
+            "Space on the dangerous button runs its handler once"
+        );
+        assert!(!modal.stage.runtime.get(modal.is_open));
+
+        reopen(&mut modal);
+        let (_, _, _, dangerous) = parts(&modal);
+        modal.stage.click(dangerous);
+        modal.stage.frame();
+        assert_eq!(modal.stage.runtime.get(modal.answers), ["unlink", "unlink"]);
+        assert!(!modal.stage.runtime.get(modal.is_open));
+    }
+
+    #[test]
+    fn a_dangerous_answer_after_a_default_one_takes_its_place() {
+        let mut modal = opened(|mount, is_open, answers| {
+            Dialog::new(is_open, "Unlink the device?")
+                .cancel_action("Cancel", move |runtime| {
+                    runtime.update(answers, |answers| answers.push("cancel"));
+                })
+                .default_action("Stop", move |runtime| {
+                    runtime.update(answers, |answers| answers.push("stop"));
+                })
+                .destructive_action("Unlink", move |runtime| {
+                    runtime.update(answers, |answers| answers.push("unlink"));
+                })
+                .mount(mount)
+        });
+        let (_, panel, _, dangerous) = parts(&modal);
+        let tree = modal.stage.tree();
+        let label = tree.children(dangerous)[0];
+        assert_eq!(
+            (tree.text(label), tree.classes(dangerous)),
+            ("Unlink", [CLASSES.button, CLASSES.danger].as_slice()),
+            "the panel keeps two buttons, the dangerous one in the place of the default"
+        );
+
+        assert!(modal.stage.focus(panel));
+        assert!(modal.stage.press_key(Key::Enter, Modifiers::NONE));
+        modal.stage.frame();
+
+        assert_eq!(modal.stage.runtime.get(modal.answers), ["cancel"]);
+    }
+
+    #[test]
+    #[should_panic(expected = "a dialog with an answer that does harm has a cancelling answer")]
+    fn a_dangerous_answer_without_a_cancelling_one_panics_on_mount() {
+        let mut stage = Stage::new();
+        let is_open = stage.runtime.signal(false);
+        stage.mount(move |mount| {
+            Dialog::new(is_open, "Unlink the device?")
+                .destructive_action("Unlink", |_| {})
+                .mount(mount)
+        });
     }
 
     #[test]

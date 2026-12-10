@@ -14,6 +14,7 @@ use crate::view::{Action, Mount, Property, Surfaces};
 pub struct Button {
     label: Property<String>,
     is_primary: bool,
+    is_destructive: bool,
     is_disabled: Property<bool>,
     on_press: Action,
 }
@@ -24,6 +25,7 @@ impl Button {
         Self {
             label: label.into(),
             is_primary: false,
+            is_destructive: false,
             is_disabled: Property::Fixed(false),
             on_press: Box::new(|_| {}),
         }
@@ -33,6 +35,14 @@ impl Button {
     #[must_use]
     pub fn primary(mut self) -> Self {
         self.is_primary = true;
+        self
+    }
+
+    /// Makes the button the answer that does harm: it takes the colour of danger, and only a
+    /// click and Space press it, never Return.
+    #[must_use]
+    pub(crate) fn destructive(mut self) -> Self {
+        self.is_destructive = true;
         self
     }
 
@@ -55,6 +65,7 @@ impl Button {
         let Self {
             label,
             is_primary,
+            is_destructive,
             is_disabled,
             mut on_press,
         } = self;
@@ -65,21 +76,21 @@ impl Button {
         if is_primary {
             button.class(CLASSES.primary);
         }
+        if is_destructive {
+            button.class(CLASSES.danger);
+        }
+        let keys = if is_destructive {
+            ActivationKeys::Space
+        } else {
+            ActivationKeys::SpaceAndReturn
+        };
         button
             .state(States::DISABLED, is_disabled)
             .focusable(Focusability::TabStop)
             .accessible_role(AccessibleRole::Button)
             .accessible_name(label)
             .accessible_actions(AccessibleActions::CLICK)
-            .on_event(move |runtime, event| {
-                handle_activation(
-                    runtime,
-                    event,
-                    ActivationKeys::SpaceAndReturn,
-                    &press_is_disabled,
-                    &mut on_press,
-                )
-            })
+            .on_event(move |runtime, event| handle_activation(runtime, event, keys, &press_is_disabled, &mut on_press))
             .child(label_text)
             .id()
     }
@@ -91,6 +102,7 @@ impl Debug for Button {
             .debug_struct("Button")
             .field("label", &self.label)
             .field("is_primary", &self.is_primary)
+            .field("is_destructive", &self.is_destructive)
             .field("is_disabled", &self.is_disabled)
             .finish_non_exhaustive()
     }
