@@ -65,6 +65,7 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Combobox` | A text field with a list of options that narrows to what is typed. | `crates/catalog/src/pages/pickers_page.rs` | `crates/components/src/combobox.rs` |
 | `List` | Rows of text the user selects from, as many as there may be. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/list.rs` |
 | `RowList` | Rows the application composes and the user opens, as many as there may be. | `crates/catalog/src/pages/rows_page.rs` | `crates/components/src/row_list.rs` |
+| `RowMenu` | One menu for the rows of a `RowList`, each row with commands of its own. | — | `crates/components/src/row_menu.rs` |
 | `RowSelection` | Whether a list or a table selects one row or several. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/row_selection.rs` |
 | `Tree` | Items in levels that open and close. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |
 | `TreeItem` | An item of a tree: a key, a label and the items under it. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |

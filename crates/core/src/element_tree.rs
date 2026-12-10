@@ -732,6 +732,12 @@ impl ElementTree {
         &self.elements[element].style
     }
 
+    /// Whether the element has a box as the last style stage left it: it is in the tree, and
+    /// neither it nor an ancestor has `display: none`.
+    pub fn is_rendered(&self, element: ElementId) -> bool {
+        self.elements[element].is_rendered
+    }
+
     /// The border box of the element on the surface, as the last layout stage placed it.
     pub fn border_box(&self, element: ElementId) -> Rect {
         self.elements[element].border_box

@@ -13,6 +13,7 @@ use morok_core::{
     StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses,
 };
 use morok_reactive::{FlushCycle, Runtime};
+use morok_style::StyleSheet;
 
 const VIEWPORT: Size = Size {
     width: 400.0,
@@ -162,9 +163,15 @@ pub(crate) struct Stage {
 impl Stage {
     /// A surface with an empty tree under the style sheet and the light theme of the kit.
     pub(crate) fn new() -> Self {
+        Self::with_style_sheet(STYLE_SHEET)
+    }
+
+    /// A surface with an empty tree under `style_sheet`, compiled from the stylesheets of the
+    /// kit and the rules of an application after them, and the light theme of the kit.
+    pub(crate) fn with_style_sheet(style_sheet: StyleSheet) -> Self {
         let mut runtime = Runtime::new();
         let mut surfaces = Surfaces::new();
-        let surface = surfaces.open(&mut runtime, STYLE_SHEET, LIGHT);
+        let surface = surfaces.open(&mut runtime, style_sheet, LIGHT);
         Self {
             runtime,
             surfaces,

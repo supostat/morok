@@ -14,7 +14,7 @@ use crate::overlay_presence::show_overlay_for;
 use crate::view::{ElementEvent, Mount, Overlay, OverlayAnchor, OverlayInteraction, Surfaces};
 
 /// A menu opens with its top left corner where the pointer is.
-const PLACEMENT: OverlayPlacement = OverlayPlacement {
+pub(crate) const AT_POINTER: OverlayPlacement = OverlayPlacement {
     side: OverlaySide::Below,
     alignment: OverlayAlignment::Start,
     gap: 0.0,
@@ -86,7 +86,8 @@ impl ContextMenu {
     }
 }
 
-fn opens_menu(kind: PointerEventKind) -> bool {
+/// Whether the pointer asks for a context menu: the secondary button went down.
+pub(crate) fn opens_menu(kind: PointerEventKind) -> bool {
     matches!(
         kind,
         PointerEventKind::Pressed {
@@ -115,7 +116,7 @@ fn show_custom_menu(
             let dismissed = Rc::clone(&dismissed);
             Overlay {
                 anchor: OverlayAnchor::Point(*position),
-                placement: PLACEMENT,
+                placement: AT_POINTER,
                 interaction: OverlayInteraction::Interactive {
                     on_dismiss: Box::new(move |runtime| dismissed(runtime)),
                 },

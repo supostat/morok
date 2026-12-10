@@ -9,7 +9,8 @@ use crate::menu_panel::MenuPanel;
 use crate::overlay_presence::show_overlay_while;
 use crate::view::{Mount, Overlay, OverlayAnchor, OverlayInteraction};
 
-const PLACEMENT: OverlayPlacement = OverlayPlacement {
+/// A menu opens under its anchor by the start edge.
+pub(crate) const UNDER_ANCHOR: OverlayPlacement = OverlayPlacement {
     side: OverlaySide::Below,
     alignment: OverlayAlignment::Start,
     gap: 4.0,
@@ -79,7 +80,10 @@ impl Menu {
                 let dismissed = Rc::clone(&dismissed);
                 Overlay {
                     anchor: OverlayAnchor::Element(anchor),
-                    placement: OverlayPlacement { alignment, ..PLACEMENT },
+                    placement: OverlayPlacement {
+                        alignment,
+                        ..UNDER_ANCHOR
+                    },
                     interaction: OverlayInteraction::Interactive {
                         on_dismiss: Box::new(move |runtime| dismissed(runtime)),
                     },

@@ -212,6 +212,60 @@ set in the font the catalog registers. Its rows take their height, their borders
 the letter spacing of the note from tokens, and `.track-row:focus-visible` in
 `crates/catalog/styles/pages.css` draws the ring inside the plate of the keyboard row.
 
+A `RowMenu` gives each row of a `RowList` a menu of its own. `RowMenu::new(open_row, commands)`
+takes a `Signal<Option<usize>>` of the row whose menu is open and `commands`, which builds the
+lines of the menu of a row each time the menu opens for it, so a slot that moved to another row
+opens the commands of the row it shows. The content of a slot makes its «…» the door of its row
+with `menu.door(mount, element, row)`, which hands back the builder of the element to name the
+door, and `RowList::row_menu(menu)` gives the list the menu.
+
+```rust
+use morok::components::view::Mount;
+use morok::components::{MenuItem, RowList, RowMenu};
+use morok::core::ElementId;
+use morok::reactive::{Memo, Signal};
+
+fn device_row(mount: &mut Mount<'_>, row: Memo<usize>, menu: &RowMenu) -> ElementId {
+    let name = mount.runtime().memo(move |runtime| format!("Device {}", runtime.get(row) + 1));
+    let name = mount.text(name).id();
+    let door = mount.text("…").id();
+    menu.door(mount, door, row).accessible_name("More");
+    mount.element().child(name).child(door).id()
+}
+
+fn devices(mount: &mut Mount<'_>, open_row: Signal<Option<usize>>) -> ElementId {
+    let menu = RowMenu::new(open_row, |_runtime, row| {
+        if row == 0 {
+            return Vec::new();
+        }
+        vec![
+            MenuItem::new("Stop").note("Syncing stops until the device starts it again."),
+            MenuItem::separator(),
+            MenuItem::new("Unlink").destructive(),
+        ]
+    });
+    let doors = menu.clone();
+    RowList::new(12, 44.0, move |mount, row| device_row(mount, row, &doors))
+        .row_menu(menu)
+        .label("Devices")
+        .mount(mount)
+}
+```
+
+- A row has a menu when `commands` gives it lines and its slot shows its door: named with
+  `door`, and not hidden by the stylesheet of the application for that row. A row without a menu
+  opens nothing by any way, and the signal goes back to `None`: the right button works only on
+  the rows that show a «…».
+- A press on the door opens the menu under it by its end edge, and a second press closes it.
+  The right button on a row opens the menu with its top left corner at the pointer. ⌃Return
+  opens the menu of the row the keyboard is on under its door, with its first line highlighted.
+- The application opens the menu by writing `Some(row)` to the signal, under the door of that
+  row, which is in view after a press or a key, and styles the row whose menu is open with
+  `class_when`. Choosing a command, a press outside the menu and Escape write `None`.
+- `commands` is asked when the menu is to open for a row, to learn whether the row has lines,
+  and again for the lines the menu shows. The door is a button for an assistive technology,
+  named as the application names it.
+
 ## The scaffolding of a window
 
 `scaffolding_page.rs`; the window of the catalog itself, `crates/catalog/src/catalog_window.rs`,

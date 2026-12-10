@@ -4,8 +4,8 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use morok_components::RowList;
 use morok_components::view::{ElementEvent, Mount};
+use morok_components::{MenuItem, RowList, RowMenu};
 use morok_core::accesskit::Role as AccessibleRole;
 use morok_core::{
     DisplayItem, ElementId, IconId, Key, KeyPhase, Modifiers, Point, PointerButton, PointerInputKind, Propagation,
@@ -47,7 +47,8 @@ fn file_row(mount: &mut Mount<'_>, index: Memo<usize>) -> ElementId {
 }
 
 /// A list of a hundred thousand files in a view 300 pixels wide, inside an element that hears
-/// the presses of Space the list lets through.
+/// the presses of Space the list lets through. The list has a menu for its rows, and no slot
+/// names a door for it.
 struct Files {
     stage: Stage,
     view: ElementId,
@@ -67,9 +68,12 @@ impl Files {
         let spaces_heard_around = Rc::new(Cell::new(0));
         let list_opened = Rc::clone(&opened);
         let spaces = Rc::clone(&spaces_heard_around);
+        let open_row = stage.runtime.signal(None);
         let around = stage.mount(move |mount| {
+            let menu = RowMenu::new(open_row, |_, _| vec![MenuItem::new("Show in Finder")]);
             let view = RowList::new(ROWS, ROW_HEIGHT, file_row)
                 .on_open(move |_, index| list_opened.borrow_mut().push(index))
+                .row_menu(menu)
                 .label("Files")
                 .mount(mount);
             mount

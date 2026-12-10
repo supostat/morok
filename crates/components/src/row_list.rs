@@ -10,6 +10,8 @@ use morok_core::{
 use morok_reactive::{Memo, Runtime, Signal};
 use morok_style::States;
 
+use crate::context_menu::opens_menu;
+use crate::row_menu::RowMenu;
 use crate::scroll_frame::ScrollFrame;
 use crate::view::{ElementEvent, Mount, Property, ScrollArea, Surfaces};
 use crate::virtual_rows::VirtualRows;
@@ -28,12 +30,16 @@ type OpenHandler = Rc<RefCell<dyn FnMut(&mut Runtime<Surfaces>, usize)>>;
 /// The row the keyboard is on carries `:focus-visible` while the list has the focus of the
 /// keyboard, so the stylesheet of the application draws the ring on its row. A press of the
 /// pointer gives the list the focus without the ring, and the next key brings the ring back.
+///
+/// A list with a [`row_menu`](Self::row_menu) opens the menu of a row by the right button and
+/// by ⌃Return, besides the door the content of its slot shows.
 pub struct RowList {
     count: Property<usize>,
     row_height: f32,
     row: Box<RowContent>,
     on_open: OpenHandler,
     label: Property<String>,
+    row_menu: Option<RowMenu>,
 }
 
 impl RowList {
@@ -54,6 +60,7 @@ impl RowList {
             row: Box::new(row),
             on_open: Rc::new(RefCell::new(|_: &mut Runtime<Surfaces>, _: usize| {})),
             label: Property::Fixed(String::new()),
+            row_menu: None,
         }
     }
 
@@ -72,6 +79,16 @@ impl RowList {
         self
     }
 
+    /// Gives the rows the menu of `menu`: the right button on a row opens the menu of that row
+    /// with its top left corner at the pointer, and ⌃Return opens the menu of the row the
+    /// keyboard is on under its door. The content of a slot names the door of its row with
+    /// [`RowMenu::door`].
+    #[must_use]
+    pub fn row_menu(mut self, menu: RowMenu) -> Self {
+        self.row_menu = Some(menu);
+        self
+    }
+
     /// Builds the list: a view whose content scrolls, with a row slot for each row in view.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let Self {
@@ -80,6 +97,7 @@ impl RowList {
             row,
             on_open,
             label,
+            row_menu,
         } = self;
         let runtime = mount.runtime();
         let count = runtime.memo(move |runtime| count.get(runtime));
@@ -92,7 +110,11 @@ impl RowList {
         let frame = ScrollFrame::mount(mount, rows);
         let list_states = mount.follow_states(frame.viewport);
         let view = VirtualRows::of_frame(mount, frame, row_height, 0.0);
+        if let Some(menu) = &row_menu {
+            menu.attach(mount, frame.view);
+        }
         let row_opener = Rc::clone(&on_open);
+        let slot_menu = row_menu.clone();
         view.fill(mount, rows, count.into(), move |mount, index| {
             let content = row(mount, index);
             let runtime = mount.runtime();
@@ -106,6 +128,7 @@ impl RowList {
                     && runtime.get(index) == runtime.get(keyboard_row)
             });
             let on_open = Rc::clone(&row_opener);
+            let row_menu = slot_menu.clone();
             mount
                 .build(content)
                 .state(States::FOCUS_VISIBLE, shows_ring)
@@ -113,6 +136,13 @@ impl RowList {
                 .accessible_item(item)
                 .accessible_actions(AccessibleActions::CLICK)
                 .on_event(move |runtime, event| {
+                    if let (ElementEvent::Pointer(pointer), Some(menu)) = (event, &row_menu)
+                        && opens_menu(pointer.kind)
+                    {
+                        let index = runtime.get(index);
+                        menu.open_at(runtime, index, pointer.position);
+                        return Propagation::Stop;
+                    }
                     let opens = match event {
                         ElementEvent::Pointer(pointer) => is_single_click(pointer.kind),
                         ElementEvent::Accessibility(AccessibilityAction::Click) => true,
@@ -135,6 +165,7 @@ impl RowList {
             keyboard_row,
             area: view.area,
             on_open,
+            row_menu,
         };
         mount
             .build(frame.viewport)
@@ -160,15 +191,25 @@ struct Travel {
     keyboard_row: Memo<usize>,
     area: Signal<ScrollArea>,
     on_open: OpenHandler,
+    row_menu: Option<RowMenu>,
 }
 
 impl Travel {
     fn key(&self, runtime: &mut Runtime<Surfaces>, key: &KeyEvent) -> Propagation {
         let count = runtime.get(self.count);
-        if key.phase != KeyPhase::Pressed || key.modifiers != Modifiers::NONE || count == 0 {
+        if key.phase != KeyPhase::Pressed || count == 0 {
             return Propagation::Continue;
         }
         let now = runtime.get(self.keyboard_row);
+        if let Some(menu) = &self.row_menu
+            && opens_row_menu(key)
+        {
+            menu.open_by_keyboard(runtime, now);
+            return Propagation::Stop;
+        }
+        if key.modifiers != Modifiers::NONE {
+            return Propagation::Continue;
+        }
         let last = count - 1;
         let moved_to = match key.key {
             Key::ArrowDown => (now + 1).min(last),
@@ -199,6 +240,11 @@ impl Travel {
         let whole_rows = (height / self.row_height).floor() as usize;
         whole_rows.saturating_sub(1).max(1)
     }
+}
+
+/// Whether the key is ⌃Return, which opens the menu of the row the keyboard is on.
+fn opens_row_menu(key: &KeyEvent) -> bool {
+    key.key == Key::Enter && key.modifiers == Modifiers::CONTROL && !key.is_repeat
 }
 
 /// Whether the primary button went down and up over the element once: the second click of a
