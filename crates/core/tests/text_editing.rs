@@ -14,16 +14,17 @@ use morok_core::{
     PointerButton, PointerInput, PointerInputKind, Rect, Role, TextSelection,
 };
 use morok_style::Color;
-use support::{CHARACTER_WIDTH, InputLog, LINE_HEIGHT, Scene};
+use support::{CHARACTER_WIDTH, InputLog, LINE_HEIGHT, Scene, lines_of_text};
 
-/// A field ten characters wide, an area ten characters wide and two lines high, and an area
-/// that is as high as its lines.
+/// A field ten characters wide, an area ten characters wide and two lines high, an area that is
+/// as high as its lines, and a box whose words may break anywhere.
 const RULES: &str = ".field { width: 100px; color: var(--color-text); caret-color: var(--color-accent); }\n\
     .field::placeholder { color: var(--color-text-3); }\n\
     .field::selection { background-color: var(--color-selection); }\n\
     .area { width: 100px; height: 40px; }\n\
     .leading { width: 100px; line-height: var(--text-leading); }\n\
-    .growing { width: 100px; }";
+    .growing { width: 100px; }\n\
+    .breaking { width: 100px; overflow-wrap: anywhere; }";
 
 const SHIFT: Modifiers = Modifiers::SHIFT;
 const OPTION: Modifiers = Modifiers::OPTION;
@@ -204,6 +205,11 @@ impl Editing {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The characters of the lines the display list draws.
+    fn lines(&self) -> Vec<String> {
+        lines_of_text(&self.scene)
     }
 
     fn pointer(&mut self, kind: PointerInputKind, x: f32, y: f32, modifiers: Modifiers) {
@@ -745,6 +751,60 @@ fn the_lines_of_an_area_wrap_at_the_width_of_its_box() {
         editing.scene.border_box(editing.input).height.to_bits(),
         (3.0 * LINE_HEIGHT).to_bits()
     );
+}
+
+#[test]
+fn an_area_whose_words_break_anywhere_grows_by_the_lines_of_a_long_word() {
+    let mut editing = Editing::of(Role::TextArea, "breaking", "abcdefghij");
+    assert_eq!(editing.lines(), ["abcdefghij"]);
+
+    editing.type_text("klmno");
+
+    assert_eq!(editing.lines(), ["abcdefghij", "klmno"]);
+    assert_eq!(editing.shown_caret(), caret_at(5, 1));
+    assert_eq!(
+        editing.scene.border_box(editing.input).height.to_bits(),
+        (2.0 * LINE_HEIGHT).to_bits()
+    );
+}
+
+#[test]
+fn a_caret_stands_on_both_sides_of_a_break_inside_a_word() {
+    let mut editing = Editing::of(Role::TextArea, "breaking", "abcdefghijklmno");
+    editing.put_caret(2);
+
+    editing.key(Key::ArrowRight, COMMAND);
+    assert_eq!(editing.caret(), 10);
+    assert_eq!(
+        editing.shown_caret(),
+        Rect::new(99.0, 0.0, 1.0, LINE_HEIGHT),
+        "the end of the line the caret was on"
+    );
+
+    editing.put_caret(12);
+    editing.put_caret(10);
+    assert_eq!(editing.shown_caret(), caret_at(0, 1), "the start of the next line");
+    editing.key(Key::Backspace, NONE);
+    assert_eq!(editing.text(), "abcdefghiklmno", "the break is no character to delete");
+    assert_eq!(editing.lines(), ["abcdefghik", "lmno"]);
+}
+
+#[test]
+fn the_placeholder_of_an_area_breaks_as_its_text_does() {
+    let mut editing = Editing::of(Role::TextArea, "breaking", "");
+    editing.scene.add_classes(editing.input, &["area"]);
+    editing.scene.tree.set_placeholder(editing.input, "abcdefghijklmno");
+    editing.scene.frame();
+
+    assert_eq!(editing.lines(), ["abcdefghij", "klmno"]);
+}
+
+#[test]
+fn a_field_of_one_line_scrolls_a_long_word_though_words_may_break() {
+    let editing = Editing::of(Role::TextInput, "breaking", "0123456789abcdefghij");
+
+    assert_eq!(editing.lines(), ["0123456789abcdefghij"]);
+    assert_eq!(editing.scroll(), (101.0, 0.0));
 }
 
 #[test]

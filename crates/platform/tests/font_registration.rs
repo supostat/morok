@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use morok_core::{FontRequest, TextRequest, TextShaper, WidthConstraint};
 use morok_platform::{CoreTextShaper, FontError, register_font_file, resolved_family};
-use morok_style::{FontStyle, FontVariantNumeric, FontWeight};
+use morok_style::{FontStyle, FontVariantNumeric, FontWeight, OverflowWrap};
 
 const FAMILY: &str = "Golos Text";
 static GOLOS_TEXT: [Cow<'static, str>; 1] = [Cow::Borrowed(FAMILY)];
@@ -30,6 +30,7 @@ fn width_of(font: FontRequest<'_>) -> f32 {
             text: "Golos Text sets every weight",
             font,
             letter_spacing: 0.0,
+            overflow_wrap: OverflowWrap::Normal,
             width: WidthConstraint::MaxContent,
         })
         .width

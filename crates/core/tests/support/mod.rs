@@ -1,19 +1,20 @@
 #![allow(dead_code)]
 
 use std::cell::Cell;
+use std::mem;
 use std::ops::Range;
 use std::time::Duration;
 
 use morok_core::{
-    AccessibilityAction, CaretLine, CaretLines, CaretStop, DragEvent, DragEventKind, DragOutcome, DragStart, ElementId,
-    ElementTree, FontId, FontMetrics, FontRequest, FrameOutcome, FrameStage, ImageId, ImageStatus, ImageStatuses,
-    InputHandler, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, Payload, Point, PointerButton, PointerEvent,
-    PointerEventKind, PointerInput, PointerInputKind, Propagation, Rect, Role, ShapedGlyph, ShapedLine, ShapedRun,
-    ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved, VideoId,
-    VideoStatus, VideoStatuses, WidthConstraint,
+    AccessibilityAction, CaretLine, CaretLines, CaretStop, DisplayItem, DragEvent, DragEventKind, DragOutcome,
+    DragStart, ElementId, ElementTree, FontId, FontMetrics, FontRequest, FrameOutcome, FrameStage, ImageId,
+    ImageStatus, ImageStatuses, InputHandler, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, Payload, Point,
+    PointerButton, PointerEvent, PointerEventKind, PointerInput, PointerInputKind, Propagation, Rect, Role,
+    ShapedGlyph, ShapedLine, ShapedRun, ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest,
+    TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses, WidthConstraint,
 };
 use morok_css::{CompiledTokens, SourceFile, TokenId, compile_stylesheets, compile_tokens};
-use morok_style::{Class, Color, FontStyle, FontVariantNumeric, FontWeight, StyleSheet, Theme};
+use morok_style::{Class, Color, FontStyle, FontVariantNumeric, FontWeight, OverflowWrap, StyleSheet, Theme};
 
 pub(crate) const BASE_TOKENS_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/system/tokens.css");
 pub(crate) const VIEWPORT: Size = Size {
@@ -44,8 +45,9 @@ pub(crate) struct RequestedFont {
 }
 
 /// Sets text as a monospace font would: every character as wide as the next, a line break
-/// between words where a line is full and at every line break of the text. The glyph of a
-/// character is its code. It remembers what it was asked.
+/// between words where a line is full and at every line break of the text, and inside a word
+/// wider than its line when the text may break anywhere. The glyph of a character is its code.
+/// It remembers what it was asked.
 #[derive(Debug, Default)]
 pub(crate) struct MonospaceShaper {
     pub(crate) measured_texts: Vec<String>,
@@ -58,11 +60,29 @@ impl MonospaceShaper {
         request.font.size * ADVANCE_PER_FONT_SIZE + request.letter_spacing
     }
 
+    /// How many characters a line takes of a word it cannot hold whole.
+    fn characters_of_a_broken_word(request: &TextRequest<'_>) -> usize {
+        match (request.overflow_wrap, request.width) {
+            (OverflowWrap::Normal, _) | (_, WidthConstraint::MaxContent) => usize::MAX,
+            (OverflowWrap::Anywhere, WidthConstraint::MinContent) => 1,
+            (OverflowWrap::Anywhere, WidthConstraint::Definite(width)) => {
+                ((width / Self::advance(request)) as usize).max(1)
+            }
+        }
+    }
+
     /// The lines of the text as ranges of characters, white space at the end of a wrapped
     /// line left out.
     fn lines(request: &TextRequest<'_>) -> Vec<String> {
         let advance = Self::advance(request);
+        let broken_length = Self::characters_of_a_broken_word(request);
         let mut lines = Vec::new();
+        let break_word = |line: &mut String, lines: &mut Vec<String>| {
+            while let Some((end, _)) = line.char_indices().nth(broken_length) {
+                let rest = line.split_off(end);
+                lines.push(mem::replace(line, rest));
+            }
+        };
         for paragraph in request.text.split('\n') {
             if request.text.is_empty() {
                 break;
@@ -74,11 +94,13 @@ impl MonospaceShaper {
             };
             let mut words = paragraph.split(' ');
             let mut line = words.next().unwrap_or_default().to_owned();
+            break_word(&mut line, &mut lines);
             for word in words {
                 let extended = format!("{line} {word}");
                 if !line.trim_end().is_empty() && !fits(extended.trim_end().chars().count()) {
                     lines.push(line.trim_end().to_owned());
                     word.clone_into(&mut line);
+                    break_word(&mut line, &mut lines);
                 } else {
                     line = extended;
                 }
@@ -93,6 +115,7 @@ impl MonospaceShaper {
     /// line ends with stay on it, and a text that ends with a line break has no line after it.
     fn editable_lines(request: &TextRequest<'_>) -> Vec<Range<usize>> {
         let advance = Self::advance(request);
+        let broken_length = Self::characters_of_a_broken_word(request);
         let fits = |characters: usize| match request.width {
             WidthConstraint::MaxContent => true,
             WidthConstraint::MinContent => false,
@@ -110,6 +133,14 @@ impl MonospaceShaper {
                     line_start = word_start;
                 }
                 word_start += word.len();
+                while let Some((length, _)) = request.text[line_start..word_start]
+                    .trim_end()
+                    .char_indices()
+                    .nth(broken_length)
+                {
+                    lines.push(line_start..line_start + length);
+                    line_start += length;
+                }
             }
             lines.push(line_start..paragraph_start + paragraph.len());
             paragraph_start += paragraph.len();
@@ -585,4 +616,38 @@ impl InputHandler for InputLog {
     fn drag_ended(&mut self, source: ElementId, outcome: DragOutcome) {
         self.ended_drags.push((source, outcome));
     }
+}
+
+/// The glyph runs of the display list: where each starts, the characters its glyphs stand
+/// for and their positions along the line.
+pub(crate) fn glyph_runs(scene: &Scene) -> Vec<(Point, String, Vec<f32>)> {
+    let display_list = scene.tree.display_list();
+    display_list
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::GlyphRun { origin, glyphs, .. } => {
+                let glyphs: &[ShapedGlyph] = display_list.glyphs(*glyphs);
+                Some((
+                    *origin,
+                    glyphs
+                        .iter()
+                        .map(|glyph| {
+                            char::from_u32(u32::from(glyph.glyph)).expect("a glyph of the test font is a character")
+                        })
+                        .collect(),
+                    glyphs.iter().map(|glyph| glyph.x).collect(),
+                ))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// The characters of every glyph run of the display list: a line of text is one run.
+pub(crate) fn lines_of_text(scene: &Scene) -> Vec<String> {
+    glyph_runs(scene)
+        .into_iter()
+        .map(|(_, characters, _)| characters)
+        .collect()
 }

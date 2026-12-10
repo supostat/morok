@@ -1,3 +1,5 @@
+use morok_style::OverflowWrap;
+
 use crate::text::font_request::FontRequest;
 use crate::text::width_constraint::WidthConstraint;
 
@@ -10,5 +12,7 @@ pub struct TextRequest<'a> {
     pub font: FontRequest<'a>,
     /// The space added after every character, in CSS pixels.
     pub letter_spacing: f32,
+    /// Where a line breaks under a constraint no ordinary place to break fits.
+    pub overflow_wrap: OverflowWrap,
     pub width: WidthConstraint,
 }

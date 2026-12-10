@@ -8,10 +8,10 @@ use morok_style::{
     FlexWrap, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Gradient, GradientDirection,
     GridAutoFlow, GridLine, ItemAlignment, IterationCount, Keyframe, Keyframes, KeyframesRule, Leading, Length,
     LengthPercentage, LengthPercentageAuto, LetterSpacing, LineHeight, LineStyle, LinearGradient, Milliseconds,
-    ObjectFit, Opacity, OpacityValue, Overflow, Pixels, Position, RadialExtent, RadialGradient, RadialShape,
-    RepeatCount, Selector, SelfAlignment, Shadow, ShadowLayer, Side, States, StepPosition, StyleRule, StyleSheet,
-    TextAlign, TextDecoration, TextOverflow, Theme, TimeValue, Token, TokenTerm, TrackBreadth, TrackListItem,
-    TrackSize, Tracking, TransformFunction, WhiteSpace,
+    ObjectFit, Opacity, OpacityValue, Overflow, OverflowWrap, Pixels, Position, RadialExtent, RadialGradient,
+    RadialShape, RepeatCount, Selector, SelfAlignment, Shadow, ShadowLayer, Side, States, StepPosition, StyleRule,
+    StyleSheet, TextAlign, TextDecoration, TextOverflow, Theme, TimeValue, Token, TokenTerm, TrackBreadth,
+    TrackListItem, TrackSize, Tracking, TransformFunction, WhiteSpace,
 };
 use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{format_ident, quote};
@@ -81,6 +81,7 @@ unit_enum_literals!(
     LineStyle,
     ObjectFit,
     Overflow,
+    OverflowWrap,
     Position,
     RadialExtent,
     RadialShape,
@@ -753,6 +754,7 @@ impl SchemaLiteral for Declaration {
             Self::TextDecoration(decoration) => one(decoration),
             Self::TextOverflow(overflow) => one(overflow),
             Self::WhiteSpace(white_space) => one(white_space),
+            Self::OverflowWrap(wrap) => one(wrap),
             Self::FontVariantNumeric(variant) => one(variant),
             Self::Opacity(opacity) => one(opacity),
             Self::Transform(functions) => one(functions),

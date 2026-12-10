@@ -1,9 +1,9 @@
 mod support;
 
-use morok_core::{DisplayItem, ElementId, LineBox, Point, Rect, Role, ShapedGlyph, Size};
+use morok_core::{DisplayItem, ElementId, LineBox, Point, Rect, Role, Size};
 use morok_css::SourceFile;
 use morok_style::{Color, FontStyle, FontVariantNumeric, FontWeight};
-use support::{ELLIPSIS, RequestedFont, Scene};
+use support::{ELLIPSIS, RequestedFont, Scene, glyph_runs, lines_of_text};
 
 /// A font size of 20 pixels makes a character of the test font 12.5 pixels wide, with 18.75
 /// pixels above the baseline and 6.25 below it. A surface of scale 1 rounds them to 19 and 6:
@@ -47,39 +47,6 @@ fn line(x: f32, y: f32, width: f32, height: f32, baseline: f32) -> LineBox {
         rect: Rect::new(x, y, width, height),
         baseline,
     }
-}
-
-/// The glyph runs of the display list: where each starts, the characters its glyphs stand
-/// for and their positions along the line.
-fn glyph_runs(scene: &Scene) -> Vec<(Point, String, Vec<f32>)> {
-    let display_list = scene.tree.display_list();
-    display_list
-        .items()
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::GlyphRun { origin, glyphs, .. } => {
-                let glyphs: &[ShapedGlyph] = display_list.glyphs(*glyphs);
-                Some((
-                    *origin,
-                    glyphs
-                        .iter()
-                        .map(|glyph| {
-                            char::from_u32(u32::from(glyph.glyph)).expect("a glyph of the test font is a character")
-                        })
-                        .collect(),
-                    glyphs.iter().map(|glyph| glyph.x).collect(),
-                ))
-            }
-            _ => None,
-        })
-        .collect()
-}
-
-fn lines_of_text(scene: &Scene) -> Vec<String> {
-    glyph_runs(scene)
-        .into_iter()
-        .map(|(_, characters, _)| characters)
-        .collect()
 }
 
 /// What each text item of the display list is, in paint order.

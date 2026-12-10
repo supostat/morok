@@ -41,6 +41,7 @@ use crate::text::font_variant_numeric::FontVariantNumeric;
 use crate::text::font_weight_value::FontWeightValue;
 use crate::text::letter_spacing::LetterSpacing;
 use crate::text::line_height::LineHeight;
+use crate::text::overflow_wrap::OverflowWrap;
 use crate::text::text_align::TextAlign;
 use crate::text::text_decoration::TextDecoration;
 use crate::text::text_overflow::TextOverflow;
@@ -113,6 +114,7 @@ pub enum Declaration {
     TextDecoration(TextDecoration),
     TextOverflow(TextOverflow),
     WhiteSpace(WhiteSpace),
+    OverflowWrap(OverflowWrap),
     FontVariantNumeric(FontVariantNumeric),
     /// From `0.0`, invisible, to `1.0`, opaque; the element and its content fade as a group.
     Opacity(OpacityValue),

@@ -265,6 +265,7 @@ impl<'a> StyleResolver<'a> {
             | Declaration::TextDecoration(_)
             | Declaration::TextOverflow(_)
             | Declaration::WhiteSpace(_)
+            | Declaration::OverflowWrap(_)
             | Declaration::FontVariantNumeric(_) => self.apply_text(text, declaration),
             Declaration::Opacity(_)
             | Declaration::Transform(_)
@@ -359,6 +360,7 @@ impl<'a> StyleResolver<'a> {
             Declaration::TextDecoration(decoration) => text.text_decoration = *decoration,
             Declaration::TextOverflow(overflow) => text.text_overflow = *overflow,
             Declaration::WhiteSpace(white_space) => text.white_space = *white_space,
+            Declaration::OverflowWrap(wrap) => text.overflow_wrap = *wrap,
             Declaration::FontVariantNumeric(numeric) => text.font_variant_numeric = *numeric,
             _ => unreachable!("only the text properties are applied here"),
         }

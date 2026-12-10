@@ -1,0 +1,181 @@
+[[light]]
+node = "#0 root"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 344.0
+
+[[light]]
+node = "#1 .stage"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 327.28125
+
+[[light]]
+node = "#2 .lines"
+x = 16.0
+y = 16.0
+width = 232.0
+height = 295.28125
+
+[[light]]
+node = "#3 .column.anywhere"
+x = 16.0
+y = 16.0
+width = 200.0
+height = 91.375
+
+[[light]]
+node = "#4 text"
+x = 24.0
+y = 24.0
+width = 184.0
+height = 75.375
+
+[[light]]
+node = "#5 .column.anywhere"
+x = 16.0
+y = 115.375
+width = 200.0
+height = 72.53125
+
+[[light]]
+node = "#6 text"
+x = 24.0
+y = 123.375
+width = 184.0
+height = 56.53125
+
+[[light]]
+node = "#7 .column.fitted"
+x = 16.0
+y = 195.90625
+width = 200.0
+height = 72.53125
+
+[[light]]
+node = "#8 .shrinking"
+x = 24.0
+y = 203.90625
+width = 184.0
+height = 56.53125
+
+[[light]]
+node = "#9 .muted"
+x = 24.0
+y = 203.90625
+width = 49.492188
+height = 18.84375
+
+[[light]]
+node = "#10 .anywhere"
+x = 81.49219
+y = 203.90625
+width = 126.50781
+height = 56.53125
+
+[[light]]
+node = "#11 .column.truncated.anywhere"
+x = 16.0
+y = 276.4375
+width = 200.0
+height = 34.84375
+
+[[light]]
+node = "#12 text"
+x = 24.0
+y = 284.4375
+width = 184.0
+height = 18.84375
+
+[[dark]]
+node = "#0 root"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 344.0
+
+[[dark]]
+node = "#1 .stage"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 327.28125
+
+[[dark]]
+node = "#2 .lines"
+x = 16.0
+y = 16.0
+width = 232.0
+height = 295.28125
+
+[[dark]]
+node = "#3 .column.anywhere"
+x = 16.0
+y = 16.0
+width = 200.0
+height = 91.375
+
+[[dark]]
+node = "#4 text"
+x = 24.0
+y = 24.0
+width = 184.0
+height = 75.375
+
+[[dark]]
+node = "#5 .column.anywhere"
+x = 16.0
+y = 115.375
+width = 200.0
+height = 72.53125
+
+[[dark]]
+node = "#6 text"
+x = 24.0
+y = 123.375
+width = 184.0
+height = 56.53125
+
+[[dark]]
+node = "#7 .column.fitted"
+x = 16.0
+y = 195.90625
+width = 200.0
+height = 72.53125
+
+[[dark]]
+node = "#8 .shrinking"
+x = 24.0
+y = 203.90625
+width = 184.0
+height = 56.53125
+
+[[dark]]
+node = "#9 .muted"
+x = 24.0
+y = 203.90625
+width = 49.492188
+height = 18.84375
+
+[[dark]]
+node = "#10 .anywhere"
+x = 81.49219
+y = 203.90625
+width = 126.50781
+height = 56.53125
+
+[[dark]]
+node = "#11 .column.truncated.anywhere"
+x = 16.0
+y = 276.4375
+width = 200.0
+height = 34.84375
+
+[[dark]]
+node = "#12 text"
+x = 24.0
+y = 284.4375
+width = 184.0
+height = 18.84375

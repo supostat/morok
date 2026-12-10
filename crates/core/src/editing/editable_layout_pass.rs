@@ -53,6 +53,7 @@ pub(crate) fn lay_out(element: &mut Element, theme: &Theme, text_shaper: &mut dy
             text,
             font,
             letter_spacing: style.letter_spacing,
+            overflow_wrap: style.overflow_wrap,
             width,
         },
         &mut layout.shaped,
@@ -76,6 +77,7 @@ pub(crate) fn lay_out(element: &mut Element, theme: &Theme, text_shaper: &mut dy
             text: &editable.placeholder,
             font,
             letter_spacing: style.letter_spacing,
+            overflow_wrap: style.overflow_wrap,
             width,
         };
         text_shaper.shape(&placeholder, None, &mut layout.placeholder);

@@ -1,8 +1,10 @@
 use std::borrow::Cow;
 
-use morok_core::{FontRequest, ShapedGlyph, ShapedText, TextExtent, TextRequest, TextShaper, WidthConstraint};
+use morok_core::{
+    CaretLines, FontRequest, ShapedGlyph, ShapedText, TextExtent, TextRequest, TextShaper, WidthConstraint,
+};
 use morok_platform::CoreTextShaper;
-use morok_style::{FontStyle, FontVariantNumeric, FontWeight};
+use morok_style::{FontStyle, FontVariantNumeric, FontWeight, OverflowWrap};
 
 static SYSTEM: [Cow<'static, str>; 1] = [Cow::Borrowed("system-ui")];
 static SYSTEM_MONOSPACE: [Cow<'static, str>; 1] = [Cow::Borrowed("ui-monospace")];
@@ -31,8 +33,35 @@ fn request<'a>(text: &'a str, font: FontRequest<'a>, width: WidthConstraint) -> 
         text,
         font,
         letter_spacing: 0.0,
+        overflow_wrap: OverflowWrap::Normal,
         width,
     }
+}
+
+/// The same question about a text in the font of the system that may break anywhere.
+fn breaking(text: &str, width: WidthConstraint) -> TextRequest<'_> {
+    TextRequest {
+        overflow_wrap: OverflowWrap::Anywhere,
+        ..request(text, system_font(), width)
+    }
+}
+
+/// The parts of a text that may break anywhere its lines hold at a width, after checking that
+/// measuring it finds the same lines.
+fn broken_lines<'a>(shaper: &mut CoreTextShaper, text: &'a str, width: f32) -> Vec<&'a str> {
+    let request = breaking(text, WidthConstraint::Definite(width));
+    let mut typeset = ShapedText::default();
+    let mut carets = CaretLines::default();
+    shaper.shape_editable(&request, &mut typeset, &mut carets);
+    let extent = shaper.measure(&request);
+    assert_eq!(extent.line_count, typeset.lines.len(), "the measured lines of {text:?}");
+    let widest = typeset.lines.iter().map(|line| line.width).fold(0.0, f32::max);
+    assert_close(extent.width, widest, 0.01, "the measured width");
+    carets
+        .lines
+        .iter()
+        .map(|line| &text[line.text.start as usize..line.text.end as usize])
+        .collect()
 }
 
 fn width_of(shaper: &mut CoreTextShaper, text: &str, font: FontRequest<'_>) -> f32 {
@@ -141,6 +170,115 @@ fn a_word_wider_than_the_constraint_stays_whole() {
 
     assert_eq!(extent.line_count, 1);
     assert_close(extent.width, one_line, 0.01, "the overflowing word");
+}
+
+#[test]
+fn a_word_that_may_break_anywhere_fills_every_line_it_takes() {
+    let mut shaper = CoreTextShaper::new();
+    let word = "Supercalifragilisticexpialidocious";
+    let width = 60.0;
+
+    let lines = broken_lines(&mut shaper, word, width);
+
+    assert!(lines.len() >= 3, "{lines:?}");
+    assert_eq!(lines.concat(), word);
+    for pair in lines.windows(2) {
+        let next_character = pair[1].chars().next().expect("a line holds characters");
+        let with_next = format!("{}{next_character}", pair[0]);
+        assert!(width_of(&mut shaper, pair[0], system_font()) <= width + 0.5, "{pair:?}");
+        assert!(
+            width_of(&mut shaper, &with_next, system_font()) > width - 0.5,
+            "{pair:?}"
+        );
+    }
+}
+
+#[test]
+fn an_ordinary_place_to_break_comes_before_a_break_inside_a_word() {
+    let mut shaper = CoreTextShaper::new();
+    let width = width_of(&mut shaper, "uninterrupted", system_font());
+
+    assert_eq!(
+        broken_lines(&mut shaper, "An uninterrupted line", width),
+        ["An ", "uninterrupted ", "line"],
+        "a word that fills a line of its own stays whole, and the space behind it stays with it"
+    );
+    assert_eq!(
+        broken_lines(&mut shaper, "An uninterruptedly it is", width),
+        ["An ", "uninterrupted", "ly it is"],
+        "a wider word breaks on a line of its own, and what follows shares the line it ends on"
+    );
+}
+
+#[test]
+fn white_space_behind_a_full_line_starts_no_line() {
+    let mut shaper = CoreTextShaper::new();
+    let width = width_of(&mut shaper, "mmmm", system_font());
+
+    assert_eq!(broken_lines(&mut shaper, "mmmm    mm", width), ["mmmm    ", "mm"]);
+    assert_eq!(broken_lines(&mut shaper, "mmmmmmmm mm", width), ["mmmm", "mmmm ", "mm"]);
+    assert_eq!(
+        broken_lines(&mut shaper, "mmmmmm\n\nm", width),
+        ["mmmm", "mm\n", "\n", "m"]
+    );
+}
+
+#[test]
+fn a_break_anywhere_never_splits_a_grapheme_cluster() {
+    let mut shaper = CoreTextShaper::new();
+    let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}";
+    let accented = "e\u{301}";
+    let flag = "\u{1F1EB}\u{1F1F7}";
+    let thai_syllable_core_text_would_split = "\u{0E01}\u{0E33}";
+
+    for cluster in [family, accented, flag, thai_syllable_core_text_would_split] {
+        let text = cluster.repeat(6);
+        let cluster_width = width_of(&mut shaper, cluster, system_font());
+        for share in [0.1, 0.5, 1.0, 1.5, 2.5, 3.9] {
+            let lines = broken_lines(&mut shaper, &text, cluster_width * share);
+            assert_eq!(lines.concat(), text);
+            assert!(
+                lines.iter().all(|line| line.len() % cluster.len() == 0),
+                "{cluster:?} at {share} of its width: {lines:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_line_takes_one_character_however_narrow_it_is() {
+    let mut shaper = CoreTextShaper::new();
+
+    for width in [0.0, 1.0] {
+        assert_eq!(
+            broken_lines(&mut shaper, "wide it", width),
+            ["w", "i", "d", "e ", "i", "t"]
+        );
+    }
+}
+
+#[test]
+fn a_text_that_may_break_anywhere_is_as_narrow_as_its_widest_character() {
+    let mut shaper = CoreTextShaper::new();
+    let widest = width_of(&mut shaper, "m", system_font());
+
+    let extent = shaper.measure(&breaking("lime it\n\nl", WidthConstraint::MinContent));
+
+    assert_close(extent.width, widest, 0.5, "the widest character");
+    assert_eq!(extent.line_count, 8, "six letters, an empty line and a letter");
+}
+
+#[test]
+fn a_text_on_one_line_never_breaks_inside_a_word() {
+    let mut shaper = CoreTextShaper::new();
+    let word = "Supercalifragilistic";
+
+    let extent = shaper.measure(&breaking(word, WidthConstraint::MaxContent));
+
+    assert_eq!(
+        extent,
+        shaper.measure(&request(word, system_font(), WidthConstraint::MaxContent))
+    );
 }
 
 #[test]
@@ -453,4 +591,7 @@ fn a_measurement_is_remembered_by_string_style_and_width() {
         ..request(PANGRAM, system_font(), WidthConstraint::Definite(200.0))
     });
     assert_eq!(shaper.cached_measurements(), 5);
+
+    shaper.measure(&breaking(PANGRAM, WidthConstraint::Definite(200.0)));
+    assert_eq!(shaper.cached_measurements(), 6);
 }

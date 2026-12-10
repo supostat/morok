@@ -125,6 +125,7 @@ A rule declares these properties; the compiler refuses any other.
 - `text-decoration` takes `none`, `underline` or `line-through`
 - `text-overflow` takes `clip` or `ellipsis`
 - `white-space` takes `normal`, `nowrap`, `pre` or `pre-wrap`
+- `overflow-wrap` takes `normal` or `anywhere`
 - `font-variant-numeric` takes `normal` or `tabular-nums`
 
 ### Effects

@@ -96,6 +96,7 @@ impl TextLayoutPass<'_> {
             text: processed(&element.text, style.white_space, self.processed_text),
             font,
             letter_spacing: style.letter_spacing,
+            overflow_wrap: style.overflow_wrap,
             width: if style.white_space.wraps() {
                 WidthConstraint::Definite(content_width)
             } else {

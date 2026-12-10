@@ -10,7 +10,10 @@ use crate::text::text_request::TextRequest;
 /// has it.
 ///
 /// Both questions break lines the same way: a line exactly as wide as the constraint fits,
-/// and the width of a line leaves out the white space the line ends with.
+/// and the width of a line leaves out the white space the line ends with. A line breaks at an
+/// ordinary place whenever one fits. Where none does, a word that must stay whole overflows,
+/// and one that may break anywhere breaks behind the last character that fits, at least one to
+/// a line; a character is a grapheme cluster, so a caret can stand at every break.
 pub trait TextShaper {
     /// The metrics of the first font of the request that the system has.
     fn font_metrics(&mut self, font: &FontRequest<'_>) -> FontMetrics;

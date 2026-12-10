@@ -108,6 +108,7 @@ pub use text::font_variant_numeric::FontVariantNumeric;
 pub use text::font_weight_value::FontWeightValue;
 pub use text::letter_spacing::LetterSpacing;
 pub use text::line_height::LineHeight;
+pub use text::overflow_wrap::OverflowWrap;
 pub use text::text_align::TextAlign;
 pub use text::text_decoration::TextDecoration;
 pub use text::text_overflow::TextOverflow;

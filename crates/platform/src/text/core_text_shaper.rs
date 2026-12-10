@@ -117,17 +117,11 @@ impl TextShaper for CoreTextShaper {
             return TextExtent::default();
         }
         let (font_id, font) = resolved(&request.font);
-        let key = MeasureKey::new(font_id, request.letter_spacing, request.width);
+        let key = MeasureKey::new(font_id, request);
         if let Some(extent) = self.measurements.get(key, request.text) {
             return extent;
         }
-        let typeset = TypesetText::new(
-            request.text,
-            &font,
-            request.letter_spacing,
-            request.width,
-            &mut self.typeset_scratch,
-        );
+        let typeset = TypesetText::new(request, &font, &mut self.typeset_scratch);
         let extent = if request.width == WidthConstraint::MinContent {
             typeset.unbreakable_extent()
         } else {
@@ -149,13 +143,7 @@ impl TextShaper for CoreTextShaper {
         }
         let (_, font) = resolved(&request.font);
         let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(
-            request.text,
-            &font,
-            request.letter_spacing,
-            request.width,
-            &mut typeset_scratch,
-        );
+        let typeset = TypesetText::new(request, &font, &mut typeset_scratch);
         typeset.for_each_line(|line| {
             let cut = ellipsis_width
                 .filter(|width| line_width(line) > width + FIT_TOLERANCE)
@@ -183,13 +171,7 @@ impl TextShaper for CoreTextShaper {
         }
         let (_, font) = resolved(&request.font);
         let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(
-            request.text,
-            &font,
-            request.letter_spacing,
-            request.width,
-            &mut typeset_scratch,
-        );
+        let typeset = TypesetText::new(request, &font, &mut typeset_scratch);
         let mut line_start = 0;
         typeset.for_each_line(|line| {
             // SAFETY: the line is valid.

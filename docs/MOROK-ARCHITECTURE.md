@@ -211,7 +211,7 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
 - Shaping, line breaking, bidi, fallback fonts — Core Text (the same engine Safari uses on the Mac).
 - Glyph atlas: lazily filled, keyed by (font, glyph, size, screen scale, subpixel phase).
 - CSS metrics are reproduced exactly: `line-height`, baseline position, `letter-spacing`, OpenType
-  features, `text-decoration`, `text-overflow: ellipsis`, `white-space`.
+  features, `text-decoration`, `text-overflow: ellipsis`, `white-space`, `overflow-wrap`.
 - Input: `NSTextInputClient` — marked text (IME), selection, dictation; undo/redo, clipboard.
 
 ## 10. Windows and the AppKit boundary

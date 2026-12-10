@@ -1,7 +1,7 @@
 use cssparser::{Parser, Token};
 use morok_style::{
     ColorValue, Declaration, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Length, LetterSpacing,
-    LineHeight, Pixels, TextAlign, TextDecoration, TextOverflow, WhiteSpace,
+    LineHeight, OverflowWrap, Pixels, TextAlign, TextDecoration, TextOverflow, WhiteSpace,
 };
 use std::borrow::Cow;
 
@@ -39,6 +39,8 @@ const WHITE_SPACES: [(&str, WhiteSpace); 4] = [
     ("pre", WhiteSpace::Pre),
     ("pre-wrap", WhiteSpace::PreWrap),
 ];
+const OVERFLOW_WRAPS: [(&str, OverflowWrap); 2] =
+    [("normal", OverflowWrap::Normal), ("anywhere", OverflowWrap::Anywhere)];
 const NUMERIC_VARIANTS: [(&str, FontVariantNumeric); 2] = [
     ("normal", FontVariantNumeric::Normal),
     ("tabular-nums", FontVariantNumeric::TabularNums),
@@ -99,6 +101,11 @@ pub(crate) const PROPERTIES: &[Property] = &[
         name: "white-space",
         expectation: "`normal`, `nowrap`, `pre` or `pre-wrap`",
         parse: |_, input| Ok(vec![Declaration::WhiteSpace(keyword(input, &WHITE_SPACES)?)]),
+    },
+    Property {
+        name: "overflow-wrap",
+        expectation: "`normal` or `anywhere`",
+        parse: |_, input| Ok(vec![Declaration::OverflowWrap(keyword(input, &OVERFLOW_WRAPS)?)]),
     },
     Property {
         name: "font-variant-numeric",

@@ -16,6 +16,9 @@ const STYLESHEET: &str = include_str!("../../suites/primitives.css");
 const PANGRAM: &str = "The quick brown fox jumps over the lazy dog";
 const PARAGRAPH: &str = "Morok draws every glyph itself, so each line has to break where a browser breaks it.";
 
+/// An address with places to break and stretches without one.
+const ADDRESS: &str = "arhiv-dvorovogo-orkestra-i-semejnyh-zapisej.domashnij-larets.example.org:8443";
+
 /// The primitives every component is made of: boxes, flex and grid layouts, and text.
 pub(crate) fn suite() -> Suite {
     Suite {
@@ -35,6 +38,7 @@ pub(crate) fn suite() -> Suite {
             case("text-leading", 264.0, 316.0, text_leading),
             case("text-letter-spacing", 420.0, 168.0, text_letter_spacing),
             case("text-wrapping", 264.0, 464.0, text_wrapping),
+            case("text-anywhere", 264.0, 344.0, text_anywhere),
             case("text-ellipsis", 264.0, 172.0, text_ellipsis),
             case("text-numbers", 184.0, 204.0, text_numbers),
         ],
@@ -204,6 +208,25 @@ fn text_wrapping(scene: &mut Scene) {
     scene.add_text(unbroken, &[], "One line, however narrow the box is");
     let long_word = scene.add(lines, &["column"]);
     scene.add_text(long_word, &[], "An uninterruptedlylongwordthatcannotbreak overflows");
+}
+
+fn text_anywhere(scene: &mut Scene) {
+    let stage = stage(scene);
+    let lines = scene.add(stage, &["lines"]);
+    let long_word = scene.add(lines, &["column", "anywhere"]);
+    scene.add_text(
+        long_word,
+        &[],
+        "An uninterruptedlylongwordthatbreakswhereverthelineisfull goes on",
+    );
+    let address = scene.add(lines, &["column", "anywhere"]);
+    scene.add_text(address, &[], ADDRESS);
+    let fitted = scene.add(lines, &["column", "fitted"]);
+    let shrinking = scene.add(fitted, &["shrinking"]);
+    scene.add_text(shrinking, &["muted"], "Address");
+    scene.add_text(shrinking, &["anywhere"], "larets.example.org/uninterruptedlylongword");
+    let one_line = scene.add(lines, &["column", "truncated", "anywhere"]);
+    scene.add_text(one_line, &[], ADDRESS);
 }
 
 fn text_ellipsis(scene: &mut Scene) {

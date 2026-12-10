@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
-use morok_core::{FontId, TextExtent, WidthConstraint};
+use morok_core::{FontId, TextExtent, TextRequest, WidthConstraint};
+use morok_style::OverflowWrap;
 
 /// Past this many answers the cache starts over: texts that are no longer shown must not
 /// stay for good.
@@ -11,16 +12,18 @@ const MAXIMUM_ANSWERS: usize = 4096;
 pub(crate) struct MeasureKey {
     font: FontId,
     letter_spacing: u32,
+    overflow_wrap: OverflowWrap,
     /// The kind of the width constraint and, for a definite one, its width.
     width: (u8, u32),
 }
 
 impl MeasureKey {
-    pub(crate) fn new(font: FontId, letter_spacing: f32, width: WidthConstraint) -> Self {
+    pub(crate) fn new(font: FontId, request: &TextRequest<'_>) -> Self {
         Self {
             font,
-            letter_spacing: letter_spacing.to_bits(),
-            width: match width {
+            letter_spacing: request.letter_spacing.to_bits(),
+            overflow_wrap: request.overflow_wrap,
+            width: match request.width {
                 WidthConstraint::MinContent => (0, 0),
                 WidthConstraint::MaxContent => (1, 0),
                 WidthConstraint::Definite(width) => (2, width.to_bits()),

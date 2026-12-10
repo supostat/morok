@@ -1,6 +1,7 @@
 use std::ptr;
 
-use morok_core::{TextExtent, WidthConstraint};
+use morok_core::{TextExtent, TextRequest, WidthConstraint};
+use morok_style::OverflowWrap;
 use objc2_core_foundation::{
     CFAttributedString, CFDictionary, CFIndex, CFNumber, CFRange, CFRetained, CFString, CFStringTokenizer, CFType,
     kCFStringTokenizerUnitLineBreak,
@@ -8,6 +9,7 @@ use objc2_core_foundation::{
 use objc2_core_text::{
     CTFont, CTLine, CTTypesetter, kCTFontAttributeName, kCTKernAttributeName, kCTLigatureAttributeName,
 };
+use unicode_segmentation::UnicodeSegmentation;
 
 /// A line as wide as its constraint must fit it; widths come out of sums of floats.
 const FIT_TOLERANCE: f64 = 0.01;
@@ -23,12 +25,16 @@ pub(crate) struct TypesetScratch {
     /// The offsets, in UTF-16 code units, a line may end at, in rising order; the end of the
     /// text is the last.
     break_opportunities: Vec<CFIndex>,
+    /// The offsets a line of a text that breaks anywhere may end at: the break opportunities and
+    /// the end of every character no white space follows.
+    character_ends: Vec<CFIndex>,
 }
 
 /// A text ready to be broken into lines under a width constraint: its attributed string, the
 /// typesetter of Core Text over it, and the places a line may break.
 pub(crate) struct TypesetText<'a> {
     width: WidthConstraint,
+    overflow_wrap: OverflowWrap,
     scratch: &'a mut TypesetScratch,
     attributes: CFRetained<CFDictionary<CFString, CFType>>,
     styled_text: CFRetained<CFAttributedString>,
@@ -40,13 +46,14 @@ impl<'a> TypesetText<'a> {
     /// font keeps its own kerning and ligatures. A text set at its max-content width breaks
     /// only where it holds a line break, which Core Text finds by itself, so the places a line
     /// may break are looked for under the other constraints alone.
-    pub(crate) fn new(
-        text: &str,
-        font: &CTFont,
-        letter_spacing: f32,
-        width: WidthConstraint,
-        scratch: &'a mut TypesetScratch,
-    ) -> Self {
+    pub(crate) fn new(request: &TextRequest<'_>, font: &CTFont, scratch: &'a mut TypesetScratch) -> Self {
+        let TextRequest {
+            text,
+            letter_spacing,
+            overflow_wrap,
+            width,
+            ..
+        } = *request;
         // SAFETY: the keys are constants of Core Text.
         let (font_key, kern_key, ligature_key) =
             unsafe { (kCTFontAttributeName, kCTKernAttributeName, kCTLigatureAttributeName) };
@@ -67,11 +74,16 @@ impl<'a> TypesetText<'a> {
         scratch.code_units.clear();
         scratch.code_units.extend(text.encode_utf16());
         scratch.break_opportunities.clear();
+        scratch.character_ends.clear();
         if width != WidthConstraint::MaxContent {
             find_break_opportunities(&string, &mut scratch.break_opportunities);
+            if overflow_wrap == OverflowWrap::Anywhere {
+                find_character_ends(text, &scratch.break_opportunities, &mut scratch.character_ends);
+            }
         }
         Self {
             width,
+            overflow_wrap,
             scratch,
             attributes,
             styled_text,
@@ -81,7 +93,8 @@ impl<'a> TypesetText<'a> {
 
     /// Calls `each` with every line of the text, top to bottom. Lines break where the text
     /// has a line break and, under a definite width, where a line is full; a word wider than
-    /// the constraint stays whole and overflows, as CSS has it.
+    /// the constraint breaks between its characters when the text may break anywhere, and
+    /// otherwise stays whole and overflows, as CSS has it.
     ///
     /// # Panics
     ///
@@ -102,7 +115,7 @@ impl<'a> TypesetText<'a> {
                 if breaks_where_the_text_does || self.scratch.break_opportunities.binary_search(&suggested).is_ok() {
                     suggested
                 } else {
-                    self.next_break_opportunity(start)
+                    self.line_end_near(start, suggested)
                 };
             // SAFETY: the range lies inside the string of the typesetter.
             let line = unsafe {
@@ -125,8 +138,12 @@ impl<'a> TypesetText<'a> {
         let offset = |index: CFIndex| unsafe { line.offset_for_string_index(index, ptr::null_mut()) };
         let mut extent = TextExtent::default();
         let mut start = 0;
-        for &opportunity in &self.scratch.break_opportunities {
-            let end = opportunity as usize;
+        let stretch_ends = match self.overflow_wrap {
+            OverflowWrap::Normal => &self.scratch.break_opportunities,
+            OverflowWrap::Anywhere => &self.scratch.character_ends,
+        };
+        for &stretch_end in stretch_ends {
+            let end = stretch_end as usize;
             let visible_end = self.scratch.code_units[start..end]
                 .iter()
                 .rposition(|unit| !is_white_space(*unit))
@@ -146,13 +163,25 @@ impl<'a> TypesetText<'a> {
         unsafe { CTLine::with_attributed_string(&ellipsis) }
     }
 
-    fn next_break_opportunity(&self, after: CFIndex) -> CFIndex {
-        let position = self
-            .scratch
-            .break_opportunities
-            .partition_point(|opportunity| *opportunity <= after);
-        self.scratch.break_opportunities[position]
+    /// Where a line from `start` ends when Core Text suggests a place that is no break
+    /// opportunity: at the next opportunity, or, when that one does not fit and the text may
+    /// break anywhere, behind the last character that does.
+    fn line_end_near(&self, start: CFIndex, suggested: CFIndex) -> CFIndex {
+        let opportunities = &self.scratch.break_opportunities;
+        let opportunity = opportunities[count_up_to(opportunities, start)];
+        if self.overflow_wrap == OverflowWrap::Normal || opportunity <= suggested {
+            return opportunity;
+        }
+        let character_ends = &self.scratch.character_ends;
+        let first = count_up_to(character_ends, start);
+        let last_that_fits = count_up_to(character_ends, suggested).saturating_sub(1);
+        character_ends[last_that_fits.max(first)]
     }
+}
+
+/// How many of the rising offsets are not past `limit`.
+fn count_up_to(offsets: &[CFIndex], limit: CFIndex) -> usize {
+    offsets.partition_point(|offset| *offset <= limit)
 }
 
 fn styled(string: &CFString, attributes: &CFDictionary<CFString, CFType>) -> CFRetained<CFAttributedString> {
@@ -176,6 +205,22 @@ fn find_break_opportunities(string: &CFString, opportunities: &mut Vec<CFIndex>)
     }
     if opportunities.last() != Some(&whole.length) {
         opportunities.push(whole.length);
+    }
+}
+
+/// Adds the places a line may end when the text may break anywhere. White space stays on the
+/// line of the character before it, so no line starts with the space that parted two words.
+fn find_character_ends(text: &str, opportunities: &[CFIndex], ends: &mut Vec<CFIndex>) {
+    let mut end = 0;
+    let mut characters = text.graphemes(true).peekable();
+    while let Some(character) = characters.next() {
+        end += string_index(character.encode_utf16().count());
+        let white_space_follows = characters
+            .peek()
+            .is_some_and(|next| next.starts_with([' ', '\t', '\n', '\r']));
+        if !white_space_follows || opportunities.binary_search(&end).is_ok() {
+            ends.push(end);
+        }
     }
 }
 

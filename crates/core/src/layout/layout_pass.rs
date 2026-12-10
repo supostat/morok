@@ -140,6 +140,7 @@ impl LayoutPass<'_> {
                                     text: paragraph,
                                     font,
                                     letter_spacing: style.letter_spacing,
+                                    overflow_wrap: style.overflow_wrap,
                                     width: wrap_width,
                                 });
                                 extent.line_count.max(1)
@@ -164,6 +165,7 @@ impl LayoutPass<'_> {
                     text: processed(&element.text, style.white_space, processed_text),
                     font,
                     letter_spacing: style.letter_spacing,
+                    overflow_wrap: style.overflow_wrap,
                     width: if style.white_space.wraps() {
                         offered_width
                     } else {

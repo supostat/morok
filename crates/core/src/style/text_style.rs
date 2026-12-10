@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use morok_style::{
-    Color, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, TextAlign, TextDecoration, TextOverflow, Theme,
-    Token, WhiteSpace,
+    Color, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, OverflowWrap, TextAlign, TextDecoration,
+    TextOverflow, Theme, Token, WhiteSpace,
 };
 
 use crate::text::font_request::FontRequest;
@@ -28,6 +28,8 @@ pub struct TextStyle {
     pub letter_spacing: f32,
     pub text_align: TextAlign,
     pub white_space: WhiteSpace,
+    /// Applies to lines that wrap.
+    pub overflow_wrap: OverflowWrap,
     pub font_variant_numeric: FontVariantNumeric,
     /// CSS draws the decoration of a box across the text of its descendants; here the value
     /// passes down to them like an inherited one.
@@ -48,6 +50,7 @@ impl TextStyle {
         letter_spacing: 0.0,
         text_align: TextAlign::Start,
         white_space: WhiteSpace::Normal,
+        overflow_wrap: OverflowWrap::Normal,
         font_variant_numeric: FontVariantNumeric::Normal,
         text_decoration: TextDecoration::None,
         text_overflow: TextOverflow::Clip,
