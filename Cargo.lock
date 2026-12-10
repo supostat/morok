@@ -2595,7 +2595,7 @@ dependencies = [
 [[package]]
 name = "taffy"
 version = "0.15.1"
-source = "git+https://github.com/supostat/taffy?rev=8957c0643b1f014587870b6bcf19ea3c48bade78#8957c0643b1f014587870b6bcf19ea3c48bade78"
+source = "git+https://github.com/supostat/taffy?rev=2ba30912b895221df0de5abedd0b03056d06f3fb#2ba30912b895221df0de5abedd0b03056d06f3fb"
 dependencies = [
  "serde",
  "slotmap",
