@@ -1,6 +1,6 @@
 [package]
 name = "morok-catalog"
-description = "The catalog of the morok UI kit: every component family on a page of its own, and two screens built from them"
+description = "The catalog of the morok UI kit: every component family on a page of its own, and three screens built from them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -64,4 +64,8 @@ harness = false
 
 [[test]]
 name = "wire_desktop"
+harness = false
+
+[[test]]
+name = "wire_devices"
 harness = false

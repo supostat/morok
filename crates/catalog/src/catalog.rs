@@ -18,6 +18,7 @@ use crate::page_work::PageWork;
 use crate::styles::STYLE_SHEET;
 use crate::token_set::TokenSet;
 use crate::tokens::{DARK, LIGHT};
+use crate::visibility_change::VisibilityChange;
 
 /// The size a window of the catalog opens at.
 pub const WINDOW_SIZE: Size = Size {
@@ -124,6 +125,23 @@ impl CatalogLink {
         }
     }
 
+    /// The changes of what the user sees of the catalog, oldest first; none once the catalog
+    /// has closed.
+    pub(crate) fn visibility_changes(&self) -> Option<Signal<Vec<VisibilityChange>>> {
+        self.shared.upgrade().map(|shared| shared.visibility_changes)
+    }
+
+    /// Adds a change of what the user sees of the catalog to its log; nothing once the catalog
+    /// has closed.
+    fn log_visibility_change(&self, change: VisibilityChange) {
+        if let Some(shared) = self.shared.upgrade() {
+            let changes = shared.visibility_changes;
+            shared
+                .application
+                .update(|runtime| runtime.update(changes, |changes| changes.push(change)));
+        }
+    }
+
     /// Runs `work` with the application of the catalog once the event the application is
     /// handling is over; nothing runs once the catalog has closed.
     fn defer(&self, work: impl FnOnce(&Application) + 'static) {
@@ -144,6 +162,8 @@ struct Shared {
     opened_windows: Cell<usize>,
     appearance: Signal<Appearance>,
     token_set: Signal<TokenSet>,
+    /// What the user saw change of the windows and of the screen since the launch, oldest first.
+    visibility_changes: Signal<Vec<VisibilityChange>>,
 }
 
 impl Catalog {
@@ -156,8 +176,13 @@ impl Catalog {
     pub fn launch(first_page: Page) -> Result<Self, RendererError> {
         let application = Application::new(styles())?;
         application.set_canvas_painter(DiskMap::painter());
-        let (appearance, token_set) =
-            application.update(|runtime| (runtime.signal(Appearance::System), runtime.signal(TokenSet::Base)));
+        let (appearance, token_set, visibility_changes) = application.update(|runtime| {
+            (
+                runtime.signal(Appearance::System),
+                runtime.signal(TokenSet::Base),
+                runtime.signal(Vec::new()),
+            )
+        });
         let shared = Rc::new_cyclic(|shared| {
             let dropping = CatalogLink { shared: shared.clone() };
             let playing = CatalogLink { shared: shared.clone() };
@@ -174,10 +199,12 @@ impl Catalog {
                 opened_windows: Cell::new(0),
                 appearance,
                 token_set,
+                visibility_changes,
             }
         });
         let catalog = Self { shared };
         catalog.follow_settings();
+        catalog.log_screen_lock_changes();
         catalog.reopen_from_the_dock(first_page);
         catalog.open_window(first_page);
         Ok(catalog)
@@ -223,7 +250,7 @@ impl Catalog {
             format!("{WINDOW_TITLE} {number}")
         };
         let options = WindowOptions {
-            title,
+            title: title.clone(),
             content_size: WINDOW_SIZE,
             blur_behind: false,
         };
@@ -234,6 +261,13 @@ impl Catalog {
         window.set_content_min_size(WINDOW_MIN_SIZE);
         let closing = self.link();
         window.on_closed(move || closing.forget_closed_windows());
+        let logging = self.link();
+        window.on_visibility_changed(move |visibility| {
+            logging.log_visibility_change(VisibilityChange::Window {
+                title: title.clone(),
+                visibility,
+            });
+        });
         self.shared.windows.borrow_mut().push(window);
     }
 
@@ -267,6 +301,14 @@ impl Catalog {
         self.shared
             .application
             .on_reopen(move || reopening.open_window_later(page));
+    }
+
+    /// Logs every lock and unlock of the screen from now on.
+    fn log_screen_lock_changes(&self) {
+        let logging = self.link();
+        self.shared.application.on_screen_lock_changed(move |is_locked| {
+            logging.log_visibility_change(VisibilityChange::ScreenLock { is_locked });
+        });
     }
 
     /// Shows the appearance and the token set the signals hold in every window, from now on.

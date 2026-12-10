@@ -1,7 +1,8 @@
 //! The catalog of the morok UI kit: an application that shows every family of the components
 //! of the kit on a page of its own, in both color schemes and under two sets of token values,
-//! and two screens of real applications built from them — a two-pane file manager and a disk
-//! map that draws a sunburst on a canvas. It is built on the published crates of the kit alone,
+//! and three screens of real applications built from them — a two-pane file manager, a disk
+//! map that draws a sunburst on a canvas, and the devices of an account with a menu of commands
+//! for each. It is built on the published crates of the kit alone,
 //! with stylesheets and tokens of its own compiled by its build script.
 
 #![forbid(unsafe_code)]
@@ -38,6 +39,7 @@ mod token_set;
 pub mod tokens;
 mod treemap;
 mod treemap_tile;
+mod visibility_change;
 mod volume;
 
 pub use catalog::{Catalog, FONT_FILE, WINDOW_MIN_SIZE, WINDOW_SIZE, WINDOW_TITLE, styles};

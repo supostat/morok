@@ -8,8 +8,8 @@ use crate::file_manager::FileManager;
 use crate::gallery::Gallery;
 use crate::page_work::PageWork;
 use crate::pages::{
-    buttons_page, collections_page, controls_page, icons_page, images_page, overlays_page, pickers_page, rows_page,
-    scaffolding_page, table_page, text_fields_page,
+    buttons_page, collections_page, controls_page, devices_page, icons_page, images_page, overlays_page, pickers_page,
+    rows_page, scaffolding_page, table_page, text_fields_page,
 };
 use crate::volume::Volume;
 
@@ -29,6 +29,7 @@ pub enum Page {
     Scaffolding,
     FileManager,
     DiskMap,
+    Devices,
 }
 
 impl Page {
@@ -47,7 +48,7 @@ impl Page {
         Self::Scaffolding,
     ];
     /// The screens built of the components.
-    pub const SCREENS: [Self; 2] = [Self::FileManager, Self::DiskMap];
+    pub const SCREENS: [Self; 3] = [Self::FileManager, Self::DiskMap, Self::Devices];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -64,6 +65,7 @@ impl Page {
             Self::Scaffolding => "Window scaffolding",
             Self::FileManager => "File manager",
             Self::DiskMap => "Disk map",
+            Self::Devices => "Devices",
         }
     }
 
@@ -83,6 +85,9 @@ impl Page {
             Self::Scaffolding => "Toolbar · StatusBar · Sidebar · SplitView",
             Self::FileManager => "two tables in a split view",
             Self::DiskMap => "a sunburst on a canvas",
+            Self::Devices => {
+                "RowList with a RowMenu · Dialog with a dangerous answer · what the user sees of the window"
+            }
         }
     }
 
@@ -101,6 +106,7 @@ impl Page {
             Self::Scaffolding => KitIcon::Sidebar,
             Self::FileManager => KitIcon::Folder,
             Self::DiskMap => KitIcon::Disk,
+            Self::Devices => KitIcon::Home,
         }
     }
 
@@ -130,6 +136,7 @@ impl Page {
             Self::Scaffolding => scrolled(scaffolding_page::mount, mount),
             Self::FileManager => FileManager::mount(mount),
             Self::DiskMap => DiskMap::showing(Volume::Macintosh, ChartView::Sunburst).mount(mount),
+            Self::Devices => devices_page::mount(mount, work),
         }
     }
 }

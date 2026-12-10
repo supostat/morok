@@ -1,13 +1,16 @@
 use std::time::Duration;
 
+use morok::reactive::Signal;
 use morok::{MainSender, Runtime, Timer};
 
 use crate::catalog::CatalogLink;
+use crate::visibility_change::VisibilityChange;
 
 /// What a page starts beside its components: threads that hand their results to the main
-/// thread, and work by time. It reaches the application of the catalog without keeping it, so
-/// a page gets none of it once the catalog has closed, and none where it is mounted without an
-/// application. A clone is another handle to the same application.
+/// thread, and work by time; and what it reads of the catalog: the log of what the user sees of
+/// it. It reaches the application of the catalog without keeping it, so a page gets none of it
+/// once the catalog has closed, and none where it is mounted without an application. A clone is
+/// another handle to the same application.
 #[derive(Clone, Debug)]
 pub struct PageWork {
     catalog: CatalogLink,
@@ -33,6 +36,12 @@ impl PageWork {
         receive: impl Fn(&mut Runtime, Message) + 'static,
     ) -> Option<MainSender<Message>> {
         self.catalog.main_sender(receive)
+    }
+
+    /// The changes of what the user sees of the catalog, oldest first. None once the catalog
+    /// has closed.
+    pub(crate) fn visibility_changes(&self) -> Option<Signal<Vec<VisibilityChange>>> {
+        self.catalog.visibility_changes()
     }
 
     /// Runs `work` on the signals every `interval` until the timer returned is dropped. None

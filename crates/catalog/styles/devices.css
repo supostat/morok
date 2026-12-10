@@ -1,0 +1,79 @@
+/* The devices page: a list of the devices of an account, each row a plate as high as the row
+   token with a glyph, a name over a note and the door of its commands, and under it the log of
+   what the user sees of the catalog. The device the catalog runs on has no commands, so its
+   door is hidden. */
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--size-row);
+  padding: 0 var(--space-2) 0 var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--color-line);
+}
+
+.device-row:focus-visible {
+  outline: var(--border-focus) solid var(--color-focus);
+  outline-offset: calc(0px - var(--border-focus));
+}
+
+.device-row.menu-shown {
+  background-color: var(--color-surface-2);
+}
+
+.device-glyph {
+  width: 20px;
+  height: 20px;
+  color: var(--color-accent);
+}
+
+.device-texts {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.device-name {
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: var(--text-weight-medium);
+}
+
+.device-note {
+  color: var(--color-text-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-xs);
+}
+
+.device-door {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+}
+
+.device-door:hover {
+  background-color: var(--color-surface-sunken);
+}
+
+.device-door.door-hidden {
+  display: none;
+}
+
+.visibility-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.visibility-line {
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}

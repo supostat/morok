@@ -73,6 +73,11 @@ impl KeyStroke {
     }
 
     pub(crate) const RETURN: Self = Self::plain(0x24, "\r");
+    pub(crate) const CONTROL_RETURN: Self = Self {
+        modifiers: NSEventModifierFlags::Control,
+        ..Self::RETURN
+    };
+    pub(crate) const SPACE: Self = Self::plain(0x31, " ");
     pub(crate) const TAB: Self = Self::plain(0x30, "\t");
     pub(crate) const ESCAPE: Self = Self::plain(0x35, "\u{1b}");
     pub(crate) const DOWN: Self = Self::plain(0x7D, "\u{f701}");
@@ -205,6 +210,13 @@ impl EventSource {
     /// The primary button comes up at a point the surface measures.
     pub(crate) fn button_up(&self, at: Point) {
         self.window.sendEvent(&self.mouse_event(NSEventType::LeftMouseUp, at));
+    }
+
+    /// The secondary button goes down and up at a point of the surface.
+    pub(crate) fn secondary_click(&self, at: Point) {
+        self.window
+            .sendEvent(&self.mouse_event(NSEventType::RightMouseDown, at));
+        self.window.sendEvent(&self.mouse_event(NSEventType::RightMouseUp, at));
     }
 
     /// A key goes down and up.

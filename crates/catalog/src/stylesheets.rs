@@ -16,10 +16,14 @@ pub const EMBER_TOKENS_STYLESHEET: StylesheetSource = StylesheetSource {
 /// The stylesheets of the catalog, in the order the build compiles them: the order of their
 /// paths. A host that compiles the stylesheets of the kit first and these after them gets the
 /// style sheet of the catalog, in which every class has the ID the catalog knows it by.
-pub const STYLESHEETS: [StylesheetSource; 4] = [
+pub const STYLESHEETS: [StylesheetSource; 5] = [
     StylesheetSource {
         path: "crates/catalog/styles/catalog.css",
         text: include_str!("../styles/catalog.css"),
+    },
+    StylesheetSource {
+        path: "crates/catalog/styles/devices.css",
+        text: include_str!("../styles/devices.css"),
     },
     StylesheetSource {
         path: "crates/catalog/styles/disk_map.css",
