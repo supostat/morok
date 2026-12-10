@@ -38,6 +38,11 @@ const PRESS_INTO_ROW: f32 = 80.0;
 /// assistive technology finds a line by its label alone and nothing of its note, so the test
 /// sees the note by the room it takes under the label.
 const LINE_WITHOUT_NOTE: f64 = 26.0;
+/// The widest a note of a menu line may be: `.menu-item-note` of the stylesheet of the menu.
+const NOTE_MAX_WIDTH: f64 = 260.0;
+/// The room beside the note of a line without an icon, on both sides: the border and the
+/// padding of `.menu` and the padding of `.menu-item`.
+const ROOM_BESIDE_A_NOTE: f64 = 2.0 * (1.0 + 4.0 + 8.0);
 
 const CURRENT: &str = "MacBook Pro";
 const FIRST_WORKING: &str = "iPhone";
@@ -247,6 +252,11 @@ impl Stage {
             lines_of(&seen) == ["Stop", "Unlink"] && every_line_has_a_note(&seen),
             "a press on a working row opens «Stop» and «Unlink» in a window of their own, each with its note",
             &format!("{seen:?}"),
+        );
+        self.expect(
+            menu_frame(&seen).is_some_and(|frame| frame.size.width <= NOTE_MAX_WIDTH + ROOM_BESIDE_A_NOTE),
+            "the notes sit under their labels, so the menu is no wider than a note and the room beside it",
+            &format!("the menu at {:?}", menu_frame(&seen)),
         );
         self.expect(
             self.shows_menu_of(row),
