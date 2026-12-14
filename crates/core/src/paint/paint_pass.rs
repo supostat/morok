@@ -17,6 +17,7 @@ use crate::paint::group_effects::GroupEffects;
 use crate::paint::group_transform::{local_transform, scroll_transform};
 use crate::paint::item_range::ItemRange;
 use crate::paint::paint_step::PaintStep;
+use crate::paint::paragraph_painter::ParagraphPainter;
 use crate::paint::visual_bounds::visual_bounds;
 use crate::style::resolved_length::ResolvedLength;
 
@@ -87,6 +88,18 @@ impl PaintPass<'_> {
                 }
                 PaintStep::Outline(id) => {
                     self.elements[id].painted.outline_items = self.keep(self.elements[id].painted.outline_items);
+                }
+                PaintStep::Lines(id) if self.is_marked(id) => {
+                    let start = self.display_list.items.len();
+                    ParagraphPainter {
+                        elements: self.elements,
+                        painter: self.painter,
+                    }
+                    .paint(id, self.display_list);
+                    self.elements[id].painted.line_items = self.items_since(start);
+                }
+                PaintStep::Lines(id) => {
+                    self.elements[id].painted.line_items = self.keep(self.elements[id].painted.line_items);
                 }
                 PaintStep::PushClip(id) => {
                     self.display_list.items.push(DisplayItem::PushClip {
@@ -313,14 +326,11 @@ impl PaintPass<'_> {
         let start = self.display_list.items.len();
         self.painter.paint_box(element, self.display_list);
         let mut bounds = visual_bounds(element);
-        if let Some(lines) = element.text_layout.bounds() {
-            let lines_on_surface = Rect::new(
-                element.border_box.x + lines.x,
-                element.border_box.y + lines.y,
-                lines.width,
-                lines.height,
-            );
-            bounds = bounds.union(&lines_on_surface);
+        for (corner, text_layout) in element.paragraphs() {
+            if let Some(lines) = text_layout.bounds() {
+                let lines_on_surface = Rect::new(corner.x + lines.x, corner.y + lines.y, lines.width, lines.height);
+                bounds = bounds.union(&lines_on_surface);
+            }
         }
         let bounds = self.transform().bounds_of(&bounds);
         self.damage.add(bounds);

@@ -1,8 +1,12 @@
 use std::ops::{Index, IndexMut};
 
+use morok_style::Display;
+
 use crate::dirty::Dirty;
 use crate::element::Element;
 use crate::element_id::ElementId;
+use crate::geometry::rect::Rect;
+use crate::text::text_layout_pass::paragraph_block;
 
 #[derive(Debug)]
 struct Slot {
@@ -136,6 +140,48 @@ impl ElementArena {
 
     pub(crate) fn layout_is_stale(&self) -> bool {
         self.layout_is_stale
+    }
+
+    /// The fragments of an inline-level element on the surface, as the last layout stage placed
+    /// them: one for every line its characters are on, top to bottom. An element that is not
+    /// inline-level has none.
+    pub(crate) fn inline_fragments(&self, id: ElementId) -> impl Iterator<Item = Rect> + '_ {
+        let block = paragraph_block(self, id);
+        (block != id)
+            .then(|| self[block].paragraphs())
+            .into_iter()
+            .flatten()
+            .flat_map(move |(corner, text_layout)| {
+                text_layout
+                    .fragments
+                    .iter()
+                    .filter(move |fragment| fragment.element == id)
+                    .map(move |fragment| {
+                        Rect::new(
+                            corner.x + fragment.rect.x,
+                            corner.y + fragment.rect.y,
+                            fragment.rect.width,
+                            fragment.rect.height,
+                        )
+                    })
+            })
+    }
+
+    /// The box the element covers on the surface, before the transforms around it: its border
+    /// box, or the fragments of an inline-level element together, as a browser's bounding client
+    /// rect is. An inline-level element without characters covers nothing, at the corner of its
+    /// block.
+    pub(crate) fn bounding_box(&self, id: ElementId) -> Rect {
+        let element = &self[id];
+        if element.style.layout.display != Display::Inline {
+            return element.border_box;
+        }
+        self.inline_fragments(id)
+            .reduce(|bounds, fragment| bounds.union(&fragment))
+            .unwrap_or_else(|| {
+                let corner = self[paragraph_block(self, id)].border_box.origin();
+                Rect::new(corner.x, corner.y, 0.0, 0.0)
+            })
     }
 
     /// Records that the layout stage has laid out everything whose cached layout was dropped.

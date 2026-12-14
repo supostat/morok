@@ -13,6 +13,7 @@ use crate::text::paragraph_builder::ParagraphBuilder;
 use crate::text::paragraph_content::ParagraphContent;
 use crate::text::run_buffer::RunBuffer;
 use crate::text::run_lines::RunLines;
+use crate::text::run_source::RunSource;
 use crate::text::shaped_text::ShapedText;
 use crate::text::text_layout_pass::aligned_offset;
 use crate::text::text_run::TextRun;
@@ -26,6 +27,8 @@ pub(crate) struct Paragraph {
     /// The text of the paragraph, its white space processed.
     pub(crate) text: String,
     runs: RunBuffer,
+    /// Where every run of the paragraph comes from.
+    pub(crate) run_sources: Vec<RunSource>,
     /// The inline boxes of the paragraph in tree order.
     pub(crate) boxes: Vec<InlineBox>,
     /// The boxes open while the paragraph is collected, innermost last.

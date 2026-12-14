@@ -15,6 +15,7 @@ pub(crate) mod paragraph_builder;
 pub(crate) mod paragraph_content;
 pub(crate) mod run_buffer;
 pub(crate) mod run_lines;
+pub(crate) mod run_source;
 pub(crate) mod shaped_glyph;
 pub(crate) mod shaped_line;
 pub(crate) mod shaped_run;

@@ -12,7 +12,8 @@ use crate::paint::paint_step::PaintStep;
 /// The paint order is walked from the bottom up, as painting walks it: the last box that holds
 /// the point is the one painted over the others there. A clip hides from the point what it
 /// hides from the eye, and inside a group the point is taken back through the transform of the
-/// group. A box is hit whatever it paints: a transparent box is there all the same.
+/// group. A box is hit whatever it paints: a transparent box is there all the same. Over the
+/// lines of a paragraph, an inline element is hit inside its fragments.
 #[derive(Debug)]
 pub(crate) struct HitTest<'a> {
     pub(crate) elements: &'a ElementArena,
@@ -39,6 +40,14 @@ impl HitTest<'_> {
                         && HitShape::border_box(&BoxPainter::frame(element)).contains(local_point)
                     {
                         hit = Some(id);
+                    }
+                }
+                PaintStep::Lines(id) => {
+                    if hiding_clip.is_none()
+                        && let (Some(element), Some(local_point)) = (self.shown(id), local_point)
+                        && let Some(inline) = self.inline_element_at(element, local_point)
+                    {
+                        hit = Some(inline);
                     }
                 }
                 PaintStep::Outline(_) => {}
@@ -80,6 +89,24 @@ impl HitTest<'_> {
             .contains(id)
             .then(|| &self.elements[id])
             .filter(|element| element.is_attached)
+    }
+
+    /// The innermost inline element of the paragraphs of `holder` whose fragment holds the
+    /// point: the last in tree order, painted over those around it.
+    fn inline_element_at(&self, holder: &Element, point: Point) -> Option<ElementId> {
+        holder
+            .paragraphs()
+            .flat_map(|(corner, text_layout)| {
+                text_layout.fragments.iter().filter(move |fragment| {
+                    let rect = &fragment.rect;
+                    let x = point.x - corner.x;
+                    let y = point.y - corner.y;
+                    x >= rect.x && y >= rect.y && x < rect.right() && y < rect.bottom()
+                })
+            })
+            .map(|fragment| fragment.element)
+            .filter(|element| self.shown(*element).is_some())
+            .last()
     }
 
     fn shows_through_clip(&self, id: ElementId, local_point: Option<Point>) -> bool {

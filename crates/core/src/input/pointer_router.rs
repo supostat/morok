@@ -191,7 +191,7 @@ impl PointerRouter<'_> {
             kind,
             position: input.position,
             modifiers: input.modifiers,
-            element_box: surface_transform(elements, element).bounds_of(&elements[element].border_box),
+            element_box: surface_transform(elements, element).bounds_of(&elements.bounding_box(element)),
         };
         self.handler.pointer_event(element, &event)
     }

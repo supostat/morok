@@ -7,12 +7,14 @@ use crate::element_id::ElementId;
 use crate::paint::item_range::ItemRange;
 use crate::role::Role;
 use crate::style::resolved_length_or_auto::ResolvedLengthOrAuto;
+use crate::text::font_metrics::FontMetrics;
 use crate::text::font_request::FontRequest;
 use crate::text::inline_box::InlineBox;
 use crate::text::line_metrics::LineMetrics;
 use crate::text::open_box::OpenBox;
 use crate::text::paragraph::Paragraph;
 use crate::text::paragraph_content::ParagraphContent;
+use crate::text::run_source::RunSource;
 use crate::text::text_run::TextRun;
 use crate::text::text_shaper::TextShaper;
 
@@ -43,12 +45,13 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         self.paragraph.text.clear();
         self.paragraph.boxes.clear();
         self.paragraph.open_boxes.clear();
+        self.paragraph.run_sources.clear();
         self.runs.clear();
         let block_style = &self.elements[content.block()].style.text;
         self.paragraph.strut_font = self.text_shaper.font_metrics(&block_style.font_request(self.theme));
         self.paragraph.strut = LineMetrics::of(block_style, &self.paragraph.strut_font, self.scale);
         match content {
-            ParagraphContent::Text(text) => self.add_text(text),
+            ParagraphContent::Text(text) => self.add_text(text, self.paragraph.strut_font),
             ParagraphContent::Children { block, first } => self.add_children(block, first),
         }
         self.trim_end();
@@ -74,9 +77,9 @@ impl<'a> ParagraphBuilder<'_, 'a> {
     fn add_inline(&mut self, id: ElementId) {
         let elements = self.elements;
         let element = &elements[id];
-        self.open(id);
+        let font_metrics = self.open(id);
         if element.role == Role::Text {
-            self.add_text(id);
+            self.add_text(id, font_metrics);
         } else {
             for child in &element.children {
                 let held = &elements[*child];
@@ -94,7 +97,8 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         self.close();
     }
 
-    fn open(&mut self, id: ElementId) {
+    /// Returns the metrics of the font of the element.
+    fn open(&mut self, id: ElementId) -> FontMetrics {
         let style = &self.elements[id].style;
         let layout = &style.layout;
         let basis = self.percentage_basis;
@@ -126,6 +130,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
             awaits_run: true,
         });
         self.pending_room += margin.left + left_edge;
+        font_metrics
     }
 
     /// A box without characters takes no room: the next run does not start behind it.
@@ -151,11 +156,13 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         last_run.space_after += inline_box.right_room;
     }
 
-    fn add_text(&mut self, id: ElementId) {
+    /// `font_metrics` are those of the font of the text.
+    fn add_text(&mut self, id: ElementId, font_metrics: FontMetrics) {
         let elements = self.elements;
         let element = &elements[id];
         let style = &element.style.text;
         let font = style.font_request(self.theme);
+        let source = RunSource { text: id, font_metrics };
         let collapses = style.white_space.collapses();
         let mut has_run = false;
         for character in element.text.chars() {
@@ -163,20 +170,27 @@ impl<'a> ParagraphBuilder<'_, 'a> {
                 if self.follows_collapsible_space {
                     continue;
                 }
-                self.push(' ', &mut has_run, font, style.letter_spacing);
+                self.push(' ', &mut has_run, font, style.letter_spacing, source);
                 self.follows_collapsible_space = true;
                 self.ends_with_collapsible_space = true;
             } else {
-                self.push(character, &mut has_run, font, style.letter_spacing);
+                self.push(character, &mut has_run, font, style.letter_spacing, source);
                 self.follows_collapsible_space = false;
                 self.ends_with_collapsible_space = false;
             }
         }
     }
 
-    fn push(&mut self, character: char, has_run: &mut bool, font: FontRequest<'a>, letter_spacing: f32) {
+    fn push(
+        &mut self,
+        character: char,
+        has_run: &mut bool,
+        font: FontRequest<'a>,
+        letter_spacing: f32,
+        source: RunSource,
+    ) {
         if !*has_run {
-            self.start_run(font, letter_spacing);
+            self.start_run(font, letter_spacing, source);
             *has_run = true;
         }
         self.paragraph.text.push(character);
@@ -185,7 +199,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
     }
 
     /// The new run takes the room of the boxes opened before it, and those boxes begin at it.
-    fn start_run(&mut self, font: FontRequest<'a>, letter_spacing: f32) {
+    fn start_run(&mut self, font: FontRequest<'a>, letter_spacing: f32, source: RunSource) {
         let start = text_offset(self.paragraph.text.len());
         let space_before = mem::take(&mut self.pending_room);
         let run = run_number(self.runs.len());
@@ -196,6 +210,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
             space_before,
             space_after: 0.0,
         });
+        self.paragraph.run_sources.push(source);
         for open in self.paragraph.open_boxes.iter_mut().rev() {
             if !open.awaits_run {
                 break;
@@ -223,6 +238,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
             return;
         }
         self.runs.pop();
+        self.paragraph.run_sources.pop();
         let last = run_number(last);
         for inline_box in self.paragraph.boxes.iter_mut().rev() {
             if !inline_box.holds_characters() || inline_box.runs.end != last + 1 {

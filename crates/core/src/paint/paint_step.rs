@@ -6,6 +6,8 @@ pub(crate) enum PaintStep {
     /// Shadows, background and border.
     Box(ElementId),
     Outline(ElementId),
+    /// The paragraphs the element holds: the boxes of their inline elements and their runs.
+    Lines(ElementId),
     /// The entries up to the matching [`PaintStep::PopClip`] are clipped by this element.
     PushClip(ElementId),
     PopClip,

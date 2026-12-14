@@ -1,3 +1,5 @@
+use std::iter;
+
 use morok_style::{Class, Display, Overflow, States};
 use taffy::{Cache, DetailedLayoutInfo, Layout};
 
@@ -8,6 +10,7 @@ use crate::editing::editable_text::EditableText;
 use crate::editing::line_mode::LineMode;
 use crate::element_id::ElementId;
 use crate::geometry::offset::Offset;
+use crate::geometry::point::Point;
 use crate::geometry::rect::Rect;
 use crate::input::focusability::Focusability;
 use crate::layout::block_flow::BlockFlow;
@@ -163,6 +166,23 @@ impl Element {
             && is_set_by(layout.height, layout.inset.top, layout.inset.bottom)
             && hides_overflow(parent.style.layout.overflow_x)
             && hides_overflow(parent.style.layout.overflow_y)
+    }
+
+    /// The paragraphs the element holds, each with the corner on the surface of the box its
+    /// lines are placed in: the lines of a text or of a block whose children are all
+    /// inline-level, at its border box, and those of every anonymous block among its children,
+    /// at the box of that block.
+    pub(crate) fn paragraphs(&self) -> impl Iterator<Item = (Point, &TextLayout)> {
+        let origin = self.border_box.origin();
+        let anonymous_blocks = self.flow.anonymous_blocks.iter().map(move |anonymous_block| {
+            let location = anonymous_block.layout.location;
+            let corner = Point {
+                x: origin.x + location.x,
+                y: origin.y + location.y,
+            };
+            (corner, &anonymous_block.text_layout)
+        });
+        iter::once((origin, &self.text_layout)).chain(anonymous_blocks)
     }
 
     /// Whether the pointer may drag the element.

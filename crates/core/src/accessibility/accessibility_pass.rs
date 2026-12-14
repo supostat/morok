@@ -129,7 +129,7 @@ impl AccessibilityPass<'_> {
         let is_disabled = element.states.contains(States::DISABLED);
         NodeFacts {
             revision: semantics.revision(),
-            bounds: on_surface.bounds_of(&element.border_box),
+            bounds: on_surface.bounds_of(&self.elements.bounding_box(id)),
             is_disabled,
             is_checked: element.states.contains(States::CHECKED),
             takes_focus: element.focusability != Focusability::NotFocusable && !is_disabled,

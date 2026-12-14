@@ -13,6 +13,7 @@ use crate::style::style_outcome::StyleOutcome;
 use crate::style::style_resolver::StyleResolver;
 use crate::style::style_scratch::StyleScratch;
 use crate::style::styled_parent::StyledParent;
+use crate::text::text_layout_pass::paragraph_block;
 
 /// The style stage of a frame: resolves the style of every element marked for it, parents first,
 /// and works out what every element in motion shows at the time of the frame.
@@ -160,6 +161,10 @@ impl StylePass<'_> {
         }
         if lists_changed || paints_differently(&previous, &style) {
             self.elements[id].dirty.insert(Dirty::PAINT);
+            if is_inline {
+                let block = paragraph_block(self.elements, id);
+                self.elements[block].dirty.insert(Dirty::PAINT);
+            }
             outcome.repaints = true;
         }
         if previous.text != style.text && (self.elements[id].role.sets_lines() || is_inline) {

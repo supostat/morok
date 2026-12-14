@@ -192,7 +192,6 @@ impl TextLayoutPass<'_> {
             self.scale,
             content_width,
         );
-        text_layout.font_metrics = self.paragraph.strut_font;
         if self.paragraph.text.is_empty() {
             text_layout.clear();
         } else {
@@ -212,6 +211,8 @@ impl TextLayoutPass<'_> {
                 cuts_overflowing_lines.then_some(content_width),
                 &mut text_layout.shaped,
             );
+            text_layout.run_sources.clear();
+            text_layout.run_sources.extend_from_slice(&self.paragraph.run_sources);
             let content_box = Rect::new(content_left, content_top, content_width, 0.0);
             self.paragraph.place_lines(
                 &text_layout.shaped,

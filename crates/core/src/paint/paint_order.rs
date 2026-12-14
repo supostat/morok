@@ -2,9 +2,11 @@ use morok_style::Display;
 
 use crate::element_arena::ElementArena;
 use crate::element_id::ElementId;
+use crate::layout::block_content::BlockContent;
 use crate::paint::damage::Damage;
 use crate::paint::paint_step::PaintStep;
 use crate::paint::unpaint::unpaint_subtree;
+use crate::role::Role;
 use crate::style::positioning::Positioning;
 
 /// Works out the order in which the parts of elements are painted, as CSS defines it.
@@ -21,6 +23,10 @@ use crate::style::positioning::Positioning;
 ///
 /// The content of a `Scroll` element paints inside its clip and moved by its scroll, its
 /// positioned descendants included.
+///
+/// The lines of a text, or of a block whose children are inline-level, paint right after its
+/// box, inside its clip, with the boxes of its inline elements under them; an inline-level
+/// element has no entry of its own.
 #[derive(Debug)]
 pub(crate) struct PaintOrder<'a> {
     pub(crate) elements: &'a mut ElementArena,
@@ -53,10 +59,31 @@ impl PaintOrder<'_> {
     }
 
     /// Whether the element paints with the flow of its container rather than as a positioned
-    /// element or a stacking context.
+    /// element, a stacking context or a part of the lines of its block.
     fn paints_in_flow(&self, id: ElementId) -> bool {
         let style = &self.elements[id].style.layout;
-        style.generates_box() && !style.positioning.is_positioned() && !self.creates_stacking_context(id)
+        style.generates_box()
+            && !self.is_inline_level(id)
+            && !style.positioning.is_positioned()
+            && !self.creates_stacking_context(id)
+    }
+
+    fn is_inline_level(&self, id: ElementId) -> bool {
+        self.elements[id].style.layout.display == Display::Inline
+    }
+
+    /// Whether the element holds lines: it is a text, or a block with inline-level children.
+    fn holds_paragraphs(&self, id: ElementId) -> bool {
+        let element = &self.elements[id];
+        element.role == Role::Text || element.flow.content != BlockContent::Blocks
+    }
+
+    /// Opens the content of the element and paints its lines first in it.
+    fn begin_content_with_lines(&mut self, id: ElementId) {
+        self.begin_content(id);
+        if self.holds_paragraphs(id) {
+            self.steps.push(PaintStep::Lines(id));
+        }
     }
 
     /// The element with its content and, after them, its positioned descendants; grouped when
@@ -73,12 +100,6 @@ impl PaintOrder<'_> {
         }
     }
 
-    /// Whether the children of the element lie in the flow it is part of: those of a block,
-    /// and those of an inline element, which lie on the lines of its block.
-    fn lays_out_a_flow(&self, id: ElementId) -> bool {
-        matches!(self.elements[id].style.layout.display, Display::Block | Display::Inline)
-    }
-
     fn child(&self, id: ElementId, position: usize) -> ElementId {
         self.elements[id].children[position]
     }
@@ -89,14 +110,15 @@ impl PaintOrder<'_> {
 
     fn atomic(&mut self, id: ElementId) {
         self.steps.push(PaintStep::Box(id));
-        self.begin_content(id);
+        self.begin_content_with_lines(id);
         match self.elements[id].style.layout.display {
-            Display::Block | Display::Inline => {
+            Display::Block => {
                 self.flow_boxes(id);
                 self.flow_atomic_content(id);
                 self.flow_outlines(id);
             }
             Display::Flex | Display::Grid => self.items(id),
+            Display::Inline => unreachable!("an inline-level element paints with the lines of its block"),
             Display::None => unreachable!("an element without a box is not painted"),
         }
         self.end_content(id);
@@ -120,8 +142,8 @@ impl PaintOrder<'_> {
                 continue;
             }
             self.steps.push(PaintStep::Box(child));
-            if self.lays_out_a_flow(child) {
-                self.begin_content(child);
+            if self.elements[child].style.layout.display == Display::Block {
+                self.begin_content_with_lines(child);
                 self.flow_boxes(child);
                 self.end_content(child);
             }
@@ -134,10 +156,16 @@ impl PaintOrder<'_> {
             if !self.paints_in_flow(child) {
                 continue;
             }
-            self.begin_content(child);
             match self.elements[child].style.layout.display {
-                Display::Block | Display::Inline => self.flow_atomic_content(child),
-                Display::Flex | Display::Grid => self.items(child),
+                Display::Block => {
+                    self.begin_content(child);
+                    self.flow_atomic_content(child);
+                }
+                Display::Flex | Display::Grid => {
+                    self.begin_content_with_lines(child);
+                    self.items(child);
+                }
+                Display::Inline => unreachable!("an inline-level element paints with the lines of its block"),
                 Display::None => unreachable!("an element without a box does not paint in flow"),
             }
             self.end_content(child);
@@ -150,7 +178,7 @@ impl PaintOrder<'_> {
             if !self.paints_in_flow(child) {
                 continue;
             }
-            if self.lays_out_a_flow(child) {
+            if self.elements[child].style.layout.display == Display::Block {
                 self.begin_content(child);
                 self.flow_outlines(child);
                 self.end_content(child);
@@ -167,7 +195,7 @@ impl PaintOrder<'_> {
     fn positioned_descendants(&mut self, id: ElementId, context: ElementId) {
         for position in 0..self.child_count(id) {
             let child = self.child(id, position);
-            if !self.generates_box(child) {
+            if !self.generates_box(child) || self.is_inline_level(child) {
                 unpaint_subtree(self.elements, self.damage, child);
                 continue;
             }
