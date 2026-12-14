@@ -266,6 +266,58 @@ fn devices(mount: &mut Mount<'_>, open_row: Signal<Option<usize>>) -> ElementId 
   and again for the lines the menu shows. The door is a button for an assistive technology,
   named as the application names it.
 
+### Rows of any height
+
+A `RowStack` holds rows whose height their content gives them, as many as there may be: the
+messages of a chat, the threads of a mailbox. `RowStack::new(items, key, estimated_height, row)`
+takes the items, a `Vec` or a signal of one; `key`, which tells an item from the others; the
+height in pixels a row counts before it was ever built; and `row`, which builds the row of an
+item once, when the item comes near the view. What changes in a row afterwards is carried by the
+signals its item holds, as in a `for_each`.
+
+```rust
+use morok::components::RowStack;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+use morok::reactive::Signal;
+
+#[derive(Clone)]
+struct Message {
+    id: u64,
+    text: Signal<String>,
+}
+
+fn message_row(mount: &mut Mount<'_>, message: &Message) -> ElementId {
+    let text = mount.text(message.text).id();
+    mount.element().child(text).id()
+}
+
+fn chat(mount: &mut Mount<'_>, messages: Signal<Vec<Message>>, shown: Signal<Option<u64>>) -> ElementId {
+    RowStack::new(messages, |message: &Message| message.id, 120.0, message_row)
+        .follows_end()
+        .scroll_to(shown)
+        .label("Messages")
+        .mount(mount)
+}
+```
+
+- Only the rows in the view and half a view above and below it have elements, laid out in the
+  flow at the width of the view. The others stand as padding: a row as high as it was when it
+  was last built, a row never built as the mean of the rows built so far.
+- The first row in view stays where it is when rows above it grow, shrink, come or go: when the
+  window narrows and the messages wrap into more lines, when a message is added above.
+- `follows_end()` opens the list at its last row and keeps it there while the last row grows,
+  as an answer that streams in does, for as long as the user leaves the list at its end. A
+  scroll away ends the following, and a scroll back to the end starts it again.
+- `scroll_to(row)` takes a `Signal<Option<Key>>`: the row of the key written to it stands at the
+  top of the view in the next frame, as far as the rows below it reach, and the list writes
+  `None` back.
+- The list counts a row by its border box, so a row carries no vertical margin: the space
+  between rows belongs inside them.
+- The thumb of the scroll bar is sized by the estimates for the rows never built and changes as
+  they are built. An assistive technology sees the rows that have elements only.
+- A scroll that brings no row near the view and takes none away writes nothing to the tree.
+
 ## The scaffolding of a window
 
 `scaffolding_page.rs`; the window of the catalog itself, `crates/catalog/src/catalog_window.rs`,

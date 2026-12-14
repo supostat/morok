@@ -5,7 +5,8 @@ use morok_core::FrameStage;
 pub enum SurfaceStage {
     /// A resting pointer is hit-tested again over the boxes the last frame moved.
     Hover,
-    /// The signals that follow the `Scroll` elements learn how far each is scrolled.
+    /// The signals that follow the `Scroll` elements learn how far each is scrolled, and those
+    /// that follow the sizes of elements how large each was laid out.
     Scrolls,
     /// The signals that follow the states of elements learn those the input set since.
     States,

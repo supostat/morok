@@ -125,9 +125,9 @@ impl Surfaces {
     }
 
     /// Runs the frame of the surface: a resting pointer is hit-tested again, the followers of
-    /// the scrolls and the timers that fall due write what they write, the effects run, and
-    /// then the stages of the tree. Each stage tells `observer` of its end. A surface an effect
-    /// closed during the frame runs no stage of its tree.
+    /// the scrolls, of the sizes and of the states and the timers that fall due write what they
+    /// write, the effects run, and then the stages of the tree. Each stage tells `observer` of
+    /// its end. A surface an effect closed during the frame runs no stage of its tree.
     ///
     /// # Errors
     ///
@@ -148,6 +148,7 @@ impl Surfaces {
         shown.refresh_hover(runtime);
         observer.stage_ended(SurfaceStage::Hover);
         shown.follow_scrolls(runtime);
+        shown.follow_sizes(runtime);
         observer.stage_ended(SurfaceStage::Scrolls);
         shown.refresh_followed_states(runtime);
         observer.stage_ended(SurfaceStage::States);

@@ -6,7 +6,7 @@ use std::time::Duration;
 use morok_core::accesskit::ActionRequest;
 use morok_core::{
     DragOutcome, ElementId, ElementTree, IconId, KeyEvent, Modifiers, NativeMenu, Payload, Point, PointerInput,
-    ScrollInput, TextCommand, TimerId,
+    ScrollInput, Size, TextCommand, TimerId,
 };
 use morok_reactive::{Runtime, Scope, Signal};
 use morok_style::{States, StyleSheet, Theme};
@@ -40,6 +40,8 @@ pub struct Surface {
     removed_elements: Vec<ElementId>,
     /// The `Scroll` elements whose scroll components follow, with the signals they follow it by.
     scroll_followers: Vec<(ElementId, Signal<ScrollArea>)>,
+    /// The elements whose sizes components follow, with the signals they follow them by.
+    size_followers: Vec<(ElementId, Signal<Size>)>,
     /// The elements whose states components follow, with the signals they follow them by.
     state_followers: Vec<(ElementId, Signal<States>)>,
     /// What ties the surface to the surface it is opened over; none for the surface of a window.
@@ -67,6 +69,7 @@ impl Surface {
             kit_icon_elements: HashMap::new(),
             removed_elements: Vec::new(),
             scroll_followers: Vec::new(),
+            size_followers: Vec::new(),
             state_followers: Vec::new(),
             overlay: None,
             opened_from_keyboard: false,
@@ -252,6 +255,24 @@ impl Surface {
         area
     }
 
+    /// Writes the size of the border box of each followed element, as the last frame laid it
+    /// out, to the signal that follows it. Called at the start of every frame, before its flush.
+    pub(crate) fn follow_sizes(&mut self, runtime: &mut Runtime<Surfaces>) {
+        for (element, size) in &self.size_followers {
+            let now = self.tree.border_box(*element).size();
+            if runtime.untracked(|runtime| runtime.get(*size)) != now {
+                runtime.set(*size, now);
+            }
+        }
+    }
+
+    /// Starts to follow the size of an element by a signal.
+    pub(crate) fn follow_size(&mut self, runtime: &mut Runtime<Surfaces>, element: ElementId) -> Signal<Size> {
+        let size = runtime.signal(self.tree.border_box(element).size());
+        self.size_followers.push((element, size));
+        size
+    }
+
     /// Tells the signals that follow the states of elements the states the tree holds now.
     pub(crate) fn refresh_followed_states(&mut self, runtime: &mut Runtime<Surfaces>) {
         for (element, states) in &self.state_followers {
@@ -389,6 +410,7 @@ impl Surface {
         self.event_handlers.forget_shortcuts_of_removed_elements(&self.tree);
         let tree = &self.tree;
         self.scroll_followers.retain(|(scroller, _)| tree.contains(*scroller));
+        self.size_followers.retain(|(element, _)| tree.contains(*element));
         self.state_followers.retain(|(element, _)| tree.contains(*element));
         self.timer_handlers.retain(|_, handler| tree.contains(handler.owner));
     }

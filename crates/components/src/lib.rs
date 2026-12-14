@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod activation;
+mod built_row;
 mod button;
 mod cell_alignment;
 mod check_row;
@@ -40,10 +41,14 @@ mod progress_bar;
 mod radio_group;
 mod row_choice;
 mod row_door;
+mod row_goal;
+mod row_heights;
 mod row_list;
 mod row_menu;
 mod row_menu_request;
 mod row_selection;
+mod row_stack;
+mod row_window;
 mod scroll_frame;
 mod scroll_view;
 mod search_field;
@@ -112,6 +117,7 @@ pub use radio_group::RadioGroup;
 pub use row_list::RowList;
 pub use row_menu::RowMenu;
 pub use row_selection::RowSelection;
+pub use row_stack::RowStack;
 pub use scroll_view::ScrollView;
 pub use search_field::SearchField;
 pub use segmented_control::SegmentedControl;

@@ -1,4 +1,4 @@
-use morok_core::{CanvasId, ElementId, ElementTree, IconId, ImageId, Role, VideoId};
+use morok_core::{CanvasId, ElementId, ElementTree, IconId, ImageId, Role, Size, VideoId};
 use morok_reactive::{Effect, Runtime, Scope, Signal};
 use morok_style::States;
 
@@ -81,6 +81,14 @@ impl<'a> Mount<'a> {
     /// A signal that follows the scroll of a `Scroll` element of the surface from frame to frame.
     pub fn follow_scroll(&mut self, scroller: ElementId) -> Signal<ScrollArea> {
         self.surface.follow_scroll(self.runtime, scroller)
+    }
+
+    /// A signal that follows the size of an element of the surface from frame to frame: the size
+    /// of its border box as the last layout gave it. It learns it at the start of a frame, before
+    /// the effects of the frame run, and holds the size the element had when it was asked for
+    /// until then.
+    pub fn follow_size(&mut self, element: ElementId) -> Signal<Size> {
+        self.surface.follow_size(self.runtime, element)
     }
 
     /// A signal that follows the states of an element of the surface from frame to frame: those
