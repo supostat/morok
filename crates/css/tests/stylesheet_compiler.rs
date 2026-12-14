@@ -575,6 +575,20 @@ fn a_background_takes_a_gradient_and_a_color_in_either_order() {
 }
 
 #[test]
+fn display_takes_every_keyword_of_the_subset() {
+    assert_eq!(
+        declarations("display: block; display: inline; display: flex; display: grid; display: none;"),
+        [
+            Declaration::Display(Display::Block),
+            Declaration::Display(Display::Inline),
+            Declaration::Display(Display::Flex),
+            Declaration::Display(Display::Grid),
+            Declaration::Display(Display::None),
+        ]
+    );
+}
+
+#[test]
 fn a_later_declaration_of_a_property_stays_after_the_earlier_one() {
     assert_eq!(
         declarations("display: flex; display: grid;"),

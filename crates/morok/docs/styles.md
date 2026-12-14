@@ -266,7 +266,7 @@ and fails.
 | `transition: display 1s` | `display` cannot be transitioned |
 
 When a value is refused, the hint says what the property takes, in the words of the reference:
-`display: inline-flex` answers ``it takes `block`, `flex`, `grid` or `none` ``.
+`display: inline-flex` answers ``it takes `block`, `inline`, `flex`, `grid` or `none` ``.
 
 Three more facts follow from the list:
 

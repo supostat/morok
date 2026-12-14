@@ -49,6 +49,7 @@ use crate::input::pointer_targets::PointerTargets;
 use crate::input::shortcut::Shortcut;
 use crate::input::shortcut_id::ShortcutId;
 use crate::input::shortcut_scope::ShortcutScope;
+use crate::layout::block_content::BlockContent;
 use crate::layout::geometry_pass::GeometryPass;
 use crate::layout::layout_pass::LayoutPass;
 use crate::media::canvas_id::CanvasId;
@@ -80,9 +81,10 @@ use crate::style::selector_marker::SelectorMarker;
 use crate::style::style_pass::StylePass;
 use crate::style::style_resolver::StyleResolver;
 use crate::style::style_scratch::StyleScratch;
+use crate::text::inline_fragment::InlineFragment;
 use crate::text::line_box::LineBox;
-use crate::text::line_runs::LineRuns;
-use crate::text::text_layout_pass::TextLayoutPass;
+use crate::text::paragraph::Paragraph;
+use crate::text::text_layout_pass::{TextLayoutPass, paragraph_block};
 use crate::text::text_shaper::TextShaper;
 use crate::timing::timer_id::TimerId;
 use crate::timing::timers::Timers;
@@ -149,10 +151,8 @@ pub struct ElementTree {
     damage: Damage,
     /// The damage of changes made since the last display list; it joins the damage of the next one.
     pending_damage: Damage,
-    /// Scratch space for texts whose white space collapses.
-    processed_text: String,
-    /// Scratch space for the runs of every measured line.
-    line_runs: Vec<LineRuns>,
+    /// Scratch space for the paragraph being measured or laid out.
+    paragraph: Paragraph,
     input: InputState,
     /// The number of the last accessibility update worked out.
     accessibility_updates: u64,
@@ -200,8 +200,7 @@ impl ElementTree {
             previous_display_list: DisplayList::default(),
             damage: Damage::default(),
             pending_damage: Damage::default(),
-            processed_text: String::new(),
-            line_runs: Vec::new(),
+            paragraph: Paragraph::default(),
             input: InputState::default(),
             accessibility_updates: 0,
             frame_requests: FrameRequests::awaiting_first_frame(),
@@ -283,6 +282,7 @@ impl ElementTree {
         if self.elements[parent].is_attached {
             self.attach_subtree(child);
             self.elements.invalidate_layout(parent);
+            self.elements.invalidate_text(parent);
             self.paint_order_is_stale = true;
             self.has_unpainted_changes = true;
             self.request_frame();
@@ -307,6 +307,7 @@ impl ElementTree {
         if self.elements[parent].is_attached {
             self.detach_subtree(element);
             self.elements.invalidate_layout(parent);
+            self.elements.invalidate_text(parent);
             self.paint_order_is_stale = true;
             self.has_unpainted_changes = true;
             self.request_frame();
@@ -770,10 +771,66 @@ impl ElementTree {
         surface_transform(&self.elements, element)
     }
 
-    /// The line boxes of a text element as the last layout stage placed them, top to bottom.
-    /// Another element has none.
+    /// The line boxes of a block-level text, or of a block whose children are all
+    /// inline-level, as the last layout stage placed them, top to bottom, relative to its
+    /// border box. Another element has none.
     pub fn line_boxes(&self, element: ElementId) -> &[LineBox] {
         &self.elements[element].text_layout.lines
+    }
+
+    /// The fragments of an inline-level element on the surface, as the last layout stage placed
+    /// them: one for every line its characters are on, top to bottom. An element that is not
+    /// inline-level, or holds no character, has none.
+    pub fn inline_fragments(&self, element: ElementId) -> impl Iterator<Item = Rect> + '_ {
+        let (fragments, origin) = self.paragraph_fragments(element);
+        fragments
+            .iter()
+            .filter(move |fragment| fragment.element == element)
+            .map(move |fragment| {
+                Rect::new(
+                    origin.x + fragment.rect.x,
+                    origin.y + fragment.rect.y,
+                    fragment.rect.width,
+                    fragment.rect.height,
+                )
+            })
+    }
+
+    /// The fragments of the paragraph an inline-level element lies in, and the corner on the
+    /// surface they are relative to: the border box of its block, or the box of the anonymous
+    /// block of its run.
+    fn paragraph_fragments(&self, element: ElementId) -> (&[InlineFragment], Point) {
+        let block = paragraph_block(&self.elements, element);
+        let held = &self.elements[block];
+        let origin = held.border_box.origin();
+        if block == element {
+            return (&[], origin);
+        }
+        match held.flow.content {
+            BlockContent::Paragraph => (&held.text_layout.fragments, origin),
+            BlockContent::Mixed => held
+                .flow
+                .anonymous_blocks
+                .iter()
+                .find(|anonymous_block| {
+                    anonymous_block
+                        .text_layout
+                        .fragments
+                        .iter()
+                        .any(|fragment| fragment.element == element)
+                })
+                .map_or((&[], origin), |anonymous_block| {
+                    let location = anonymous_block.layout.location;
+                    (
+                        &anonymous_block.text_layout.fragments,
+                        Point {
+                            x: origin.x + location.x,
+                            y: origin.y + location.y,
+                        },
+                    )
+                }),
+            BlockContent::Blocks => (&[], origin),
+        }
     }
 
     /// What the surface draws, as the last frame of the tree built it.
@@ -1037,8 +1094,7 @@ impl ElementTree {
                 theme: &self.theme,
                 text_shaper: &mut *text_shaper,
                 scale,
-                processed_text: &mut self.processed_text,
-                line_runs: &mut self.line_runs,
+                paragraph: &mut self.paragraph,
                 laid_out_elements: 0,
             }
             .run(self.root, viewport);
@@ -1055,7 +1111,7 @@ impl ElementTree {
             theme: &self.theme,
             text_shaper,
             scale,
-            processed_text: &mut self.processed_text,
+            paragraph: &mut self.paragraph,
         }
         .run();
         laid_out_elements

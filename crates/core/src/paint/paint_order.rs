@@ -73,6 +73,12 @@ impl PaintOrder<'_> {
         }
     }
 
+    /// Whether the children of the element lie in the flow it is part of: those of a block,
+    /// and those of an inline element, which lie on the lines of its block.
+    fn lays_out_a_flow(&self, id: ElementId) -> bool {
+        matches!(self.elements[id].style.layout.display, Display::Block | Display::Inline)
+    }
+
     fn child(&self, id: ElementId, position: usize) -> ElementId {
         self.elements[id].children[position]
     }
@@ -85,7 +91,7 @@ impl PaintOrder<'_> {
         self.steps.push(PaintStep::Box(id));
         self.begin_content(id);
         match self.elements[id].style.layout.display {
-            Display::Block => {
+            Display::Block | Display::Inline => {
                 self.flow_boxes(id);
                 self.flow_atomic_content(id);
                 self.flow_outlines(id);
@@ -114,7 +120,7 @@ impl PaintOrder<'_> {
                 continue;
             }
             self.steps.push(PaintStep::Box(child));
-            if self.elements[child].style.layout.display == Display::Block {
+            if self.lays_out_a_flow(child) {
                 self.begin_content(child);
                 self.flow_boxes(child);
                 self.end_content(child);
@@ -130,7 +136,7 @@ impl PaintOrder<'_> {
             }
             self.begin_content(child);
             match self.elements[child].style.layout.display {
-                Display::Block => self.flow_atomic_content(child),
+                Display::Block | Display::Inline => self.flow_atomic_content(child),
                 Display::Flex | Display::Grid => self.items(child),
                 Display::None => unreachable!("an element without a box does not paint in flow"),
             }
@@ -144,7 +150,7 @@ impl PaintOrder<'_> {
             if !self.paints_in_flow(child) {
                 continue;
             }
-            if self.elements[child].style.layout.display == Display::Block {
+            if self.lays_out_a_flow(child) {
                 self.begin_content(child);
                 self.flow_outlines(child);
                 self.end_content(child);

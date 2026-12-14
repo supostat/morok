@@ -430,7 +430,7 @@ fn a_mismatch_names_what_the_property_takes() {
 
     assert_eq!(
         diagnostics[0].to_string(),
-        "error[morok-css]: `display` does not support this value\n --> component.css:1:15\n  |\n1 | .a { display: inline-flex; }\n  |               ^^^^^^^^^^^ it takes `block`, `flex`, `grid` or `none`"
+        "error[morok-css]: `display` does not support this value\n --> component.css:1:15\n  |\n1 | .a { display: inline-flex; }\n  |               ^^^^^^^^^^^ it takes `block`, `inline`, `flex`, `grid` or `none`"
     );
 }
 

@@ -6,7 +6,9 @@ use crate::dirty::Dirty;
 use crate::element_arena::ElementArena;
 use crate::element_id::ElementId;
 use crate::motion::motion_resolver::MotionResolver;
+use crate::role::Role;
 use crate::style::computed_style::ComputedStyle;
+use crate::style::positioning::Positioning;
 use crate::style::style_outcome::StyleOutcome;
 use crate::style::style_resolver::StyleResolver;
 use crate::style::style_scratch::StyleScratch;
@@ -70,13 +72,16 @@ impl StylePass<'_> {
             }
         });
         let parent_is_rendered = parent.is_none_or(|parent| parent.is_rendered);
-        let base = self.resolver.resolve(
+        let mut base = self.resolver.resolve(
             element.selector_target(),
             parent,
             &element.inline_style,
             &mut self.scratch.matched_rules,
             &mut self.scratch.base_lists,
         );
+        if base.layout.display == Display::Inline && !self.may_be_inline(id, &base) {
+            base.layout.display = Display::Block;
+        }
         outcome.resolved_elements += 1;
         let is_rendered = parent_is_rendered && base.layout.display != Display::None;
         let element = &mut self.elements[id];
@@ -92,6 +97,18 @@ impl StylePass<'_> {
         if was_rendered != is_rendered {
             self.mark_children(id);
         }
+    }
+
+    /// Whether the element may lie on the lines of a paragraph. Only a text and a plain element
+    /// may. The root, a child of a flex or a grid container and an absolutely positioned element
+    /// are blockified, as CSS has it.
+    fn may_be_inline(&self, id: ElementId, base: &ComputedStyle) -> bool {
+        let element = &self.elements[id];
+        matches!(element.role, Role::Text | Role::Element)
+            && base.layout.positioning != Positioning::Absolute
+            && element
+                .parent
+                .is_some_and(|parent| !blockifies_children(self.elements[parent].style.layout.display))
     }
 
     /// Works out what the element shows at the time of the frame from the style its motion runs on.
@@ -125,8 +142,18 @@ impl StylePass<'_> {
             element.lists.copy_from(&self.scratch.shown_lists);
         }
         let previous = mem::replace(&mut element.style, style);
+        let is_inline = style.layout.display == Display::Inline;
         if previous.layout != style.layout {
             self.elements.invalidate_layout(id);
+            if is_inline {
+                self.elements.invalidate_text(id);
+            }
+        }
+        if previous.layout.display != style.layout.display {
+            self.invalidate_paragraphs_around(id);
+        }
+        if blockifies_children(previous.layout.display) != blockifies_children(style.layout.display) {
+            self.mark_children(id);
         }
         if changes_paint_order(&previous, &style) {
             outcome.reorders_paint = true;
@@ -135,7 +162,7 @@ impl StylePass<'_> {
             self.elements[id].dirty.insert(Dirty::PAINT);
             outcome.repaints = true;
         }
-        if previous.text != style.text && self.elements[id].role.sets_lines() {
+        if previous.text != style.text && (self.elements[id].role.sets_lines() || is_inline) {
             self.elements.invalidate_layout(id);
             self.elements.invalidate_text(id);
         }
@@ -143,7 +170,17 @@ impl StylePass<'_> {
             self.mark_children(id);
         }
         if cuts_text_differently(&previous, &style) {
+            self.elements.invalidate_text(id);
             self.invalidate_text_of_children(id);
+        }
+    }
+
+    /// An element that takes or leaves the lines of a paragraph changes the paragraph of its
+    /// parent, and the lines it had as a block of its own go.
+    fn invalidate_paragraphs_around(&mut self, id: ElementId) {
+        self.elements.invalidate_text(id);
+        if let Some(parent) = self.elements[id].parent {
+            self.elements.invalidate_text(parent);
         }
     }
 
@@ -165,8 +202,14 @@ impl StylePass<'_> {
     }
 }
 
-/// Whether the text children of the element are cut with an ellipsis under one style and not
-/// under the other.
+/// Whether the children of a container of this display are blockified: those of a flex or a
+/// grid container are its items, never inline-level.
+fn blockifies_children(display: Display) -> bool {
+    matches!(display, Display::Flex | Display::Grid)
+}
+
+/// Whether the lines of the element or of its text children are cut with an ellipsis under one
+/// style and not under the other.
 fn cuts_text_differently(previous: &ComputedStyle, style: &ComputedStyle) -> bool {
     previous.text.text_overflow != style.text.text_overflow || previous.layout.overflow_x != style.layout.overflow_x
 }

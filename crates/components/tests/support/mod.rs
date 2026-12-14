@@ -100,6 +100,7 @@ impl TextShaper for OneLineShaper {
                     end: shaped.glyphs.len() as u32,
                 },
                 source: source as u32,
+                advance: (shaped.glyphs.len() as u32 - glyphs_start) as f32 * advance,
             });
         }
         shaped.lines.push(ShapedLine {

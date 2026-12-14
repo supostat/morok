@@ -50,6 +50,8 @@ struct SetCharacter {
     source: u32,
     character: char,
     space_before: f32,
+    /// The advance of the glyph alone.
+    glyph_advance: f32,
     advance: f32,
 }
 
@@ -94,11 +96,13 @@ impl MonospaceShaper {
         } else {
             0.0
         };
+        let glyph_advance = Self::glyph_advance(run);
         SetCharacter {
             source: source as u32,
             character,
             space_before,
-            advance: space_before + Self::glyph_advance(run) + space_after,
+            glyph_advance,
+            advance: space_before + glyph_advance + space_after,
         }
     }
 
@@ -239,6 +243,7 @@ impl MonospaceShaper {
                         end: glyphs_at,
                     },
                     source: character.source,
+                    advance: 0.0,
                 });
             }
             shaped.glyphs.push(ShapedGlyph {
@@ -246,7 +251,9 @@ impl MonospaceShaper {
                 x: x + character.space_before,
                 y: 0.0,
             });
-            shaped.runs.last_mut().expect("a run was opened").glyphs.end += 1;
+            let run = shaped.runs.last_mut().expect("a run was opened");
+            run.glyphs.end += 1;
+            run.advance += character.glyph_advance;
             x += character.advance;
         }
         x
@@ -308,6 +315,7 @@ impl TextShaper for MonospaceShaper {
                     source: 0,
                     character: ELLIPSIS,
                     space_before: 0.0,
+                    glyph_advance: ellipsis_advance,
                     advance: ellipsis_advance,
                 });
             }

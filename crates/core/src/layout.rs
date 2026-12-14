@@ -1,3 +1,6 @@
+pub(crate) mod anonymous_block;
+pub(crate) mod block_content;
+pub(crate) mod block_flow;
 pub(crate) mod calc_handle;
 pub(crate) mod child_nodes;
 pub(crate) mod element_styles;
@@ -5,7 +8,7 @@ pub(crate) mod geometry_pass;
 pub(crate) mod grid_tracks;
 pub(crate) mod layout_pass;
 pub(crate) mod length_slot;
-mod node_id;
+pub(crate) mod node_id;
 pub(crate) mod taffy_length;
 pub(crate) mod taffy_style;
 pub(crate) mod template_tracks;

@@ -4,7 +4,9 @@ use morok_core::{
     CaretLine, CaretLines, CaretStop, FontId, FontMetrics, FontRequest, ItemRange, LineRuns, ShapedGlyph, ShapedLine,
     ShapedRun, ShapedText, TextExtent, TextRequest, TextRun, TextShaper, WidthConstraint,
 };
-use objc2_core_foundation::{CFArray, CFDictionary, CFIndex, CFRange, CFRetained, CFString, CFType, CGPoint, Type};
+use objc2_core_foundation::{
+    CFArray, CFDictionary, CFIndex, CFRange, CFRetained, CFString, CFType, CGPoint, CGSize, Type,
+};
 use objc2_core_graphics::CGGlyph;
 use objc2_core_text::{CTFont, CTLine, CTLineTruncationType, CTRun, kCTFontAttributeName, kCTRunDelegateAttributeName};
 use unicode_segmentation::UnicodeSegmentation;
@@ -37,6 +39,7 @@ pub struct CoreTextShaper {
 struct RunGlyphs {
     glyphs: Vec<CGGlyph>,
     positions: Vec<CGPoint>,
+    advances: Vec<CGSize>,
     string_indices: Vec<CFIndex>,
 }
 
@@ -88,18 +91,27 @@ impl RunGlyphs {
             }
             self.glyphs.resize(glyph_count, 0);
             self.positions.resize(glyph_count, CGPoint { x: 0.0, y: 0.0 });
+            self.advances.resize(
+                glyph_count,
+                CGSize {
+                    width: 0.0,
+                    height: 0.0,
+                },
+            );
             self.string_indices.resize(glyph_count, 0);
             let whole_run = CFRange { location: 0, length: 0 };
             // SAFETY: the buffers hold as many entries as the run has glyphs.
             unsafe {
                 run.glyphs(whole_run, NonNull::from(&mut self.glyphs[0]));
                 run.positions(whole_run, NonNull::from(&mut self.positions[0]));
+                run.advances(whole_run, NonNull::from(&mut self.advances[0]));
                 run.string_indices(whole_run, NonNull::from(&mut self.string_indices[0]));
             }
             let font = run_font(&attributes);
             let is_ellipsis = typeset.is_ellipsis(&attributes);
             let mut previous_source = None;
-            for ((glyph, position), string_index) in self.glyphs.iter().zip(&self.positions).zip(&self.string_indices) {
+            let glyphs = self.glyphs.iter().zip(&self.positions).zip(&self.advances);
+            for (((glyph, position), advance), string_index) in glyphs.zip(&self.string_indices) {
                 let source = if is_ellipsis {
                     0
                 } else {
@@ -114,6 +126,7 @@ impl RunGlyphs {
                             end: glyphs_at,
                         },
                         source,
+                        advance: 0.0,
                     });
                     previous_source = Some(source);
                 }
@@ -122,7 +135,9 @@ impl RunGlyphs {
                     x: position.x as f32,
                     y: -position.y as f32,
                 });
-                shaped.runs.last_mut().expect("a run was opened").glyphs.end += 1;
+                let shaped_run = shaped.runs.last_mut().expect("a run was opened");
+                shaped_run.glyphs.end += 1;
+                shaped_run.advance += advance.width as f32;
             }
         }
         shaped.lines.push(ShapedLine {

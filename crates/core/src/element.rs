@@ -1,4 +1,4 @@
-use morok_style::{Class, Overflow, States};
+use morok_style::{Class, Display, Overflow, States};
 use taffy::{Cache, DetailedLayoutInfo, Layout};
 
 use crate::accessibility::semantics::Semantics;
@@ -10,6 +10,7 @@ use crate::element_id::ElementId;
 use crate::geometry::offset::Offset;
 use crate::geometry::rect::Rect;
 use crate::input::focusability::Focusability;
+use crate::layout::block_flow::BlockFlow;
 use crate::media::media_content::MediaContent;
 use crate::motion::element_motion::ElementMotion;
 use crate::paint::painted_element::PaintedElement;
@@ -59,10 +60,13 @@ pub(crate) struct Element {
     /// The containing block of an out-of-flow element: the ancestor its box is relative to.
     pub(crate) containing_block: Option<ElementId>,
     pub(crate) grid_info: DetailedLayoutInfo<String>,
+    /// How the element lays out its children: as blocks, as the lines of a paragraph, or both.
+    pub(crate) flow: BlockFlow,
     /// The border box on the surface.
     pub(crate) border_box: Rect,
     pub(crate) painted: PaintedElement,
-    /// The lines of the text; empty unless the element is a text.
+    /// The lines of a text, or of the paragraph of a block whose children are all inline-level;
+    /// empty for the others.
     pub(crate) text_layout: TextLayout,
     /// The text the user edits in an element of an editable role; none for the others.
     pub(crate) editable: Option<Box<EditableText>>,
@@ -104,6 +108,7 @@ impl Element {
             layout: Layout::new(),
             containing_block: None,
             grid_info: DetailedLayoutInfo::None,
+            flow: BlockFlow::default(),
             border_box: Rect::ZERO,
             painted: PaintedElement::default(),
             text_layout: TextLayout::default(),
@@ -131,10 +136,11 @@ impl Element {
         }
     }
 
-    /// Whether the boxes of the tree stay as they are whatever text the element holds: along each
-    /// axis its size is a length, or the element is absolutely positioned between two insets
-    /// with no size of its own, which its containing block alone sets; and its parent hides what
-    /// overflows it, so that no scroll is as long as the text.
+    /// Whether the boxes of the tree stay as they are whatever text the element holds: it is
+    /// block-level, for an inline text lies on the lines of its block; along each axis its size
+    /// is a length, or the element is absolutely positioned between two insets with no size of
+    /// its own, which its containing block alone sets; and its parent hides what overflows it,
+    /// so that no scroll is as long as the text.
     pub(crate) fn keeps_its_box_for_any_text(&self, parent: &Self) -> bool {
         let layout = &self.style.layout;
         let is_length = |size: ResolvedLengthOrAuto| {
@@ -152,7 +158,8 @@ impl Element {
                     && matches!(end, ResolvedLengthOrAuto::Length(_)))
         };
         let hides_overflow = |overflow: Overflow| overflow == Overflow::Hidden;
-        is_set_by(layout.width, layout.inset.left, layout.inset.right)
+        layout.display != Display::Inline
+            && is_set_by(layout.width, layout.inset.left, layout.inset.right)
             && is_set_by(layout.height, layout.inset.top, layout.inset.bottom)
             && hides_overflow(parent.style.layout.overflow_x)
             && hides_overflow(parent.style.layout.overflow_y)

@@ -10,7 +10,7 @@ A rule declares these properties; the compiler refuses any other.
 
 ### Layout
 
-- `display` takes `block`, `flex`, `grid` or `none`
+- `display` takes `block`, `inline`, `flex`, `grid` or `none`
 - `position` takes `relative`, `absolute` or `sticky`
 - `overflow` takes one or two of `visible`, `hidden`, `auto` and `scroll`
 - `overflow-x` takes `visible`, `hidden`, `auto` or `scroll`

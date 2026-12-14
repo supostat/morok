@@ -6,8 +6,9 @@ use crate::property::Property;
 use crate::property_syntax::{four_values, keyword, length};
 use crate::value_error::ValueResult;
 
-const DISPLAYS: [(&str, Display); 4] = [
+const DISPLAYS: [(&str, Display); 5] = [
     ("block", Display::Block),
+    ("inline", Display::Inline),
     ("flex", Display::Flex),
     ("grid", Display::Grid),
     ("none", Display::None),
@@ -38,7 +39,7 @@ const GAP: &str = "a length, a percentage or `calc()`, not negative";
 pub(crate) const PROPERTIES: &[Property] = &[
     Property {
         name: "display",
-        expectation: "`block`, `flex`, `grid` or `none`",
+        expectation: "`block`, `inline`, `flex`, `grid` or `none`",
         parse: |_, input| Ok(vec![Declaration::Display(keyword(input, &DISPLAYS)?)]),
     },
     Property {

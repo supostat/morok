@@ -2,7 +2,7 @@ use crate::style::text_style::TextStyle;
 use crate::text::font_metrics::FontMetrics;
 
 /// The line box of CSS for a font: its height and where the baseline lies in it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct LineMetrics {
     pub(crate) line_height: f32,
     /// From the top of the line box down to the baseline.

@@ -11,6 +11,10 @@ use crate::style::layout_style::LayoutStyle;
 use crate::style::resolved_length::ResolvedLength;
 use crate::style::resolved_length_or_auto::ResolvedLengthOrAuto;
 
+/// The style of an anonymous block: a block of no size of its own, with no margin, border or
+/// padding, as CSS gives it.
+static ANONYMOUS_BLOCK_STYLE: LayoutStyle = LayoutStyle::INITIAL;
+
 /// The layout styles of the elements of a tree, as Taffy reads them.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ElementStyles<'a> {
@@ -29,6 +33,22 @@ impl<'a> ElementStyles<'a> {
             theme: self.theme,
             fills_viewport: element.parent.is_none(),
             is_replaced: matches!(element.role, Role::Image | Role::Video),
+        }
+    }
+
+    /// The style of the anonymous block of a run of inline-level children of `block`.
+    pub(crate) fn anonymous_block_style(self, block: ElementId) -> TaffyStyle<'a> {
+        TaffyStyle {
+            element_index: block.index(),
+            style: &ANONYMOUS_BLOCK_STYLE,
+            tracks: GridTracks {
+                style: &ANONYMOUS_BLOCK_STYLE,
+                style_sheet: self.style_sheet,
+                inline_style: &self.elements[block].inline_style,
+            },
+            theme: self.theme,
+            fills_viewport: false,
+            is_replaced: false,
         }
     }
 
