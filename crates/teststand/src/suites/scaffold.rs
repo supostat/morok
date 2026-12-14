@@ -171,7 +171,7 @@ fn split_view(scene: &mut Scene) {
         let details_width = mount.runtime().signal(170.0_f32);
         SplitView::new()
             .pane(SplitPane::sized(places_width, 100.0..=240.0, pane("Places")))
-            .pane(SplitPane::flexible(pane("Files")))
+            .flexible(pane("Files"))
             .pane(SplitPane::sized(details_width, 120.0..=260.0, pane("Details")))
             .label("Panes")
             .mount(mount)
@@ -192,7 +192,7 @@ fn split_vertical(scene: &mut Scene) {
         SplitView::new()
             .axis(SplitAxis::Vertical)
             .pane(SplitPane::sized(places_height, 40.0..=120.0, pane("Places")))
-            .pane(SplitPane::flexible(pane("Files")))
+            .flexible(pane("Files"))
             .pane(SplitPane::sized(details_height, 50.0..=140.0, pane("Details")))
             .label("Panes")
             .mount(mount)
@@ -213,7 +213,7 @@ fn window(scene: &mut Scene) {
         let sidebar_width = mount.runtime().signal(190.0_f32);
         SplitView::new()
             .pane(SplitPane::sized(sidebar_width, 140.0..=280.0, sidebar("macintosh")))
-            .pane(SplitPane::flexible(pane("12 items")))
+            .flexible(pane("12 items"))
             .label("Sidebar")
             .mount(mount)
     });

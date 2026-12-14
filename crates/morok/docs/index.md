@@ -84,7 +84,9 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Sidebar` | The column at the side of a window that leads to its places. | `crates/catalog/src/catalog_window.rs` | `crates/components/src/sidebar.rs` |
 | `SidebarItem` | A place a sidebar leads to: its name, icon and detail. | `crates/catalog/src/catalog_window.rs` | `crates/components/src/sidebar_item.rs` |
 | `SplitView` | Panes along an axis with dividers the user drags. | `crates/catalog/src/catalog_window.rs` | `crates/components/src/split_view.rs` |
-| `SplitPane` | A pane of a split view: what it shows and how long it is. | `crates/catalog/src/catalog_window.rs` | `crates/components/src/split_pane.rs` |
+| `SplitPane` | A pane of a split view of a length of its own: what it shows and how long it is. | `crates/catalog/src/catalog_window.rs` | `crates/components/src/split_pane.rs` |
+| `NoFlexiblePane` | The state of a split view before it has the pane that takes the room the others leave: it does not mount. | — | `crates/components/src/no_flexible_pane.rs` |
+| `WithFlexiblePane` | The state of a split view once it has the pane that takes the room the others leave: it mounts. | — | `crates/components/src/with_flexible_pane.rs` |
 | `SplitAxis` | Whether a split view lays its panes side by side or one above another. | `crates/catalog/src/pages/scaffolding_page.rs` | `crates/components/src/split_axis.rs` |
 | `ScrollView` | A region whose content scrolls under overlay scroll bars. | `crates/catalog/src/page.rs` | `crates/components/src/scroll_view.rs` |
 | `Popover` | A floating panel that belongs to a control. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/popover.rs` |

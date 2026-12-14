@@ -77,7 +77,7 @@ pub(crate) fn mount(mount: &mut Mount<'_>, work: &PageWork) -> ElementId {
     let work = work.clone();
     let split_view = SplitView::new()
         .pane(SplitPane::sized(thread_pane_width, THREAD_PANE_LIMITS, threads_pane))
-        .pane(SplitPane::flexible(move |mount| feed_pane(mount, &work)))
+        .flexible(move |mount| feed_pane(mount, &work))
         .label("Chat")
         .mount(mount);
     mount.element().class(CLASSES.chat).child(split_view).id()

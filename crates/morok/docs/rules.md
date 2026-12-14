@@ -52,8 +52,6 @@ application meets first.
 | A use of a `Signal`, `Memo` or `Effect` | The scope that owned its node was disposed. |
 | A read of a memo | The memo reads its own value while computing it. |
 | `Runtime::flush` | Called from inside an effect. |
-| `SplitView::mount` | The view has not exactly one flexible pane. |
-| `SplitPane::collapsible` | The pane is the flexible one. |
 | `Slider::range` | The range holds one number or none, or the step does not move forward. |
 | `MenuItem::on_choose` | The item is a submenu or a separator. |
 | `ElementBuilder::placeholder` | The element edits no text. |
@@ -152,6 +150,72 @@ use morok::core::ElementId;
 fn sidebar_without_options(mount: &mut Mount<'_>) -> ElementId {
     let place = mount.runtime().signal(0);
     Sidebar::new(place).heading("MAILBOXES").mount(mount)
+}
+```
+
+A split view mounts once it has the pane that takes the room the others leave, and takes one
+such pane alone. `SplitView::new` gives the view in the state `NoFlexiblePane`; `flexible`
+belongs to that state and turns it into `WithFlexiblePane`, and `mount` belongs to that state
+alone. `pane` adds a `SplitPane::sized` in either state, so the panes stand in the order of the
+calls. Every `SplitPane` has a length of its own, so every one of them may fold.
+
+```rust
+use morok::components::view::Mount;
+use morok::components::{SplitPane, SplitView};
+use morok::core::ElementId;
+
+fn split_view_with_a_flexible_pane(mount: &mut Mount<'_>) -> ElementId {
+    let sidebar_width = mount.runtime().signal(200.0_f32);
+    let is_sidebar_folded = mount.runtime().signal(false);
+    SplitView::new()
+        .pane(
+            SplitPane::sized(sidebar_width, 120.0..=320.0, |mount| mount.text("Places").id())
+                .collapsible(is_sidebar_folded),
+        )
+        .flexible(|mount| mount.text("Files").id())
+        .mount(mount)
+}
+```
+
+A view without the flexible pane, a view with two, and a flexible pane that folds do not compile:
+
+```rust,compile_fail
+use morok::components::view::Mount;
+use morok::components::{SplitPane, SplitView};
+use morok::core::ElementId;
+
+fn split_view_without_a_flexible_pane(mount: &mut Mount<'_>) -> ElementId {
+    let sidebar_width = mount.runtime().signal(200.0_f32);
+    SplitView::new()
+        .pane(SplitPane::sized(sidebar_width, 120.0..=320.0, |mount| mount.text("Places").id()))
+        .mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::SplitView;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn split_view_with_two_flexible_panes(mount: &mut Mount<'_>) -> ElementId {
+    SplitView::new()
+        .flexible(|mount| mount.text("Files").id())
+        .flexible(|mount| mount.text("Preview").id())
+        .mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::SplitView;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn split_view_with_a_folding_flexible_pane(mount: &mut Mount<'_>) -> ElementId {
+    let is_files_folded = mount.runtime().signal(false);
+    SplitView::new()
+        .flexible(|mount| mount.text("Files").id())
+        .collapsible(is_files_folded)
+        .mount(mount)
 }
 ```
 

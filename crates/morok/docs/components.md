@@ -336,12 +336,12 @@ puts all of them together.
 | `Toolbar` | `Toolbar::new()`, then its parts left to right: `title(text)`, `item(component)` for a control, `spacer()` for the room between. |
 | `StatusBar` | `StatusBar::new()`, then `text(text)`, `command(chord, label, on_press)` and `spacer()`. |
 | `Sidebar` | `Sidebar::new(selected)` over a `Signal<Value>`, then `heading(text)` and `item(SidebarItem::new(value, label))`; a `SidebarItem` takes an `icon` and a `detail`. |
-| `SplitView` | `SplitView::new()`, then a `pane` for every pane: `SplitPane::sized(length, limits, content)` over a `Signal<f32>` the divider writes, and exactly one `SplitPane::flexible(content)` that takes the rest. `axis(SplitAxis::Vertical)` stacks the panes. |
+| `SplitView` | `SplitView::new()`, then the panes in their order: a `pane(SplitPane::sized(length, limits, content))` over a `Signal<f32>` the divider writes for a pane of a length of its own, and one `flexible(content)` for the pane that takes the rest; the view mounts once it has that one. `axis(SplitAxis::Vertical)` stacks the panes. |
 | `ScrollView` | `ScrollView::new(content)`: a region whose content scrolls under overlay scroll bars. Whoever uses it gives it its size. |
 
 Where a part is built by a component of the application — the `item` of a `Toolbar`, the content
-of a `SplitPane` or a `ScrollView` — it is handed as a closure that the scaffold calls with its
-own `Mount`:
+of a pane of a `SplitView` or a `ScrollView` — it is handed as a closure that the scaffold calls
+with its own `Mount`:
 
 ```rust
 use morok::components::view::Mount;
@@ -360,7 +360,7 @@ fn workbench(mount: &mut Mount<'_>) -> ElementId {
         .pane(SplitPane::sized(sidebar_width, 160.0..=320.0, |mount| {
             mount.text("Places").id()
         }))
-        .pane(SplitPane::flexible(|mount| mount.text("The document").id()))
+        .flexible(|mount| mount.text("The document").id())
         .label("Workbench")
         .mount(mount);
     mount.element().child(toolbar).child(panes).id()

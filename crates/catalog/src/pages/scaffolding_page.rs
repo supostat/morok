@@ -112,7 +112,7 @@ fn side_by_side_split(mount: &mut Mount<'_>) -> ElementId {
     let are_details_folded = mount.runtime().signal(false);
     let split_view = SplitView::new()
         .pane(SplitPane::sized(places_width, 100.0..=240.0, pane("Places")))
-        .pane(SplitPane::flexible(pane("Files")))
+        .flexible(pane("Files"))
         .pane(SplitPane::sized(details_width, 120.0..=260.0, pane("Details")).collapsible(are_details_folded))
         .label("Panes")
         .mount(mount);
@@ -125,7 +125,7 @@ fn vertical_split(mount: &mut Mount<'_>) -> ElementId {
     let is_preview_folded = mount.runtime().signal(false);
     let split_view = SplitView::new()
         .axis(SplitAxis::Vertical)
-        .pane(SplitPane::flexible(pane("Files")))
+        .flexible(pane("Files"))
         .pane(SplitPane::sized(preview_height, 40.0..=110.0, pane("Preview")).collapsible(is_preview_folded))
         .label("Preview")
         .mount(mount);

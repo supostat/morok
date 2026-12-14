@@ -49,7 +49,7 @@ mod split_view {
                     SplitPane::sized(first_length, 80.0..=200.0, |mount| mount.text("Sidebar").id())
                         .collapsible(first_is_collapsed),
                 )
-                .pane(SplitPane::flexible(|mount| mount.text("Files").id()))
+                .flexible(|mount| mount.text("Files").id())
                 .pane(SplitPane::sized(last_length, 60.0..=160.0, |mount| {
                     mount.text("Inspector").id()
                 }))

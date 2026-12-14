@@ -72,9 +72,7 @@ pub(crate) fn mount(mount: &mut Mount<'_>, catalog: &Catalog, first_page: Page) 
         .pane(SplitPane::sized(sidebar_width, SIDEBAR_LIMITS, move |mount| {
             pages_sidebar(mount, page)
         }))
-        .pane(SplitPane::flexible(move |mount| {
-            page_room(mount, page, &gallery, &work)
-        }))
+        .flexible(move |mount| page_room(mount, page, &gallery, &work))
         .label("Catalog")
         .mount(mount);
     let body = mount.element().class(CLASSES.catalog_body).child(split_view).id();

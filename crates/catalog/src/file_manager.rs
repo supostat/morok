@@ -98,7 +98,7 @@ impl FileManager {
             .mount(mount);
         let [left, right] = panes;
         let split_view = SplitView::new()
-            .pane(SplitPane::flexible(move |mount| left.mount(mount, active)))
+            .flexible(move |mount| left.mount(mount, active))
             .pane(
                 SplitPane::sized(second_pane_width, SECOND_PANE_LIMITS, move |mount| {
                     right.mount(mount, active)

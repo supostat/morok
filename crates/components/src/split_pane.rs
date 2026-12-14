@@ -6,12 +6,13 @@ use morok_reactive::Signal;
 
 use crate::view::Mount;
 
-/// A pane of a split view: what it shows, and how long it is along the axis of the view.
+/// A pane of a split view of a length of its own: what it shows, and how long it is along the
+/// axis of the view. The pane that takes the room the others leave is given to
+/// [`SplitView::flexible`](crate::SplitView::flexible).
 pub struct SplitPane {
     pub(crate) content: Box<dyn FnOnce(&mut Mount<'_>) -> ElementId>,
-    /// How long the pane is along the axis; none for the pane that takes the room the others
-    /// leave.
-    pub(crate) length: Option<Signal<f32>>,
+    /// How long the pane is along the axis.
+    pub(crate) length: Signal<f32>,
     /// The shortest and the longest the divider of the pane makes it.
     pub(crate) limits: RangeInclusive<f32>,
     /// Whether the pane is folded away, for a pane the divider folds.
@@ -19,16 +20,6 @@ pub struct SplitPane {
 }
 
 impl SplitPane {
-    /// A pane that takes the room the other panes leave. A split view has one.
-    pub fn flexible(content: impl FnOnce(&mut Mount<'_>) -> ElementId + 'static) -> Self {
-        Self {
-            content: Box::new(content),
-            length: None,
-            limits: 0.0..=0.0,
-            is_collapsed: None,
-        }
-    }
-
     /// A pane as long as `length` holds along the axis of its view, in CSS pixels: as wide in
     /// a view of panes side by side, as tall in one of panes one above another. The divider
     /// between it and the pane next to it writes the signal, within `limits`.
@@ -39,7 +30,7 @@ impl SplitPane {
     ) -> Self {
         Self {
             content: Box::new(content),
-            length: Some(length),
+            length,
             limits,
             is_collapsed: None,
         }
@@ -49,13 +40,8 @@ impl SplitPane {
     /// arrow key that shortens it at that length, writes `true` to the signal, and a drag or
     /// an arrow back out writes `false`. The application folds and unfolds the pane by the
     /// same signal.
-    ///
-    /// # Panics
-    ///
-    /// When the pane is the flexible one.
     #[must_use]
     pub fn collapsible(mut self, is_collapsed: Signal<bool>) -> Self {
-        assert!(self.length.is_some(), "only a pane of a length of its own folds away");
         self.is_collapsed = Some(is_collapsed);
         self
     }
