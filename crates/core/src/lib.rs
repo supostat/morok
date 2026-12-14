@@ -99,6 +99,7 @@ pub use paint::gradient_stop::GradientStop;
 pub use paint::group_effects::GroupEffects;
 pub use paint::item_range::ItemRange;
 pub use role::Role;
+pub use scroll::scroll_anchor::ScrollAnchor;
 pub use scroll::scroll_bars::ScrollBars;
 pub use scroll::scroll_input::ScrollInput;
 pub use scroll::scroll_phase::ScrollPhase;

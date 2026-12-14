@@ -1,4 +1,3 @@
-use std::mem;
 use std::ptr::{self, NonNull};
 
 use morok_core::{
@@ -28,12 +27,17 @@ pub struct CoreTextShaper {
     /// sets them.
     run_font_ids: Vec<FontId>,
     run_fonts: Vec<CFRetained<CTFont>>,
-    /// Scratch space for the glyphs of a run, their positions and the offsets of the set text
-    /// they come from.
-    run_glyphs: Vec<CGGlyph>,
-    run_positions: Vec<CGPoint>,
-    run_string_indices: Vec<CFIndex>,
+    run_glyphs: RunGlyphs,
     typeset_scratch: TypesetScratch,
+}
+
+/// Scratch space for the glyphs of a run Core Text set, their positions and the offsets of the
+/// set text they come from.
+#[derive(Debug, Default)]
+struct RunGlyphs {
+    glyphs: Vec<CGGlyph>,
+    positions: Vec<CGPoint>,
+    string_indices: Vec<CFIndex>,
 }
 
 impl CoreTextShaper {
@@ -58,7 +62,9 @@ impl CoreTextShaper {
             self.run_fonts.push(library.font(font).retain());
         }
     }
+}
 
+impl RunGlyphs {
     /// Appends the runs of a line Core Text set, left to right as they are drawn, the
     /// placeholders of the room at the edges of runs left out. A run of Core Text that holds
     /// glyphs of several runs of the request, set in one font, is split where its glyphs pass
@@ -80,25 +86,20 @@ impl CoreTextShaper {
             if glyph_count == 0 {
                 continue;
             }
-            self.run_glyphs.resize(glyph_count, 0);
-            self.run_positions.resize(glyph_count, CGPoint { x: 0.0, y: 0.0 });
-            self.run_string_indices.resize(glyph_count, 0);
+            self.glyphs.resize(glyph_count, 0);
+            self.positions.resize(glyph_count, CGPoint { x: 0.0, y: 0.0 });
+            self.string_indices.resize(glyph_count, 0);
             let whole_run = CFRange { location: 0, length: 0 };
             // SAFETY: the buffers hold as many entries as the run has glyphs.
             unsafe {
-                run.glyphs(whole_run, NonNull::from(&mut self.run_glyphs[0]));
-                run.positions(whole_run, NonNull::from(&mut self.run_positions[0]));
-                run.string_indices(whole_run, NonNull::from(&mut self.run_string_indices[0]));
+                run.glyphs(whole_run, NonNull::from(&mut self.glyphs[0]));
+                run.positions(whole_run, NonNull::from(&mut self.positions[0]));
+                run.string_indices(whole_run, NonNull::from(&mut self.string_indices[0]));
             }
             let font = run_font(&attributes);
             let is_ellipsis = typeset.is_ellipsis(&attributes);
             let mut previous_source = None;
-            for ((glyph, position), string_index) in self
-                .run_glyphs
-                .iter()
-                .zip(&self.run_positions)
-                .zip(&self.run_string_indices)
-            {
+            for ((glyph, position), string_index) in self.glyphs.iter().zip(&self.positions).zip(&self.string_indices) {
                 let source = if is_ellipsis {
                     0
                 } else {
@@ -190,8 +191,8 @@ impl TextShaper for CoreTextShaper {
             return;
         }
         self.resolve_fonts(request.runs);
-        let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(request, &self.run_fonts, &mut typeset_scratch);
+        let typeset = TypesetText::new(request, &self.run_fonts, &mut self.typeset_scratch);
+        let run_glyphs = &mut self.run_glyphs;
         typeset.for_each_line(|line| {
             let cut = ellipsis_width
                 .filter(|width| line_width(line) > width + FIT_TOLERANCE)
@@ -205,10 +206,8 @@ impl TextShaper for CoreTextShaper {
                         )
                     }
                 });
-            self.append_line(&typeset, cut.as_deref().unwrap_or(line), shaped);
+            run_glyphs.append_line(&typeset, cut.as_deref().unwrap_or(line), shaped);
         });
-        drop(typeset);
-        self.typeset_scratch = typeset_scratch;
     }
 
     fn shape_editable(&mut self, request: &TextRequest<'_>, shaped: &mut ShapedText, carets: &mut CaretLines) {
@@ -218,8 +217,8 @@ impl TextShaper for CoreTextShaper {
             return;
         }
         self.resolve_fonts(request.runs);
-        let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(request, &self.run_fonts, &mut typeset_scratch);
+        let typeset = TypesetText::new(request, &self.run_fonts, &mut self.typeset_scratch);
+        let run_glyphs = &mut self.run_glyphs;
         let mut line_start = 0;
         typeset.for_each_line(|line| {
             // SAFETY: the line is valid.
@@ -228,11 +227,9 @@ impl TextShaper for CoreTextShaper {
                 typeset.request_offset(range.location + range.length) - typeset.request_offset(range.location);
             let line_end = byte_after_utf16(request.text, line_start, utf16_length);
             append_caret_line(line, &typeset, request.text, line_start..line_end, carets);
-            self.append_line(&typeset, line, shaped);
+            run_glyphs.append_line(&typeset, line, shaped);
             line_start = line_end;
         });
-        drop(typeset);
-        self.typeset_scratch = typeset_scratch;
     }
 }
 

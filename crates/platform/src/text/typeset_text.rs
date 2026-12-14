@@ -38,13 +38,26 @@ unsafe extern "C-unwind" fn placeholder_width(width_bits: NonNull<c_void>) -> CG
     CGFloat::from(f32::from_bits(width_bits.as_ptr() as usize as u32))
 }
 
+/// The UTF-16 code units of a text a scratch has room for from the start: more than a row of a
+/// table or a list shows, so that a collection scrolled through rows it never showed sets their
+/// texts without growing it.
+const CODE_UNITS_ROOM: usize = 256;
+/// The runs of a text a scratch has room for from the start.
+const RUNS_ROOM: usize = 16;
+/// The code units of the set text of such a text: a placeholder before and after every run.
+const SET_CODE_UNITS_ROOM: usize = CODE_UNITS_ROOM + 2 * RUNS_ROOM;
+/// A UTF-16 code unit holds a character of at most three UTF-8 bytes; a character of four
+/// takes two units.
+const UTF8_BYTES_PER_CODE_UNIT: usize = 3;
+
 /// What a text is typeset with from one text to the next, kept for its capacity: a shaper that
-/// sets one text after another allocates nothing for them.
+/// sets one text after another allocates nothing for them while they fit the room it starts
+/// with, and grows once for a longer one.
 ///
 /// Core Text sets the text with a placeholder for the room before and after a run, so the set
 /// text holds more code units than the request text. Offsets into the set text are its UTF-16
 /// offsets; the request text is mapped onto it.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct TypesetScratch {
     set_text: String,
     code_units: Vec<u16>,
@@ -300,6 +313,21 @@ impl<'a> TypesetText<'a> {
         let first = count_up_to(character_ends, start);
         let last_that_fits = count_up_to(character_ends, suggested).saturating_sub(1);
         character_ends[last_that_fits.max(first)]
+    }
+}
+
+impl Default for TypesetScratch {
+    fn default() -> Self {
+        Self {
+            set_text: String::with_capacity(UTF8_BYTES_PER_CODE_UNIT * SET_CODE_UNITS_ROOM),
+            code_units: Vec::with_capacity(SET_CODE_UNITS_ROOM),
+            break_positions: Vec::with_capacity(CODE_UNITS_ROOM + 1),
+            placeholders: Vec::with_capacity(2 * RUNS_ROOM),
+            run_starts: Vec::with_capacity(RUNS_ROOM),
+            run_characters: Vec::with_capacity(RUNS_ROOM),
+            break_opportunities: Vec::with_capacity(CODE_UNITS_ROOM + 1),
+            character_ends: Vec::with_capacity(CODE_UNITS_ROOM + 1),
+        }
     }
 }
 

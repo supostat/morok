@@ -204,6 +204,14 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
   rows lies there, and a row is placed by subtracting two such values, which `f64` does exactly.
   The renderer narrows the composed translation to `f32` for Metal, where it is small for
   anything on screen, so a one-pixel scroll moves the rows by one pixel at any depth.
+- Scroll anchoring: a `Scroll` element given a `ScrollAnchor` names an element of its content
+  whose children are rows. Each frame ends by picking the first row that reaches into the
+  viewport and its distance from the top of the padding box; content moved before the next
+  layout is picked again. After that layout the offset moves as far as the row moved, in the
+  same frame, so rows that change their height above the view move nothing on screen. With
+  `follows_end`, content at its end with no gesture or spring under way stays at its end
+  instead. An offset asked for by `scroll_to` wins, then the element `scroll_to_element` brings
+  to the top of the viewport, then the end, then the row.
 - `Canvas` — the app receives an encoder and a rectangle; the kit guarantees z-order and clipping.
 
 ## 9. Text

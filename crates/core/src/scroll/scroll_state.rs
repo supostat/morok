@@ -1,8 +1,11 @@
+use crate::element_id::ElementId;
 use crate::geometry::offset::Offset;
 use crate::geometry::point::Point;
 use crate::geometry::size::Size;
 use crate::motion::spring_id::SpringId;
+use crate::scroll::picked_row::PickedRow;
 use crate::scroll::rubber_band::{shown_offset, unresisted_offset};
+use crate::scroll::scroll_anchor::ScrollAnchor;
 use crate::scroll::scroll_bars::ScrollBars;
 use crate::scroll::scroll_phase::ScrollPhase;
 
@@ -36,6 +39,15 @@ pub(crate) struct ScrollState {
     pub(crate) is_in_gesture: bool,
     /// Whether the offset moved in the last frame, so that its scroll bars show.
     pub(crate) moved_in_last_frame: bool,
+    pub(crate) anchor: Option<ScrollAnchor>,
+    /// The row the anchor holds through the next layout, picked where the last frame left the
+    /// content.
+    pub(crate) picked_row: Option<PickedRow>,
+    /// Whether the content stood at its end before the layout of this frame, to stand there
+    /// after it.
+    pub(crate) is_held_at_end: bool,
+    /// An element whose top the next layout brings to the top of the viewport.
+    pub(crate) element_goal: Option<ElementId>,
 }
 
 impl ScrollState {
@@ -78,6 +90,22 @@ impl ScrollState {
             x: shown_offset(self.unresisted.x, self.limit.x, f64::from(self.viewport.width)),
             y: shown_offset(self.unresisted.y, self.limit.y, f64::from(self.viewport.height)),
         };
+    }
+
+    /// Keeps what the content showed before a layout: its end, when it stood there, or else the
+    /// row the anchor picked, by moving the content as far as layout moved that row. The point a
+    /// gesture under way would reach moves with it, so that the gesture goes on from where the
+    /// content is.
+    pub(crate) fn hold_through_layout(&mut self, is_held_at_end: bool, anchor_shift: Option<f64>) {
+        if is_held_at_end {
+            self.move_to(Offset {
+                x: self.offset.x,
+                y: self.limit.y,
+            });
+        } else if let Some(shift) = anchor_shift {
+            self.offset.y += shift;
+            self.unresisted.y += shift;
+        }
     }
 
     /// Takes the gesture back from where the content is now, past a limit or not: a spring

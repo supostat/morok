@@ -1016,6 +1016,7 @@ impl ElementTree {
             self.scale = scale;
             self.forget_layout();
         }
+        self.pick_scroll_anchors();
         let mut laid_out_elements = self.run_layout_pass(viewport, scale, text_shaper);
         if self.update_scrolling(laid_out_elements > 0) {
             // A scroll thumb changed its length: style and lay out the thumbs again, and only them.

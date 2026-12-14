@@ -1,4 +1,6 @@
+pub(crate) mod picked_row;
 pub(crate) mod rubber_band;
+pub(crate) mod scroll_anchor;
 pub(crate) mod scroll_bars;
 pub(crate) mod scroll_input;
 pub(crate) mod scroll_phase;

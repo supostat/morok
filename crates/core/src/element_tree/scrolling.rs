@@ -1,3 +1,5 @@
+use std::mem;
+
 use accesskit::{Action, ActionData, ActionRequest, ScrollUnit};
 use morok_style::{Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
 
@@ -16,6 +18,8 @@ use crate::input::key_phase::KeyPhase;
 use crate::input::modifiers::Modifiers;
 use crate::motion::spring::Spring;
 use crate::paint::group_transform::local_transform;
+use crate::scroll::picked_row::PickedRow;
+use crate::scroll::scroll_anchor::ScrollAnchor;
 use crate::scroll::scroll_bars::ScrollBars;
 use crate::scroll::scroll_input::ScrollInput;
 use crate::scroll::scroll_phase::ScrollPhase;
@@ -72,6 +76,65 @@ impl ElementTree {
         state.is_in_gesture = false;
         state.requested = Some(offset);
         self.request_frame();
+    }
+
+    /// Holds what the content of a `Scroll` element shows when layout moves it: before every
+    /// layout the first row of `anchor.rows` that reaches into the viewport is picked, and after
+    /// it the offset moves as far as layout moved that row, so the row stands where it stood.
+    /// With `follows_end`, content scrolled to its end, with no gesture under way and no spring
+    /// taking it back, stays at its end instead. An offset asked for by
+    /// [`scroll_to`](Self::scroll_to), then one asked for by
+    /// [`scroll_to_element`](Self::scroll_to_element), wins over both. None holds nothing.
+    ///
+    /// # Panics
+    ///
+    /// When the element is not of the `Scroll` role.
+    pub fn set_scroll_anchor(&mut self, element: ElementId, anchor: Option<ScrollAnchor>) {
+        let state = self.scroll_state_mut(element);
+        state.anchor = anchor;
+        state.picked_row = None;
+        state.is_held_at_end = false;
+    }
+
+    /// Scrolls the content of a `Scroll` element so that the top of `element`, an element of
+    /// that content, stands at the top of the viewport after the next layout, kept within the
+    /// limits the layout finds; what moved the content before stops. An element that leaves the
+    /// tree before that layout is not scrolled to.
+    ///
+    /// # Panics
+    ///
+    /// When `scroller` is not of the `Scroll` role.
+    pub fn scroll_to_element(&mut self, scroller: ElementId, element: ElementId) {
+        self.stop_returns(scroller);
+        let state = self.scroll_state_mut(scroller);
+        state.is_in_gesture = false;
+        state.element_goal = Some(element);
+        self.request_frame();
+    }
+
+    /// Settles, before layout, what every anchored `Scroll` element holds through it: the row
+    /// picked where the last frame left the content, picked again when the content moved since,
+    /// and whether the content stands at its end.
+    pub(crate) fn pick_scroll_anchors(&mut self) {
+        for position in 0..self.scrollers.len() {
+            let scroller = self.scrollers[position];
+            if !self.elements[scroller].is_attached {
+                continue;
+            }
+            let state = self.scroll_state(scroller);
+            let Some(anchor) = state.anchor else {
+                continue;
+            };
+            let has_moved_since_pick = state
+                .picked_row
+                .is_none_or(|picked| !picked.is_picked_at(state.offset.y));
+            if has_moved_since_pick {
+                self.pick_anchored_row(scroller);
+            }
+            let state = self.scroll_state_mut(scroller);
+            state.is_held_at_end =
+                anchor.follows_end && !state.is_in_gesture && !state.has_return() && state.offset.y >= state.limit.y;
+        }
     }
 
     /// Names the thumbs of the overlay scroll bars of a `Scroll` element, in place of those it
@@ -254,8 +317,9 @@ impl ElementTree {
     }
 
     /// Settles the scroll of every `Scroll` element after layout: the limits the layout found,
-    /// the offset asked for, the springs, focus the keyboard moved, then sticky elements and
-    /// scroll thumbs placed for the offset the frame shows. `laid_out` tells that layout moved
+    /// the offset asked for or what the anchor holds, the springs, an element scrolled to, focus
+    /// the keyboard moved, then sticky elements, the row the anchor holds through the next layout
+    /// and scroll thumbs placed for the offset the frame shows. `laid_out` tells that layout moved
     /// boxes. Returns whether a thumb changed its length, so that it is styled and laid out
     /// again.
     pub(crate) fn update_scrolling(&mut self, laid_out: bool) -> bool {
@@ -263,6 +327,7 @@ impl ElementTree {
             let scroller = self.scrollers[position];
             if self.elements[scroller].is_attached {
                 self.settle_scroll(scroller);
+                self.reach_element_goal(scroller);
             }
         }
         if let Some(focused) = self.input.focus_to_reveal.take()
@@ -289,6 +354,7 @@ impl ElementTree {
             if moved || laid_out {
                 self.place_sticky_descendants(scroller);
             }
+            self.pick_anchored_row(scroller);
             lengthens_thumbs |= self.place_thumbs(scroller);
         }
         lengthens_thumbs
@@ -379,8 +445,9 @@ impl ElementTree {
         None
     }
 
-    /// The limits from the last layout, the offset asked for, the springs taking the content
-    /// back, and, while nothing pulls it, the offset kept within the limits.
+    /// The limits from the last layout, the offset asked for or else, unless an element is to be
+    /// scrolled to, the end or the row the anchor holds, the springs taking the content back,
+    /// and, while nothing pulls it, the offset kept within the limits.
     fn settle_scroll(&mut self, scroller: ElementId) {
         let element = &self.elements[scroller];
         let layout = &element.layout;
@@ -401,12 +468,17 @@ impl ElementTree {
                 0.0
             },
         };
+        let anchor_shift = self.anchor_shift(scroller);
         let (return_x, return_y) = {
             let state = self.scroll_state_mut(scroller);
             state.viewport = viewport;
             state.limit = limit;
+            let is_held_at_end = mem::take(&mut state.is_held_at_end);
             if let Some(requested) = state.requested.take() {
                 state.move_to(requested);
+                state.element_goal = None;
+            } else if state.element_goal.is_none() {
+                state.hold_through_layout(is_held_at_end, anchor_shift);
             }
             (state.return_x, state.return_y)
         };
@@ -434,6 +506,65 @@ impl ElementTree {
         for spring in [settled_x, settled_y].into_iter().flatten() {
             self.stop_spring(spring);
         }
+    }
+
+    /// Picks the row the anchor of a `Scroll` element holds through the next layout: the first
+    /// of its rows whose box reaches below the top of the viewport at the offset the content
+    /// stands at, by the boxes of the last layout. A row layout has not placed yet, with no
+    /// height, is passed over.
+    fn pick_anchored_row(&mut self, scroller: ElementId) {
+        let state = self.scroll_state(scroller);
+        let Some(anchor) = state.anchor else {
+            return;
+        };
+        let offset = state.offset.y;
+        let port_top = f64::from(padding_box(&self.elements[scroller]).y);
+        let picked_row = self
+            .elements
+            .contains(anchor.rows)
+            .then(|| &self.elements[anchor.rows].children)
+            .into_iter()
+            .flatten()
+            .find_map(|&row| {
+                let border_box = self.elements[row].border_box;
+                let top = f64::from(border_box.y) - port_top;
+                let reaches_into_view = top + f64::from(border_box.height) > offset;
+                (border_box.height > 0.0 && reaches_into_view).then_some(PickedRow { row, top, offset })
+            });
+        self.scroll_state_mut(scroller).picked_row = picked_row;
+    }
+
+    /// How far layout moved the row the anchor of a `Scroll` element picked before it; none when
+    /// it picked no row, or the row has left its rows since.
+    fn anchor_shift(&self, scroller: ElementId) -> Option<f64> {
+        let state = self.scroll_state(scroller);
+        let picked = state.picked_row?;
+        let rows = state.anchor?.rows;
+        let is_still_a_row = self.elements.contains(picked.row) && self.elements[picked.row].parent == Some(rows);
+        if !is_still_a_row {
+            return None;
+        }
+        let port_top = f64::from(padding_box(&self.elements[scroller]).y);
+        let top = f64::from(self.elements[picked.row].border_box.y) - port_top;
+        Some(top - picked.top)
+    }
+
+    /// Brings the top of the element a `Scroll` element was asked to scroll to to the top of its
+    /// viewport, within the limits the layout found.
+    fn reach_element_goal(&mut self, scroller: ElementId) {
+        let Some(goal) = self.scroll_state_mut(scroller).element_goal.take() else {
+            return;
+        };
+        if !self.elements.contains(goal) || !self.elements[goal].is_attached {
+            return;
+        }
+        let port_top = f64::from(padding_box(&self.elements[scroller]).y);
+        let top = f64::from(self.elements[goal].border_box.y) - port_top;
+        let state = self.scroll_state_mut(scroller);
+        state.move_to(Offset {
+            x: state.offset.x,
+            y: top,
+        });
     }
 
     /// Starts the springs that take content left past a limit back to it.
