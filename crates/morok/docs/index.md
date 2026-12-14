@@ -64,6 +64,8 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Spinner` | A ring that turns while something is under way. | `crates/catalog/src/pages/controls_page.rs` | `crates/components/src/spinner.rs` |
 | `Select` | A box that holds one of several options and drops a list of them down. | `crates/catalog/src/pages/pickers_page.rs` | `crates/components/src/select.rs` |
 | `Combobox` | A text field with a list of options that narrows to what is typed. | `crates/catalog/src/pages/pickers_page.rs` | `crates/components/src/combobox.rs` |
+| `NoOptions` | The state of a component that chooses among options before its first: it does not mount. | — | `crates/components/src/no_options.rs` |
+| `WithOptions` | The state of a component that chooses among options once it has one: it mounts. | — | `crates/components/src/with_options.rs` |
 | `List` | Rows of text the user selects from, as many as there may be. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/list.rs` |
 | `RowList` | Rows the application composes and the user opens, as many as there may be. | `crates/catalog/src/pages/rows_page.rs` | `crates/components/src/row_list.rs` |
 | `RowMenu` | One menu for the rows of a `RowList`, each row with commands of its own. | — | `crates/components/src/row_menu.rs` |

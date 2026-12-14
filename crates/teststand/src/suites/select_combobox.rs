@@ -1,5 +1,5 @@
 use morok_components::view::Mount;
-use morok_components::{Combobox, Select};
+use morok_components::{Combobox, Select, WithOptions};
 use morok_core::{ElementId, Size};
 use morok_css::SourceFile;
 use morok_reactive::Signal;
@@ -65,13 +65,12 @@ fn grid(scene: &mut Scene) -> ElementId {
     scene.add(stage, &["dropdowns-grid"])
 }
 
-fn sorting_select_of(chosen: Signal<usize>) -> Select<usize> {
-    SORTINGS
-        .iter()
-        .enumerate()
-        .fold(Select::new(chosen), |select, (option, name)| {
-            select.option(option, *name)
-        })
+fn sorting_select_of(chosen: Signal<usize>) -> Select<usize, WithOptions> {
+    let [first_sorting, other_sortings @ ..] = SORTINGS;
+    other_sortings.into_iter().zip(1..).fold(
+        Select::new(chosen).option(0, first_sorting),
+        |select, (name, option)| select.option(option, name),
+    )
 }
 
 /// Selects at rest, under the pointer, pressed, with the focus the keyboard gave and disabled.

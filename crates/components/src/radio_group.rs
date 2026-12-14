@@ -1,4 +1,5 @@
 use std::fmt::{Debug, Formatter, Result};
+use std::marker::PhantomData;
 
 use morok_core::ElementId;
 use morok_core::accesskit::Role as AccessibleRole;
@@ -6,19 +7,23 @@ use morok_reactive::Signal;
 use morok_style::States;
 
 use crate::check_row::CheckRow;
+use crate::no_options::NoOptions;
 use crate::single_choice::SingleChoice;
 use crate::styles::CLASSES;
 use crate::view::{Mount, Property};
+use crate::with_options::WithOptions;
 
 /// Radio buttons, one under another, of which one is chosen: the one whose value the signal
 /// holds. A click on a radio button or on its label, Space while it has focus and an
 /// assistive technology choose it; the arrow keys choose the next or the previous one. The Tab
-/// key stops on the chosen radio button alone.
-pub struct RadioGroup<Value> {
+/// key stops on the chosen radio button alone. A group mounts once it has a radio button:
+/// `Options` is [`NoOptions`] before the first and [`WithOptions`] after it.
+pub struct RadioGroup<Value, Options = NoOptions> {
     selected: Signal<Value>,
     options: Vec<(Value, Property<String>)>,
     label: Property<String>,
     is_disabled: Property<bool>,
+    has_options: PhantomData<Options>,
 }
 
 impl<Value: Clone + PartialEq + 'static> RadioGroup<Value> {
@@ -29,14 +34,30 @@ impl<Value: Clone + PartialEq + 'static> RadioGroup<Value> {
             options: Vec::new(),
             label: Property::Fixed(String::new()),
             is_disabled: Property::Fixed(false),
+            has_options: PhantomData,
         }
     }
+}
 
+impl<Value: Clone + PartialEq + 'static, Options> RadioGroup<Value, Options> {
     /// Adds a radio button that chooses `value`, after the ones added before.
     #[must_use]
-    pub fn option(mut self, value: Value, label: impl Into<Property<String>>) -> Self {
-        self.options.push((value, label.into()));
-        self
+    pub fn option(self, value: Value, label: impl Into<Property<String>>) -> RadioGroup<Value, WithOptions> {
+        let Self {
+            selected,
+            mut options,
+            label: group_label,
+            is_disabled,
+            has_options: _,
+        } = self;
+        options.push((value, label.into()));
+        RadioGroup {
+            selected,
+            options,
+            label: group_label,
+            is_disabled,
+            has_options: PhantomData,
+        }
     }
 
     /// What an assistive technology calls the group.
@@ -52,19 +73,18 @@ impl<Value: Clone + PartialEq + 'static> RadioGroup<Value> {
         self.is_disabled = is_disabled.into();
         self
     }
+}
 
+impl<Value: Clone + PartialEq + 'static> RadioGroup<Value, WithOptions> {
     /// Builds the group: a column of rows, each a round box with the dot of the chosen one and
     /// the text of the label.
-    ///
-    /// # Panics
-    ///
-    /// When the group has no radio buttons.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let Self {
             selected,
             options,
             label,
             is_disabled,
+            has_options: _,
         } = self;
         let values = options.iter().map(|(value, _)| value.clone()).collect();
         let choice = SingleChoice::new(mount.runtime(), selected, values, is_disabled.clone());
@@ -101,7 +121,7 @@ impl<Value: Clone + PartialEq + 'static> RadioGroup<Value> {
     }
 }
 
-impl<Value: Debug> Debug for RadioGroup<Value> {
+impl<Value: Debug, Options> Debug for RadioGroup<Value, Options> {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> Result {
         formatter
             .debug_struct("RadioGroup")

@@ -1,8 +1,9 @@
 # Rules
 
-The kit does not guard against a mistake of the application with a quiet fallback: where a call
-has no meaning, it panics, and the doc comment of the item says when under `# Panics`. This
-chapter gathers what an application meets first.
+The kit does not guard against a mistake of the application with a quiet fallback. Where a type
+can refuse a call that has no meaning, the call does not compile; where it cannot, the call
+panics, and the doc comment of the item says when under `# Panics`. This chapter gathers what an
+application meets first.
 
 ## What a caller must keep
 
@@ -51,13 +52,108 @@ chapter gathers what an application meets first.
 | A use of a `Signal`, `Memo` or `Effect` | The scope that owned its node was disposed. |
 | A read of a memo | The memo reads its own value while computing it. |
 | `Runtime::flush` | Called from inside an effect. |
-| `RadioGroup::mount`, `SegmentedControl::mount`, `Select::mount`, `Tabs::mount`, `Sidebar::mount` | The component has no options. |
 | `SplitView::mount` | The view has not exactly one flexible pane. |
 | `SplitPane::collapsible` | The pane is the flexible one. |
 | `Slider::range` | The range holds one number or none, or the step does not move forward. |
 | `MenuItem::on_choose` | The item is a submenu or a separator. |
 | `ElementBuilder::placeholder` | The element edits no text. |
 | `ElementBuilder::accessible_name` and the other `accessible_…` methods | The element has no accessible role yet. |
+
+## What does not compile
+
+A component that chooses among options mounts only once it has one. `RadioGroup::new`,
+`SegmentedControl::new`, `Select::new`, `Tabs::new` and `Sidebar::new` give the component in the
+state `NoOptions`; the first `option`, `segment`, `tab` or `item` turns it into `WithOptions`,
+and `mount` belongs to that state alone. A heading of a sidebar keeps the state it finds. A loop
+that adds the options takes the first one before it, as the type changes with it.
+
+```rust
+use morok::components::view::Mount;
+use morok::components::{RadioGroup, SegmentedControl, Select, Sidebar, SidebarItem, Tabs};
+use morok::core::ElementId;
+
+fn radio_group_with_options(mount: &mut Mount<'_>) -> ElementId {
+    let quality = mount.runtime().signal(0);
+    RadioGroup::new(quality).option(0, "Draft").mount(mount)
+}
+
+fn segmented_control_with_options(mount: &mut Mount<'_>) -> ElementId {
+    let view = mount.runtime().signal(0);
+    SegmentedControl::new(view).segment(0, "Treemap").mount(mount)
+}
+
+fn select_with_options(mount: &mut Mount<'_>) -> ElementId {
+    let sorting = mount.runtime().signal(0);
+    Select::new(sorting).option(0, "By name").mount(mount)
+}
+
+fn tabs_with_options(mount: &mut Mount<'_>) -> ElementId {
+    let tab = mount.runtime().signal(0);
+    Tabs::new(tab).tab(0, "General").mount(mount)
+}
+
+fn sidebar_with_options(mount: &mut Mount<'_>) -> ElementId {
+    let place = mount.runtime().signal(0);
+    Sidebar::new(place).heading("MAILBOXES").item(SidebarItem::new(0, "Inbox")).mount(mount)
+}
+```
+
+Each of them without its option does not compile:
+
+```rust,compile_fail
+use morok::components::RadioGroup;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn radio_group_without_options(mount: &mut Mount<'_>) -> ElementId {
+    let quality = mount.runtime().signal(0);
+    RadioGroup::new(quality).mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::SegmentedControl;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn segmented_control_without_options(mount: &mut Mount<'_>) -> ElementId {
+    let view = mount.runtime().signal(0);
+    SegmentedControl::new(view).mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::Select;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn select_without_options(mount: &mut Mount<'_>) -> ElementId {
+    let sorting = mount.runtime().signal(0);
+    Select::new(sorting).mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::Tabs;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn tabs_without_options(mount: &mut Mount<'_>) -> ElementId {
+    let tab = mount.runtime().signal(0);
+    Tabs::new(tab).mount(mount)
+}
+```
+
+```rust,compile_fail
+use morok::components::Sidebar;
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn sidebar_without_options(mount: &mut Mount<'_>) -> ElementId {
+    let place = mount.runtime().signal(0);
+    Sidebar::new(place).heading("MAILBOXES").mount(mount)
+}
+```
 
 ## What is refused at build time
 

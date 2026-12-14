@@ -104,8 +104,11 @@ fn export_settings(mount: &mut Mount<'_>) -> ElementId {
 }
 ```
 
-A group with no options panics when it is mounted: a `RadioGroup`, a `SegmentedControl`, a
-`Select`, `Tabs` and a `Sidebar` each need one at least.
+A group mounts only once it has an option: `mount` belongs to the state `WithOptions` that the
+first `option`, `segment`, `tab` or `item` gives, so a `RadioGroup`, a `SegmentedControl`, a
+`Select`, `Tabs` or a `Sidebar` without one does not compile. A loop that adds the options takes
+the first one before it, as the type changes with it
+([Rules](rules.md#what-does-not-compile)).
 
 ## Select and combobox
 

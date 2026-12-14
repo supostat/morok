@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use morok_components::styles::CLASSES;
 use morok_components::view::SurfaceId;
-use morok_components::{Button, Combobox, Select};
+use morok_components::{Button, Combobox, Select, WithOptions};
 use morok_core::accesskit::{Live, Role as AccessibleRole};
 use morok_core::{
     ElementId, Key, Modifiers, Offset, OverlayAlignment, OverlayInput, OverlaySide, Point, PointerButton,
@@ -158,7 +158,7 @@ mod select {
 
     const NAMES: [&str; 4] = ["By name", "By size", "By kind", "By date modified"];
 
-    fn sorting_select(sorting: Signal<Sorting>) -> Select<Sorting> {
+    fn sorting_select(sorting: Signal<Sorting>) -> Select<Sorting, WithOptions> {
         Select::new(sorting)
             .option(Sorting::Name, NAMES[0])
             .option(Sorting::Size, NAMES[1])
@@ -498,9 +498,10 @@ mod select {
         let mut stage = Stage::new();
         let chosen = stage.runtime.signal(700_usize);
         let select = stage.mount(move |mount| {
-            (0..1000)
-                .fold(Select::new(chosen), |select, option| {
-                    select.option(option, format!("Option {option}"))
+            let name = |option: usize| format!("Option {option}");
+            (1..1000)
+                .fold(Select::new(chosen).option(0, name(0)), |select, option| {
+                    select.option(option, name(option))
                 })
                 .mount(mount)
         });
@@ -562,9 +563,10 @@ mod select {
         let mut stage = Stage::new();
         let chosen = stage.runtime.signal(chosen);
         let select = stage.mount(move |mount| {
-            (0..40)
-                .fold(Select::new(chosen), |select, option| {
-                    select.option(option, format!("Option {option:02}"))
+            let name = |option: usize| format!("Option {option:02}");
+            (1..40)
+                .fold(Select::new(chosen).option(0, name(0)), |select, option| {
+                    select.option(option, name(option))
                 })
                 .mount(mount)
         });

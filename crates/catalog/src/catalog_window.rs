@@ -98,15 +98,21 @@ pub(crate) fn mount(mount: &mut Mount<'_>, catalog: &Catalog, first_page: Page) 
 
 /// The pages of the families and of the screens, the open one selected.
 fn pages_sidebar(mount: &mut Mount<'_>, page: Signal<Page>) -> ElementId {
-    let mut sidebar = Sidebar::new(page).heading("COMPONENTS");
-    for family in Page::FAMILIES {
-        sidebar = sidebar.item(SidebarItem::new(family, family.title()).icon(family.icon()));
+    let [first_family, other_families @ ..] = Page::FAMILIES;
+    let mut sidebar = Sidebar::new(page).heading("COMPONENTS").item(page_item(first_family));
+    for family in other_families {
+        sidebar = sidebar.item(page_item(family));
     }
     sidebar = sidebar.heading("SCREENS");
     for screen in Page::SCREENS {
-        sidebar = sidebar.item(SidebarItem::new(screen, screen.title()).icon(screen.icon()));
+        sidebar = sidebar.item(page_item(screen));
     }
     sidebar.label("Pages").mount(mount)
+}
+
+/// The item of the sidebar that opens `page`.
+fn page_item(page: Page) -> SidebarItem<Page> {
+    SidebarItem::new(page, page.title()).icon(page.icon())
 }
 
 /// The room of the open page: a page is built when it opens and goes, with its signals and its

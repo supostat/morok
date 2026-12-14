@@ -107,9 +107,10 @@ impl ScrolledRows {
         let mut stage = Stage::new();
         let select = stage.mount(|mount| {
             let chosen = mount.runtime().signal(0_usize);
-            (0..ROWS)
-                .fold(Select::new(chosen), |select, option| {
-                    select.option(option, format!("Option {option:04}"))
+            let name = |option: usize| format!("Option {option:04}");
+            (1..ROWS)
+                .fold(Select::new(chosen).option(0, name(0)), |select, option| {
+                    select.option(option, name(option))
                 })
                 .label("Options")
                 .mount(mount)

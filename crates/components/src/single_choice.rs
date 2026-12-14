@@ -22,16 +22,12 @@ pub(crate) struct SingleChoice<Value> {
 }
 
 impl<Value: Clone + PartialEq + 'static> SingleChoice<Value> {
-    /// # Panics
-    ///
-    /// When there are no options.
     pub(crate) fn new(
         runtime: &mut Runtime<Surfaces>,
         selected: Signal<Value>,
         values: Vec<Value>,
         is_disabled: Property<bool>,
     ) -> Self {
-        assert!(!values.is_empty(), "a group to choose from has options");
         let values: Rc<[Value]> = values.into();
         let options = Rc::clone(&values);
         let chosen = runtime

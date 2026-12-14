@@ -80,8 +80,9 @@ impl DiskMap {
             .title("DOMOVOI")
             .spacer()
             .item(move |mount| {
-                let mut views = SegmentedControl::new(view);
-                for shown in ChartView::ALL {
+                let [first_view, other_views @ ..] = ChartView::ALL;
+                let mut views = SegmentedControl::new(view).segment(first_view, first_view.title());
+                for shown in other_views {
                     views = views.segment(shown, shown.title());
                 }
                 views.label("Chart").mount(mount)

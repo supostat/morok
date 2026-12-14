@@ -1,4 +1,5 @@
 use std::fmt::{Debug, Formatter, Result};
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 use morok_core::accesskit::Role as AccessibleRole;
@@ -9,22 +10,26 @@ use morok_style::States;
 use crate::chosen_mark::ChosenMark;
 use crate::dropdown::Dropdown;
 use crate::kit_icon::KitIcon;
+use crate::no_options::NoOptions;
 use crate::select_input::SelectInput;
 use crate::styles::CLASSES;
 use crate::type_ahead::TypeAhead;
 use crate::view::{Mount, Property, Surfaces};
+use crate::with_options::WithOptions;
 
 /// A box that holds one of several options and drops a list of them down under itself: it
 /// shows the option whose value the signal holds, and choosing a row of the list writes the
 /// value of that row. A click, Space, Return and the vertical arrows open the list; the
 /// arrows, Home and End move its highlight, a click and Return choose, and Escape or a press
 /// outside close it. Typing the start of a name goes to the option of that name: it is chosen
-/// while the list is closed and highlighted while it is open.
-pub struct Select<Value> {
+/// while the list is closed and highlighted while it is open. A select mounts once it has an
+/// option: `Options` is [`NoOptions`] before the first and [`WithOptions`] after it.
+pub struct Select<Value, Options = NoOptions> {
     selected: Signal<Value>,
     options: Vec<(Value, String)>,
     label: Property<String>,
     is_disabled: Property<bool>,
+    has_options: PhantomData<Options>,
 }
 
 impl<Value: Clone + PartialEq + 'static> Select<Value> {
@@ -35,14 +40,30 @@ impl<Value: Clone + PartialEq + 'static> Select<Value> {
             options: Vec::new(),
             label: Property::Fixed(String::new()),
             is_disabled: Property::Fixed(false),
+            has_options: PhantomData,
         }
     }
+}
 
+impl<Value: Clone + PartialEq + 'static, Options> Select<Value, Options> {
     /// Adds an option that chooses `value`, after the ones added before.
     #[must_use]
-    pub fn option(mut self, value: Value, name: impl Into<String>) -> Self {
-        self.options.push((value, name.into()));
-        self
+    pub fn option(self, value: Value, name: impl Into<String>) -> Select<Value, WithOptions> {
+        let Self {
+            selected,
+            mut options,
+            label,
+            is_disabled,
+            has_options: _,
+        } = self;
+        options.push((value, name.into()));
+        Select {
+            selected,
+            options,
+            label,
+            is_disabled,
+            has_options: PhantomData,
+        }
     }
 
     /// What an assistive technology calls the select.
@@ -58,19 +79,18 @@ impl<Value: Clone + PartialEq + 'static> Select<Value> {
         self.is_disabled = is_disabled.into();
         self
     }
+}
 
+impl<Value: Clone + PartialEq + 'static> Select<Value, WithOptions> {
     /// Builds the select: a box that holds the name of the chosen option and a chevron. Its
     /// list opens in an overlay of its own, as wide as the box.
-    ///
-    /// # Panics
-    ///
-    /// When the select has no options.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let Self {
             selected,
             options,
             label,
             is_disabled,
+            has_options: _,
         } = self;
         let dropdown = dropdown_of(mount.runtime(), selected, options);
         let (names, chosen, is_open) = (Rc::clone(&dropdown.labels), dropdown.chosen, dropdown.is_open);
@@ -114,10 +134,6 @@ impl<Value: Clone + PartialEq + 'static> Select<Value> {
     /// Builds the panel of the list on the surface of `mount` itself, for a host that shows
     /// the panel in a place of its own. Choosing a row writes the signal as it does in an
     /// overlay.
-    ///
-    /// # Panics
-    ///
-    /// When the select has no options.
     pub fn mount_panel(self, mount: &mut Mount<'_>) -> ElementId {
         let dropdown = dropdown_of(mount.runtime(), self.selected, self.options);
         dropdown.mount_panel(mount, self.label)
@@ -131,7 +147,6 @@ fn dropdown_of<Value: Clone + PartialEq + 'static>(
     selected: Signal<Value>,
     options: Vec<(Value, String)>,
 ) -> Dropdown {
-    assert!(!options.is_empty(), "a select has options");
     let (values, names): (Vec<Value>, Vec<String>) = options.into_iter().unzip();
     let values: Rc<[Value]> = values.into();
     let shown = runtime.signal((0..values.len()).collect::<Vec<usize>>());
@@ -148,7 +163,7 @@ fn dropdown_of<Value: Clone + PartialEq + 'static>(
     )
 }
 
-impl<Value: Debug> Debug for Select<Value> {
+impl<Value: Debug, Options> Debug for Select<Value, Options> {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> Result {
         formatter
             .debug_struct("Select")
