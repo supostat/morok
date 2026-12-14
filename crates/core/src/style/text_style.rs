@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use morok_style::{
     Color, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, OverflowWrap, TextAlign, TextDecoration,
-    TextOverflow, Theme, Token, WhiteSpace,
+    TextOverflow, Theme, Token, UserSelect, WhiteSpace,
 };
 
 use crate::text::font_request::FontRequest;
@@ -31,6 +31,8 @@ pub struct TextStyle {
     /// Applies to lines that wrap.
     pub overflow_wrap: OverflowWrap,
     pub font_variant_numeric: FontVariantNumeric,
+    /// The labels of the kit stay unselectable unless a rule makes their text selectable.
+    pub user_select: UserSelect,
     /// CSS draws the decoration of a box across the text of its descendants; here the value
     /// passes down to them like an inherited one.
     pub text_decoration: TextDecoration,
@@ -52,6 +54,7 @@ impl TextStyle {
         white_space: WhiteSpace::Normal,
         overflow_wrap: OverflowWrap::Normal,
         font_variant_numeric: FontVariantNumeric::Normal,
+        user_select: UserSelect::None,
         text_decoration: TextDecoration::None,
         text_overflow: TextOverflow::Clip,
         caret_color: None,

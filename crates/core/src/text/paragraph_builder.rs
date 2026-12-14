@@ -1,6 +1,6 @@
 use std::mem;
 
-use morok_style::{Display, Theme};
+use morok_style::{Display, Theme, UserSelect};
 
 use crate::element_arena::ElementArena;
 use crate::element_id::ElementId;
@@ -46,6 +46,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         self.paragraph.boxes.clear();
         self.paragraph.open_boxes.clear();
         self.paragraph.run_sources.clear();
+        self.paragraph.is_selectable = false;
         self.runs.clear();
         let block_style = &self.elements[content.block()].style.text;
         self.paragraph.strut_font = self.text_shaper.font_metrics(&block_style.font_request(self.theme));
@@ -162,7 +163,15 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         let element = &elements[id];
         let style = &element.style.text;
         let font = style.font_request(self.theme);
-        let source = RunSource { text: id, font_metrics };
+        let source = RunSource {
+            text: id,
+            font_metrics,
+            characters: ItemRange::default(),
+            follows_collapsible_space: self.follows_collapsible_space,
+        };
+        if style.user_select == UserSelect::Text {
+            self.paragraph.is_selectable = true;
+        }
         let collapses = style.white_space.collapses();
         let mut has_run = false;
         for character in element.text.chars() {
@@ -196,6 +205,12 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         self.paragraph.text.push(character);
         let end = text_offset(self.paragraph.text.len());
         self.runs.last_mut().expect("a run was started").text.end = end;
+        self.paragraph
+            .run_sources
+            .last_mut()
+            .expect("a run was started")
+            .characters
+            .end = end;
     }
 
     /// The new run takes the room of the boxes opened before it, and those boxes begin at it.
@@ -210,7 +225,10 @@ impl<'a> ParagraphBuilder<'_, 'a> {
             space_before,
             space_after: 0.0,
         });
-        self.paragraph.run_sources.push(source);
+        self.paragraph.run_sources.push(RunSource {
+            characters: ItemRange { start, end: start },
+            ..source
+        });
         for open in self.paragraph.open_boxes.iter_mut().rev() {
             if !open.awaits_run {
                 break;
@@ -234,6 +252,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
         let last = self.runs.len() - 1;
         let last_run = &mut self.runs[last];
         last_run.text.end -= 1;
+        self.paragraph.run_sources[last].characters.end -= 1;
         if last_run.text.start < last_run.text.end {
             return;
         }
@@ -256,7 +275,7 @@ impl<'a> ParagraphBuilder<'_, 'a> {
     }
 }
 
-fn is_collapsible(character: char) -> bool {
+pub(crate) fn is_collapsible(character: char) -> bool {
     matches!(character, ' ' | '\t' | '\n' | '\r' | '\u{C}')
 }
 

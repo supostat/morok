@@ -8,7 +8,9 @@ use objc2_core_foundation::{
     CFArray, CFDictionary, CFIndex, CFRange, CFRetained, CFString, CFType, CGPoint, CGSize, Type,
 };
 use objc2_core_graphics::CGGlyph;
-use objc2_core_text::{CTFont, CTLine, CTLineTruncationType, CTRun, kCTFontAttributeName, kCTRunDelegateAttributeName};
+use objc2_core_text::{
+    CTFont, CTFontOrientation, CTLine, CTLineTruncationType, CTRun, kCTFontAttributeName, kCTRunDelegateAttributeName,
+};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text::font_library::font_library;
@@ -171,6 +173,7 @@ impl TextShaper for CoreTextShaper {
             underline_top: (-underline_position - thickness / 2.0) as f32,
             line_through_top: (-x_height / 2.0 - thickness / 2.0) as f32,
             decoration_thickness: thickness as f32,
+            space_width: space_width(&font),
         }
     }
 
@@ -309,6 +312,25 @@ fn resolved(request: &FontRequest<'_>) -> (FontId, CFRetained<CTFont>) {
     let mut library = font_library();
     let font = library.resolve(request);
     (font, library.font(font).retain())
+}
+
+/// The advance of the glyph of a space in the font; zero for a font without one.
+fn space_width(font: &CTFont) -> f32 {
+    let mut space = u16::from(b' ');
+    let mut glyph: CGGlyph = 0;
+    // SAFETY: the font is valid, and both buffers hold the one character and glyph counted.
+    let advance = unsafe {
+        if !font.glyphs_for_characters(NonNull::from(&mut space), NonNull::from(&mut glyph), 1) {
+            return 0.0;
+        }
+        font.advances_for_glyphs(
+            CTFontOrientation::Horizontal,
+            NonNull::from(&mut glyph),
+            ptr::null_mut(),
+            1,
+        )
+    };
+    advance as f32
 }
 
 /// The font Core Text set a run in, by the attributes of the run: the font of the text, or the

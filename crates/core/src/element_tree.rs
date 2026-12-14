@@ -1,6 +1,7 @@
 mod dragging;
 mod menu_bar;
 mod scrolling;
+mod static_selection;
 mod text_editing;
 
 use std::mem;
@@ -74,6 +75,8 @@ use crate::paint::paint_pass::{OpenGroup, PaintPass};
 use crate::paint::paint_step::PaintStep;
 use crate::paint::unpaint::unpaint_subtree;
 use crate::role::Role;
+use crate::selection::selected_run::SelectedRun;
+use crate::selection::selection_state::SelectionState;
 use crate::style::computed_style::ComputedStyle;
 use crate::style::selector_change::SelectorChange;
 use crate::style::selector_marker::SelectorMarker;
@@ -159,6 +162,14 @@ pub struct ElementTree {
     clipboard: Option<Box<dyn Clipboard>>,
     /// The element whose edited text the last frame showed with its caret and its selection.
     text_focus: Option<ElementId>,
+    /// The selection of static text, with what moves it.
+    static_selection: Option<SelectionState>,
+    /// Scratch space for the texts of the region of the static selection.
+    selection_texts: Vec<ElementId>,
+    /// The selected characters of every text the display list highlights.
+    selection_highlights: Vec<SelectedRun>,
+    /// Those of the display list before, kept for their buffer.
+    previous_highlights: Vec<SelectedRun>,
     timers: Timers,
     accepted_drop_types: AcceptedDropTypes,
 }
@@ -204,6 +215,10 @@ impl ElementTree {
             frame_requests: FrameRequests::awaiting_first_frame(),
             clipboard: None,
             text_focus: None,
+            static_selection: None,
+            selection_texts: Vec::new(),
+            selection_highlights: Vec::new(),
+            previous_highlights: Vec::new(),
             timers: Timers::default(),
             accepted_drop_types: AcceptedDropTypes::default(),
         }
@@ -1095,6 +1110,7 @@ impl ElementTree {
         self.focus_manager().drop_hidden_focus();
         mem::swap(&mut self.damage, &mut self.pending_damage);
         self.pending_damage.clear();
+        self.resolve_static_selection();
         if !self.has_unpainted_changes {
             return 0;
         }
@@ -1118,6 +1134,7 @@ impl ElementTree {
             style_sheet: &self.style_sheet,
             theme: &self.theme,
             scale: self.scale,
+            highlights: &self.selection_highlights,
             steps: &self.paint_steps,
             previous: &self.previous_display_list,
             display_list: &mut self.display_list,
@@ -1182,6 +1199,7 @@ impl ElementTree {
             self.focus_manager().pointer_pressed(hit);
         }
         self.select_text_with_pointer(input, hit);
+        self.select_static_text_with_pointer(input, hit);
     }
 
     /// Works out again what a resting pointer is over when the last frame may have moved the
@@ -1236,7 +1254,10 @@ impl ElementTree {
             shortcuts: &self.input.shortcuts,
             handler: &mut *handler,
         };
-        if router.offer(innermost, event) || self.edit_text_by_key(innermost, event, handler) {
+        if router.offer(innermost, event)
+            || self.edit_text_by_key(innermost, event, handler)
+            || self.select_static_text_by_key(event)
+        {
             return true;
         }
         let router = KeyRouter {

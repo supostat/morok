@@ -112,6 +112,7 @@ pub use text::overflow_wrap::OverflowWrap;
 pub use text::text_align::TextAlign;
 pub use text::text_decoration::TextDecoration;
 pub use text::text_overflow::TextOverflow;
+pub use text::user_select::UserSelect;
 pub use text::white_space::WhiteSpace;
 pub use theme::Theme;
 pub use theme_value::ThemeValue;

@@ -22,6 +22,10 @@ pub(crate) const EDITED_ATTRIBUTE: &str = "data-edited";
 pub(crate) const CARET_ATTRIBUTE: &str = "data-caret";
 pub(crate) const SELECTION_START_ATTRIBUTE: &str = "data-selection-start";
 pub(crate) const SELECTION_END_ATTRIBUTE: &str = "data-selection-end";
+/// Where the static selection begins and where it ends, on the texts they lie in, in UTF-16
+/// code units of the text.
+pub(crate) const SELECTION_ANCHOR_ATTRIBUTE: &str = "data-selection-anchor";
+pub(crate) const SELECTION_HEAD_ATTRIBUTE: &str = "data-selection-head";
 
 /// The markup Chrome lays the tree of the scene out from: one `div` per element, or a `span`
 /// for one that lies on the lines of its block, in document order, with the classes of the
@@ -30,7 +34,8 @@ pub(crate) const SELECTION_END_ATTRIBUTE: &str = "data-selection-end";
 /// so that `currentColor` is the color of the element; an image, and a video by its one frame,
 /// is an `img` with its file as a data URL; a canvas is an SVG of the shapes the case fills it
 /// with, in the colors of `tokens`. An edited text holds its characters, or while it is empty
-/// its placeholder; a focused one tells the page where its caret or its selection is.
+/// its placeholder; a focused one tells the page where its caret or its selection is. The texts
+/// the ends of the static selection lie in tell the page where they are.
 ///
 /// The styles of the scene are resolved first: they tell which elements are inline-level.
 ///
@@ -109,6 +114,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
         Role::Text => {
             markup.push(' ');
             markup.push_str(TEXT_ATTRIBUTE);
+            write_static_selection_ends(scene, element, markup);
         }
         Role::TextInput | Role::TextArea => write_edited_attributes(scene, element, shows_placeholder, markup),
         Role::Element | Role::Image | Role::Video | Role::Icon | Role::Canvas | Role::Scroll => {}
@@ -169,6 +175,29 @@ fn write_edited_attributes(scene: &Scene, element: ElementId, shows_placeholder:
             " {SELECTION_START_ATTRIBUTE}=\"{}\" {SELECTION_END_ATTRIBUTE}=\"{}\"",
             utf16(range.start),
             utf16(range.end)
+        );
+    }
+}
+
+fn write_static_selection_ends(scene: &Scene, element: ElementId, markup: &mut String) {
+    let tree = scene.tree();
+    let Some(selection) = tree.static_selection() else {
+        return;
+    };
+    let text = tree.text(element);
+    let utf16 = |byte: usize| text[..byte].encode_utf16().count();
+    if selection.anchor.text == element {
+        let _ = write!(
+            markup,
+            " {SELECTION_ANCHOR_ATTRIBUTE}=\"{}\"",
+            utf16(selection.anchor.offset)
+        );
+    }
+    if selection.head.text == element {
+        let _ = write!(
+            markup,
+            " {SELECTION_HEAD_ATTRIBUTE}=\"{}\"",
+            utf16(selection.head.offset)
         );
     }
 }
@@ -247,6 +276,23 @@ pub(crate) fn edited_text_support(scene: &Scene) -> Option<String> {
         .replace("CARET_ATTRIBUTE", CARET_ATTRIBUTE);
     let style = EDITED_TEXT_STYLE.replace("EDITED_ATTRIBUTE", EDITED_ATTRIBUTE);
     Some(format!("<style>\n{style}\n</style><script>\n{script}\n</script>"))
+}
+
+/// Selects the static text from the place the anchor attribute names to the place the head
+/// attribute names, as the page's own selection, colored by `::selection`.
+const STATIC_SELECTION_SCRIPT: &str = "const anchor = document.querySelector('[SELECTION_ANCHOR_ATTRIBUTE]');\n\
+    const head = document.querySelector('[SELECTION_HEAD_ATTRIBUTE]');\n\
+    getSelection().setBaseAndExtent(anchor.firstChild, Number(anchor.getAttribute('SELECTION_ANCHOR_ATTRIBUTE')), \
+    head.firstChild, Number(head.getAttribute('SELECTION_HEAD_ATTRIBUTE')));";
+
+/// What the page needs to show the static selection of the scene as the kit shows it; none
+/// for a scene without one, whose page stays as it was before the kit selected static text.
+pub(crate) fn static_selection_support(scene: &Scene) -> Option<String> {
+    scene.tree().static_selection()?;
+    let script = STATIC_SELECTION_SCRIPT
+        .replace("SELECTION_ANCHOR_ATTRIBUTE", SELECTION_ANCHOR_ATTRIBUTE)
+        .replace("SELECTION_HEAD_ATTRIBUTE", SELECTION_HEAD_ATTRIBUTE);
+    Some(format!("<script>\n{script}\n</script>"))
 }
 
 /// The global the motion script of a case leaves for the stand.

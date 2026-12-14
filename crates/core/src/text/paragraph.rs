@@ -40,6 +40,8 @@ pub(crate) struct Paragraph {
     pub(crate) strut: LineMetrics,
     /// The metrics of the font of the block.
     pub(crate) strut_font: FontMetrics,
+    /// Whether the text of one of its `Text`s may be selected.
+    pub(crate) is_selectable: bool,
 }
 
 impl Paragraph {

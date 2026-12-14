@@ -127,6 +127,7 @@ A rule declares these properties; the compiler refuses any other.
 - `white-space` takes `normal`, `nowrap`, `pre` or `pre-wrap`
 - `overflow-wrap` takes `normal` or `anywhere`
 - `font-variant-numeric` takes `normal` or `tabular-nums`
+- `user-select` takes `none` or `text`
 
 ### Effects
 

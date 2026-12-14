@@ -25,7 +25,7 @@ const PLACEHOLDER_COLOR: Color = Color {
 };
 
 /// The highlight of selected text that no `::selection` rule gives a background.
-const SELECTION_BACKGROUND: Color = Color {
+pub(crate) const SELECTION_BACKGROUND: Color = Color {
     red: 30,
     green: 144,
     blue: 255,

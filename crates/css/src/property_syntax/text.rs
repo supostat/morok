@@ -1,7 +1,7 @@
 use cssparser::{Parser, Token};
 use morok_style::{
     ColorValue, Declaration, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Length, LetterSpacing,
-    LineHeight, OverflowWrap, Pixels, TextAlign, TextDecoration, TextOverflow, WhiteSpace,
+    LineHeight, OverflowWrap, Pixels, TextAlign, TextDecoration, TextOverflow, UserSelect, WhiteSpace,
 };
 use std::borrow::Cow;
 
@@ -41,6 +41,7 @@ const WHITE_SPACES: [(&str, WhiteSpace); 4] = [
 ];
 const OVERFLOW_WRAPS: [(&str, OverflowWrap); 2] =
     [("normal", OverflowWrap::Normal), ("anywhere", OverflowWrap::Anywhere)];
+const USER_SELECTS: [(&str, UserSelect); 2] = [("none", UserSelect::None), ("text", UserSelect::Text)];
 const NUMERIC_VARIANTS: [(&str, FontVariantNumeric); 2] = [
     ("normal", FontVariantNumeric::Normal),
     ("tabular-nums", FontVariantNumeric::TabularNums),
@@ -116,6 +117,11 @@ pub(crate) const PROPERTIES: &[Property] = &[
                 &NUMERIC_VARIANTS,
             )?)])
         },
+    },
+    Property {
+        name: "user-select",
+        expectation: "`none` or `text`",
+        parse: |_, input| Ok(vec![Declaration::UserSelect(keyword(input, &USER_SELECTS)?)]),
     },
 ];
 

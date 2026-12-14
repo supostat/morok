@@ -57,6 +57,7 @@ impl TextShaper for OneLineShaper {
             underline_top: font.size * 0.125,
             line_through_top: font.size * -0.25,
             decoration_thickness: font.size * 0.0625,
+            space_width: font.size * ADVANCE_PER_FONT_SIZE,
         }
     }
 

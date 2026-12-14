@@ -206,11 +206,19 @@ impl TextLayoutPass<'_> {
                 },
             };
             self.text_shaper.measure(&request, &mut self.paragraph.line_runs);
-            self.text_shaper.shape(
-                &request,
-                cuts_overflowing_lines.then_some(content_width),
-                &mut text_layout.shaped,
-            );
+            text_layout.text.clear();
+            if self.paragraph.is_selectable && !cuts_overflowing_lines {
+                self.text_shaper
+                    .shape_editable(&request, &mut text_layout.shaped, &mut text_layout.carets);
+                text_layout.text.push_str(&self.paragraph.text);
+            } else {
+                text_layout.carets.clear();
+                self.text_shaper.shape(
+                    &request,
+                    cuts_overflowing_lines.then_some(content_width),
+                    &mut text_layout.shaped,
+                );
+            }
             text_layout.run_sources.clear();
             text_layout.run_sources.extend_from_slice(&self.paragraph.run_sources);
             let content_box = Rect::new(content_left, content_top, content_width, 0.0);

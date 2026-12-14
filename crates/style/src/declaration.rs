@@ -45,6 +45,7 @@ use crate::text::overflow_wrap::OverflowWrap;
 use crate::text::text_align::TextAlign;
 use crate::text::text_decoration::TextDecoration;
 use crate::text::text_overflow::TextOverflow;
+use crate::text::user_select::UserSelect;
 use crate::text::white_space::WhiteSpace;
 use crate::token::Token;
 
@@ -116,6 +117,7 @@ pub enum Declaration {
     WhiteSpace(WhiteSpace),
     OverflowWrap(OverflowWrap),
     FontVariantNumeric(FontVariantNumeric),
+    UserSelect(UserSelect),
     /// From `0.0`, invisible, to `1.0`, opaque; the element and its content fade as a group.
     Opacity(OpacityValue),
     /// `none` is an empty list.

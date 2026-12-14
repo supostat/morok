@@ -19,6 +19,7 @@ use crate::paint::item_range::ItemRange;
 use crate::paint::paint_step::PaintStep;
 use crate::paint::paragraph_painter::ParagraphPainter;
 use crate::paint::visual_bounds::visual_bounds;
+use crate::selection::selected_run::SelectedRun;
 use crate::style::resolved_length::ResolvedLength;
 
 /// The display list stage of a frame: writes the display list in paint order.
@@ -35,6 +36,8 @@ pub(crate) struct PaintPass<'a> {
     pub(crate) theme: &'a Theme,
     /// The device pixels the surface shows a CSS pixel with.
     pub(crate) scale: f32,
+    /// The selected characters of the static texts, highlighted by their paragraphs.
+    pub(crate) highlights: &'a [SelectedRun],
     pub(crate) steps: &'a [PaintStep],
     pub(crate) previous: &'a DisplayList,
     pub(crate) display_list: &'a mut DisplayList,
@@ -97,6 +100,7 @@ impl PaintPass<'_> {
                         elements: self.elements,
                         painter: self.painter,
                         scale: self.scale,
+                        highlights: self.highlights,
                     }
                     .paint(id, self.display_list);
                     self.elements[id].painted.line_items = self.items_since(start);

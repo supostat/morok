@@ -79,13 +79,16 @@ impl<'a> CompiledSuite<'a> {
         )
     }
 
-    /// The markup of the tree before any change, with what its edited texts need, and the
-    /// motion of the case for the page to play when it has one.
+    /// The markup of the tree before any change, with what its edited texts and its static
+    /// selection need, and the motion of the case for the page to play when it has one.
     fn markup(&self, case: &Case) -> String {
         let mut scene = self.scene(case, ColorScheme::Light);
         scene.resolve_styles();
         let mut markup = markup::of(&scene, &self.tokens);
         if let Some(support) = markup::edited_text_support(&scene) {
+            markup.push_str(&support);
+        }
+        if let Some(support) = markup::static_selection_support(&scene) {
             markup.push_str(&support);
         }
         if let Some(support) = scroll_markup::scroll_support(&scene) {

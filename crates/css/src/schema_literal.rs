@@ -11,7 +11,7 @@ use morok_style::{
     ObjectFit, Opacity, OpacityValue, Overflow, OverflowWrap, Pixels, Position, RadialExtent, RadialGradient,
     RadialShape, RepeatCount, Selector, SelfAlignment, Shadow, ShadowLayer, Side, States, StepPosition, StyleRule,
     StyleSheet, TextAlign, TextDecoration, TextOverflow, Theme, TimeValue, Token, TokenTerm, TrackBreadth,
-    TrackListItem, TrackSize, Tracking, TransformFunction, WhiteSpace,
+    TrackListItem, TrackSize, Tracking, TransformFunction, UserSelect, WhiteSpace,
 };
 use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{format_ident, quote};
@@ -82,6 +82,7 @@ unit_enum_literals!(
     ObjectFit,
     Overflow,
     OverflowWrap,
+    UserSelect,
     Position,
     RadialExtent,
     RadialShape,
@@ -756,6 +757,7 @@ impl SchemaLiteral for Declaration {
             Self::WhiteSpace(white_space) => one(white_space),
             Self::OverflowWrap(wrap) => one(wrap),
             Self::FontVariantNumeric(variant) => one(variant),
+            Self::UserSelect(user_select) => one(user_select),
             Self::Opacity(opacity) => one(opacity),
             Self::Transform(functions) => one(functions),
             Self::TransformOrigin(horizontal, vertical) => two(horizontal, vertical),

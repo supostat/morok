@@ -59,7 +59,8 @@ struct SetCharacter {
 /// font size and the letter spacing of its run, the room at the edges of a run counted in the
 /// width of its first and last character; a line break between words where a line is full and
 /// at every line break of the text, and inside a word wider than its line when the text may
-/// break anywhere. The glyph of a character is its code. It remembers what it was asked.
+/// break anywhere. The glyph of a character is its code, and a caret stands before a character
+/// where its glyph begins, past the room before it. It remembers what it was asked.
 #[derive(Debug, Default)]
 pub(crate) struct MonospaceShaper {
     pub(crate) measured_texts: Vec<String>,
@@ -280,6 +281,7 @@ impl TextShaper for MonospaceShaper {
             underline_top: font.size * UNDERLINE_TOP_PER_FONT_SIZE,
             line_through_top: font.size * LINE_THROUGH_TOP_PER_FONT_SIZE,
             decoration_thickness: font.size * DECORATION_THICKNESS_PER_FONT_SIZE,
+            space_width: font.size * ADVANCE_PER_FONT_SIZE,
         }
     }
 
@@ -344,7 +346,7 @@ impl TextShaper for MonospaceShaper {
             for ((offset, _), character) in request.text[shown.clone()].char_indices().zip(&characters) {
                 carets.stops.push(CaretStop {
                     offset: (shown.start + offset) as u32,
-                    x,
+                    x: x + character.space_before,
                 });
                 x += character.advance;
             }

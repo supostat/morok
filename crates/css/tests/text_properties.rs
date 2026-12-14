@@ -4,7 +4,7 @@ use morok_css::TokenId;
 use morok_style::{
     Declaration, FontFamilies, FontStyle, FontVariantNumeric, FontWeight, FontWeightValue, Leading, Length,
     LetterSpacing, LineHeight, OverflowWrap, Pixels, TextAlign, TextDecoration, TextOverflow, Token, TokenTerm,
-    Tracking, WhiteSpace,
+    Tracking, UserSelect, WhiteSpace,
 };
 use support::{
     STYLESHEET_PATH, base_tokens, declarations, declarations_against, length_token, px_length, rejected, token_length,
@@ -176,7 +176,7 @@ fn a_letter_spacing_takes_a_tracking_token_in_em_or_px() {
 
 #[test]
 fn every_keyword_of_a_text_property_compiles_into_its_value() {
-    let keywords: [(&str, Declaration); 20] = [
+    let keywords: [(&str, Declaration); 22] = [
         ("font-style: normal", Declaration::FontStyle(FontStyle::Normal)),
         ("font-style: italic", Declaration::FontStyle(FontStyle::Italic)),
         ("text-align: start", Declaration::TextAlign(TextAlign::Start)),
@@ -218,6 +218,8 @@ fn every_keyword_of_a_text_property_compiles_into_its_value() {
             "font-variant-numeric: tabular-nums",
             Declaration::FontVariantNumeric(FontVariantNumeric::TabularNums),
         ),
+        ("user-select: none", Declaration::UserSelect(UserSelect::None)),
+        ("user-select: text", Declaration::UserSelect(UserSelect::Text)),
     ];
 
     for (declaration, compiled) in keywords {
@@ -360,6 +362,11 @@ fn a_keyword_outside_the_subset_is_an_error() {
             declaration: "font-variant-numeric: oldstyle-nums",
             message: "`font-variant-numeric` does not support this value",
             column: 28,
+        },
+        Rejection {
+            declaration: "user-select: all",
+            message: "`user-select` does not support this value",
+            column: 19,
         },
         Rejection {
             declaration: "font-weight: bolder",

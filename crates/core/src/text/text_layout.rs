@@ -1,4 +1,5 @@
 use crate::geometry::rect::Rect;
+use crate::text::caret_lines::CaretLines;
 use crate::text::inline_fragment::InlineFragment;
 use crate::text::line_box::LineBox;
 use crate::text::run_source::RunSource;
@@ -15,6 +16,12 @@ pub(crate) struct TextLayout {
     /// The fragments of the inline elements of the paragraph, those of each element together
     /// and top to bottom.
     pub(crate) fragments: Vec<InlineFragment>,
+    /// The text of a paragraph that may be selected, its white space processed; empty for
+    /// another.
+    pub(crate) text: String,
+    /// The lines of a paragraph that may be selected as a caret moves through them, one for
+    /// every shaped line; none for another.
+    pub(crate) carets: CaretLines,
 }
 
 impl TextLayout {
@@ -41,5 +48,7 @@ impl TextLayout {
         self.run_sources.clear();
         self.lines.clear();
         self.fragments.clear();
+        self.text.clear();
+        self.carets.clear();
     }
 }

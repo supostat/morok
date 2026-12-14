@@ -428,3 +428,13 @@
 .list {
   border-left: 1px solid var(--color-line);
 }
+
+/* Selection: the static text of a region whose text may be selected, highlighted from the
+   middle of one paragraph to the middle of the next. */
+.selectable {
+  user-select: text;
+}
+
+.marked::selection {
+  background-color: var(--color-selection);
+}

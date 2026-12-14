@@ -1,4 +1,4 @@
-use morok_core::{ElementId, Size};
+use morok_core::{ElementId, Size, TextPlace};
 use morok_css::SourceFile;
 use morok_style::States;
 
@@ -51,6 +51,7 @@ pub(crate) fn suite() -> Suite {
             case("text-inline", 264.0, 288.0, text_inline),
             case("text-inline-leading", 264.0, 228.0, text_inline_leading),
             case("text-inline-blocks", 264.0, 236.0, text_inline_blocks),
+            case("text-selected", 264.0, 200.0, text_selected),
         ],
     }
 }
@@ -348,4 +349,35 @@ fn text_inline_blocks(scene: &mut Scene) {
     scene.add_text(link, &["inline"], "a link");
     let second = scene.add(nested, &["item"]);
     scene.add_text(second, &["inline"], "and one more");
+}
+
+/// A selection from the middle of a paragraph to the middle of the next, over semibold text,
+/// inline code and italic text, and over the ends of the lines between.
+fn text_selected(scene: &mut Scene) {
+    const MARKED: &[&str] = &["inline", "marked"];
+    let stage = stage(scene);
+    let lines = scene.add(stage, &["lines", "selectable"]);
+
+    let first = scene.add(lines, &["column"]);
+    let start = scene.add_text(first, MARKED, "Select from the middle of ");
+    let strong = scene.add(first, &["inline", "weight-semibold"]);
+    scene.add_text(strong, MARKED, "one paragraph");
+    scene.add_text(first, MARKED, " over ");
+    let code = scene.add(first, &["code"]);
+    scene.add_text(code, MARKED, "inline code");
+    scene.add_text(first, MARKED, " to its end.");
+
+    let second = scene.add(lines, &["column"]);
+    scene.add_text(second, MARKED, "Then on into ");
+    let emphasis = scene.add(second, &["inline", "italic"]);
+    let end = scene.add_text(emphasis, MARKED, "the next one");
+    scene.add_text(second, MARKED, ", where it stops.");
+
+    scene.select_static_text(
+        TextPlace {
+            text: start,
+            offset: 12,
+        },
+        TextPlace { text: end, offset: 8 },
+    );
 }

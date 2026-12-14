@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use morok_components::view::{Mount, SurfaceFrame, SurfaceId, Surfaces};
 use morok_core::{
-    CanvasId, ElementId, ElementTree, ImageId, ImageStatuses, Offset, Rect, Role, Size, TextSelection, TextShaper,
-    TreeFrame, Unobserved, VideoId, VideoStatuses,
+    CanvasId, ElementId, ElementTree, ImageId, ImageStatuses, Offset, Rect, Role, Size, StaticSelection, TextPlace,
+    TextSelection, TextShaper, TreeFrame, Unobserved, VideoId, VideoStatuses,
 };
 use morok_platform::CanvasPainter;
 use morok_reactive::Runtime;
@@ -103,6 +103,11 @@ impl Scene {
     pub fn select_text(&mut self, element: ElementId, anchor: usize, head: usize) {
         self.tree_mut()
             .set_text_selection(element, TextSelection { anchor, head });
+    }
+
+    /// Selects static text from `anchor` to `head`, both bytes of the texts they name.
+    pub fn select_static_text(&mut self, anchor: TextPlace, head: TextPlace) {
+        self.tree_mut().set_static_selection(StaticSelection { anchor, head });
     }
 
     /// Adds a box with the given classes as the last child of `parent`.

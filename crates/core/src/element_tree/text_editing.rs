@@ -179,12 +179,12 @@ impl ElementTree {
             .offset_at(self.point_in_border_box(element, point))
     }
 
-    /// Does a command of the Edit menu to the focused text. Returns whether a text took it:
-    /// there is none without focus on an edited text, and the commands of the clipboard need
-    /// a clipboard.
+    /// Does a command of the Edit menu to the focused text, or without focus on an edited text
+    /// to the static selection, which takes Copy and Select All. Returns whether a text took
+    /// it: the commands of the clipboard need a clipboard.
     pub fn perform_text_command(&mut self, command: TextCommand, handler: &mut dyn InputHandler) -> bool {
         let Some(focused) = self.focused_text_input() else {
-            return false;
+            return self.perform_static_command(command);
         };
         let editable = self.elements[focused]
             .editable
@@ -297,8 +297,8 @@ impl ElementTree {
 
     /// Follows the focus of edited texts into the frame at the time of the timeline: a text
     /// shows its selection and its caret only while its element has focus, and the caret
-    /// blinks. Returns the time the caret turns next, which the tree asks a frame for; none
-    /// while no caret blinks.
+    /// blinks; focus coming to one clears the static selection. Returns the time the caret
+    /// turns next, which the tree asks a frame for; none while no caret blinks.
     pub(super) fn advance_caret(&mut self) -> Option<Duration> {
         let focused = self.focused_text_input();
         if self.text_focus != focused {
@@ -309,6 +309,7 @@ impl ElementTree {
                 }
             }
             if let Some(focused) = focused {
+                self.static_selection = None;
                 let editable = self.editable_mut(focused);
                 editable.blink.restart();
                 editable.shows_caret = true;

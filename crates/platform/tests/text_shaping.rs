@@ -703,6 +703,8 @@ fn font_metrics_are_those_of_the_font_and_grow_with_the_size() {
         "{metrics:?}"
     );
     assert!(metrics.decoration_thickness > 0.0);
+    assert!(metrics.space_width >= 3.0 && metrics.space_width <= 6.0, "{metrics:?}");
+    assert!(doubled.space_width > metrics.space_width, "{doubled:?}");
     assert_close(
         doubled.ascent,
         metrics.ascent * 2.0,

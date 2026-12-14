@@ -12,4 +12,6 @@ pub struct FontMetrics {
     /// From the baseline to the top edge of a line through the text; negative, it lies above.
     pub line_through_top: f32,
     pub decoration_thickness: f32,
+    /// The advance of a space.
+    pub space_width: f32,
 }

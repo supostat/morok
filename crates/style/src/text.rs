@@ -7,4 +7,5 @@ pub(crate) mod overflow_wrap;
 pub(crate) mod text_align;
 pub(crate) mod text_decoration;
 pub(crate) mod text_overflow;
+pub(crate) mod user_select;
 pub(crate) mod white_space;
