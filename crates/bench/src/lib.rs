@@ -1,5 +1,6 @@
 mod bench_error;
 mod budgets;
+mod catalog_gallery;
 mod catalog_idle;
 mod check;
 pub mod cold_start_application;
@@ -37,6 +38,7 @@ mod scrolled_collection;
 mod stage;
 mod stage_budgets;
 mod stage_clock;
+mod streamed_answer;
 mod surface_pipeline;
 mod timed_launch;
 mod verdict;
@@ -65,6 +67,7 @@ pub use screen_frames::ScreenFrames;
 pub use scrolled_collection::ScrolledCollection;
 pub use stage::Stage;
 pub use stage_budgets::StageBudgets;
+pub use streamed_answer::StreamedAnswer;
 pub use timed_launch::TimedLaunch;
 pub use verdict::Verdict;
 

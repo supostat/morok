@@ -220,6 +220,18 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
 - Glyph atlas: lazily filled, keyed by (font, glyph, size, screen scale, subpixel phase).
 - CSS metrics are reproduced exactly: `line-height`, baseline position, `letter-spacing`, OpenType
   features, `text-decoration`, `text-overflow: ellipsis`, `white-space`, `overflow-wrap`.
+- Paragraphs of inline elements: the children of a block with `display: inline` — texts and plain
+  elements — are one paragraph, shaped as one string with a run for every text in its own font,
+  and broken into lines across the runs. An inline element is painted, hit and bounded by its
+  fragments, one for every line its characters reach; a block among inline children splits them
+  into anonymous blocks, each a paragraph. A change of text or style marks the block of the
+  paragraph `TEXT`, and the paragraphs around it keep their caches.
+- Static selection: the texts of a region whose `user-select` is `text` are selected by the
+  pointer and the keys from an anchor to a head, each a text and a byte of it, and never beyond
+  the region of the anchor. Before the frame that paints it the selection is clamped to texts
+  that changed and cleared when its text went or left the region; it is painted under the glyphs
+  on device pixels, with a box for the line break of a line it runs past, as Chrome paints it,
+  and copied as plain text, a paragraph to a line.
 - Input: `NSTextInputClient` — marked text (IME), selection, dictation; undo/redo, clipboard.
 
 ## 10. Windows and the AppKit boundary
@@ -280,8 +292,9 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
 - **Benchmarks.** `crates/bench` gates the budgets of §7 with failing exit codes
   (`crates/bench/budgets.toml`): `frame` on the reference scene of 2,000 boxes and on the two
   screens of the catalog, `idle`, `cold-start`, `input-latency`, `scroll-1m` (the table of a
-  million rows) and `scroll-list` (the list of ten thousand documents) on the catalog itself;
-  `all` runs every scenario.
+  million rows), `scroll-list` (the list of ten thousand documents) and `stream-text` (the page
+  Answer, whose last paragraph grows a word a frame) on the catalog itself; `all` runs every
+  scenario.
 
 ## 13. Platform and publishing
 

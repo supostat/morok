@@ -114,7 +114,9 @@ classes: the box of a `SearchField` is the `.field` of `crates/components/src/te
 
 ## Pseudo-elements
 
-There are two, both for edited text, and a rule of each sets one property.
+There are two, and a rule of each sets one property: `::placeholder` the color of what an empty
+edited text shows, `::selection` the background of selected text, edited or
+[static](text.md#selecting-and-copying).
 
 ```css
 .search::placeholder {

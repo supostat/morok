@@ -60,9 +60,9 @@ serde = { version = "=1.0.229", features = ["derive"] }
 sha2 = "=0.11.1"
 syn = { version = "=3.0.9", features = ["full"] }
 # The published taffy sizes a flex container that fits its content past the maximum of its items,
-# and a row past the width it is offered. The fork is 0.15.1 with both corrected;
-# DioxusLabs/taffy#1298 reworks the same sizing upstream.
-taffy = { git = "https://github.com/supostat/taffy", rev = "2ba30912b895221df0de5abedd0b03056d06f3fb", version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "content_size"] }
+# and a row past the width it is offered, and allocates whenever a container is laid out again.
+# The fork is 0.15.1 with those corrected; DioxusLabs/taffy#1298 reworks the same sizing upstream.
+taffy = { git = "https://github.com/supostat/taffy", rev = "fd654022dc151c7c5692edad813f2e93ebe12a17", version = "=0.15.1", default-features = false, features = ["std", "flexbox", "grid", "block_layout", "calc", "content_size"] }
 tokio = { version = "=1.54.1", features = ["rt"] }
 toml = "=1.1.8"
 unicode-segmentation = "=1.13.3"

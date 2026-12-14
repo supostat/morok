@@ -110,6 +110,10 @@ impl TextShaper for OneLineShaper {
                 start: 0,
                 end: shaped.runs.len() as u32,
             },
+            source_runs: LineRuns {
+                first: 0,
+                last: request.runs.len() as u32 - 1,
+            },
         });
     }
 

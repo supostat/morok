@@ -4,7 +4,8 @@ use std::process::ExitCode;
 
 use morok_bench::{Budgets, cold_start_application, scenarios};
 
-const USAGE: &str = "usage: morok-bench <frame | idle | cold-start | input-latency | scroll-1m | scroll-list | all>";
+const USAGE: &str =
+    "usage: morok-bench <frame | idle | cold-start | input-latency | scroll-1m | scroll-list | stream-text | all>";
 const WITHIN_BUDGET: u8 = 0;
 /// The command names no scenario, or the harness could not do its work.
 const COULD_NOT_RUN: u8 = 2;

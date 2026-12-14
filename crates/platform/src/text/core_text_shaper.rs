@@ -75,7 +75,13 @@ impl RunGlyphs {
     /// glyphs of several runs of the request, set in one font, is split where its glyphs pass
     /// from one to the next. The ellipsis of a cut line comes from the first run, whose font
     /// it is set in.
-    fn append_line(&mut self, typeset: &TypesetText<'_>, line: &CTLine, shaped: &mut ShapedText) {
+    fn append_line(
+        &mut self,
+        typeset: &TypesetText<'_>,
+        line: &CTLine,
+        source_runs: LineRuns,
+        shaped: &mut ShapedText,
+    ) {
         let runs_start = shaped.runs.len();
         // SAFETY: the glyph runs of a line are an array of `CTRun`.
         let runs = unsafe { CFRetained::cast_unchecked::<CFArray<CTRun>>(line.glyph_runs()) };
@@ -148,6 +154,7 @@ impl RunGlyphs {
                 start: runs_start as u32,
                 end: shaped.runs.len() as u32,
             },
+            source_runs,
         });
     }
 }
@@ -224,7 +231,12 @@ impl TextShaper for CoreTextShaper {
                         )
                     }
                 });
-            run_glyphs.append_line(&typeset, cut.as_deref().unwrap_or(line), shaped);
+            run_glyphs.append_line(
+                &typeset,
+                cut.as_deref().unwrap_or(line),
+                typeset.runs_of_line(line),
+                shaped,
+            );
         });
     }
 
@@ -245,7 +257,7 @@ impl TextShaper for CoreTextShaper {
                 typeset.request_offset(range.location + range.length) - typeset.request_offset(range.location);
             let line_end = byte_after_utf16(request.text, line_start, utf16_length);
             append_caret_line(line, &typeset, request.text, line_start..line_end, carets);
-            run_glyphs.append_line(&typeset, line, shaped);
+            run_glyphs.append_line(&typeset, line, typeset.runs_of_line(line), shaped);
             line_start = line_end;
         });
     }

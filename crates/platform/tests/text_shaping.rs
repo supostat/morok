@@ -956,6 +956,7 @@ fn measuring_runs_agrees_with_shaping_them() {
         let widest = typeset.lines.iter().map(|line| line.width).fold(0.0, f32::max);
         assert_close(extent.width, widest, 0.01, "the measured width");
         for (line, runs) in lines.iter().enumerate() {
+            assert_eq!(typeset.lines[line].source_runs, *runs, "line {line} at {share}");
             let shaped_sources = sources(&typeset, line);
             assert_eq!(runs.first, shaped_sources[0].0, "line {line} at {share}: {lines:?}");
             assert!(
@@ -966,6 +967,47 @@ fn measuring_runs_agrees_with_shaping_them() {
             );
         }
     }
+}
+
+#[test]
+fn a_line_cut_to_an_ellipsis_keeps_the_runs_it_held() {
+    let mut shaper = CoreTextShaper::new();
+    let paragraph = Paragraph::new(&[
+        ("The quick brown fox ", system_font()),
+        ("jumps over the lazy dog", bold_font()),
+    ]);
+    let inside_the_first_run = width_of(&mut shaper, "The quick", system_font());
+
+    let typeset = shape(
+        &mut shaper,
+        &paragraph.request(WidthConstraint::MaxContent),
+        Some(inside_the_first_run),
+    );
+
+    assert_eq!(typeset.lines.len(), 1);
+    assert!(
+        sources(&typeset, 0).iter().all(|(source, _)| *source == 0),
+        "the cut line shows the first run alone: {:?}",
+        sources(&typeset, 0)
+    );
+    assert_eq!(typeset.lines[0].source_runs, LineRuns { first: 0, last: 1 });
+}
+
+#[test]
+fn shaping_leaves_the_measurements_as_they_were() {
+    let mut shaper = CoreTextShaper::new();
+    let paragraph = Paragraph::new(&[("The quick ", system_font()), ("brown fox", bold_font())]);
+
+    shape(&mut shaper, &paragraph.request(WidthConstraint::Definite(60.0)), None);
+    let mut typeset = ShapedText::default();
+    let mut carets = CaretLines::default();
+    shaper.shape_editable(
+        &paragraph.request(WidthConstraint::Definite(60.0)),
+        &mut typeset,
+        &mut carets,
+    );
+
+    assert_eq!(shaper.cached_measurements(), 0);
 }
 
 #[test]

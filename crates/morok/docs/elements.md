@@ -218,8 +218,8 @@ What an element looks like before any declaration reaches it:
 - The children of a block stand one under another, each as wide as the block. A text is such a
   child, and breaks into lines at that width. Two texts in one element are two boxes, one under
   the other, unless they are `display: inline`: the inline children of a block lie on its lines
-  as one paragraph, each painted, hit and named by the pieces it takes on those lines. What
-  stands side by side otherwise stands in a flex container.
+  as one paragraph, each painted, hit and named by the pieces it takes on those lines
+  ([Text](text.md)). What stands side by side otherwise stands in a flex container.
 - As tall as its content, the outermost element of a window included.
 - A transparent background, the root of the window included.
 - Text in the font of the system at 16 pixels, in black. The color and the properties of text

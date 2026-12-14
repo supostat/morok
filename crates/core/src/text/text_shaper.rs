@@ -30,7 +30,8 @@ pub trait TextShaper {
     /// on the line.
     fn measure(&mut self, request: &TextRequest<'_>, lines: &mut Vec<LineRuns>) -> TextExtent;
 
-    /// Replaces what `shaped` holds with the lines of the text. A line wider than
+    /// Replaces what `shaped` holds with the lines of the text, each with the runs of the request
+    /// [`measure`](Self::measure) gives its line. A line wider than
     /// `ellipsis_width` is cut to fit it and ends with an ellipsis set in the font of the first
     /// run, which its shaped run names as its source.
     fn shape(&mut self, request: &TextRequest<'_>, ellipsis_width: Option<f32>, shaped: &mut ShapedText);

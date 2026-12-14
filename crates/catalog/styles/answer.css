@@ -1,0 +1,135 @@
+/* The answer: a chat answer as an assistant sets it, under the line its links write to. Every
+   paragraph is a block whose texts and elements are inline and lie on its lines together; the
+   item of a list holds such words and then a list, which stands under them. The whole answer
+   may be selected and copied. */
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: var(--color-surface);
+}
+
+.answer > .scroll-view {
+  flex-grow: 1;
+  min-height: 0;
+}
+
+.answer-status {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-6);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+
+.answer-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 680px;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--text-leading);
+  user-select: text;
+}
+
+.answer-heading {
+  font-size: var(--text-xl);
+  font-weight: var(--text-weight-semibold);
+  line-height: var(--text-leading-tight);
+}
+
+.answer-paragraph {
+  overflow-wrap: anywhere;
+}
+
+.answer-words {
+  display: inline;
+}
+
+.answer-strong {
+  display: inline;
+  font-weight: var(--text-weight-semibold);
+}
+
+.answer-emphasis {
+  display: inline;
+  font-style: italic;
+}
+
+.answer-code {
+  display: inline;
+  padding: 1px var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-xs);
+}
+
+.answer-link {
+  display: inline;
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.answer-link:hover {
+  color: var(--color-accent-hover);
+}
+
+.answer-streamed {
+  display: inline;
+}
+
+.answer-code-block {
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre;
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.answer-quote {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-line-strong);
+  color: var(--color-text-2);
+}
+
+.answer-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-line);
+}
+
+.answer-item {
+  padding-left: var(--space-2);
+}
+
+.answer-item > .answer-list {
+  margin-top: var(--space-1);
+}
+
+.answer-table {
+  display: grid;
+  grid-template-columns: 120px 72px 1fr;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+}
+
+.answer-cell {
+  padding: var(--space-1) var(--space-2);
+  border-top: var(--border-hairline) solid var(--color-line);
+}
+
+.answer-head {
+  padding: var(--space-1) var(--space-2);
+  font-weight: var(--text-weight-semibold);
+  background-color: var(--color-surface-2);
+}

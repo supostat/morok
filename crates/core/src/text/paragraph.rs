@@ -118,8 +118,8 @@ impl Paragraph {
     ) {
         lines.clear();
         let mut top = content_box.y;
-        for (shaped_line, line_runs) in shaped.lines.iter().zip(&self.line_runs) {
-            let (above, below) = self.line_extent(*line_runs);
+        for shaped_line in &shaped.lines {
+            let (above, below) = self.line_extent(shaped_line.source_runs);
             let left = content_box.x + aligned_offset(text_align, content_box.width, shaped_line.width);
             lines.push(LineBox {
                 rect: Rect::new(left, top, shaped_line.width, above + below),

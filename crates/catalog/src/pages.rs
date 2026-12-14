@@ -1,5 +1,6 @@
 //! The pages of the component families, one module each.
 
+pub(crate) mod answer_page;
 pub(crate) mod buttons_page;
 pub(crate) mod collections_page;
 pub(crate) mod controls_page;

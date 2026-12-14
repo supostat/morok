@@ -135,6 +135,11 @@ Locked decisions — closed in discussion on 2026-11-09, not to be silently revi
     window); everything from etalons — Metal in separate windows; the context menu is configurable
     per component.
 12. Text — plain text only (single-line and multi-line fields).
+    - amended on 2026-12-14: the text an application shows is set as paragraphs of inline
+      elements — texts in fonts of their own, bold, italic, code and links with handlers among
+      plain words, broken into lines together — and the texts of a region whose `user-select` is
+      `text` are selected with the pointer and the keys and copied as plain text. Edited text
+      stays plain.
 13. Icons — SVG in an atlas; SF Symbols are not used.
 14. Animation — CSS `transition` + `@keyframes` + springs for scrolling and gestures.
 15. Zig applications (Quartz Commander, the NC clone) move to Rust; no C ABI.

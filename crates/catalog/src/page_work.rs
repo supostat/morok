@@ -23,7 +23,8 @@ impl PageWork {
     }
 
     /// The work of a page mounted without an application, as the bench mounts the pages it
-    /// measures: no page that starts work is among them.
+    /// measures: no work a page asks for starts, so the answer of the page Answer does not
+    /// grow there.
     pub fn detached() -> Self {
         Self {
             catalog: CatalogLink::detached(),

@@ -7,6 +7,7 @@ use crate::frame_gate;
 use crate::reference_scene::ReferenceScene;
 use crate::screen_frames::ScreenFrames;
 use crate::scrolled_collection::ScrolledCollection;
+use crate::streamed_answer::StreamedAnswer;
 use crate::verdict::Verdict;
 use crate::{catalog_idle, cold_start_scenario, frame_scenario, input_latency_scenario, scroll_scenario};
 
@@ -16,15 +17,24 @@ const COLD_START: &str = "cold-start";
 const INPUT_LATENCY: &str = "input-latency";
 const SCROLL_1M: &str = "scroll-1m";
 const SCROLL_LIST: &str = "scroll-list";
+const STREAM_TEXT: &str = "stream-text";
 
 /// The name that stands for every scenario, run one after another.
 pub const ALL: &str = "all";
 /// The scenarios the harness runs by name.
-pub const NAMES: [&str; 6] = [FRAME, IDLE, COLD_START, INPUT_LATENCY, SCROLL_1M, SCROLL_LIST];
+pub const NAMES: [&str; 7] = [
+    FRAME,
+    IDLE,
+    COLD_START,
+    INPUT_LATENCY,
+    SCROLL_1M,
+    SCROLL_LIST,
+    STREAM_TEXT,
+];
 
 /// Runs the scenario of one of [`NAMES`] against the budgets: a verdict for every scene it
 /// measures. The scenarios run on the scenes of the catalog; `frame` measures the reference
-/// scene besides.
+/// scene besides, and `stream-text` the frames of an answer that grows a word a frame.
 ///
 /// # Panics
 ///
@@ -50,6 +60,10 @@ pub fn run(name: &str, budgets: &Budgets) -> Result<Vec<Verdict>, BenchError> {
             budgets,
             ScrolledCollection::DocumentList,
         )]),
+        STREAM_TEXT => {
+            let measurements = StreamedAnswer::new(&Renderer::new()?).measure(&budgets.frame);
+            Ok(vec![frame_gate::judge(STREAM_TEXT, &measurements, budgets)])
+        }
         _ => panic!("no scenario is named `{name}`"),
     }
 }

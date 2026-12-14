@@ -8,8 +8,8 @@ use crate::file_manager::FileManager;
 use crate::gallery::Gallery;
 use crate::page_work::PageWork;
 use crate::pages::{
-    buttons_page, collections_page, controls_page, devices_page, feed_page, icons_page, images_page, overlays_page,
-    pickers_page, rows_page, scaffolding_page, table_page, text_fields_page,
+    answer_page, buttons_page, collections_page, controls_page, devices_page, feed_page, icons_page, images_page,
+    overlays_page, pickers_page, rows_page, scaffolding_page, table_page, text_fields_page,
 };
 use crate::volume::Volume;
 
@@ -31,6 +31,7 @@ pub enum Page {
     DiskMap,
     Devices,
     Feed,
+    Answer,
 }
 
 impl Page {
@@ -49,7 +50,13 @@ impl Page {
         Self::Scaffolding,
     ];
     /// The screens built of the components.
-    pub const SCREENS: [Self; 4] = [Self::FileManager, Self::DiskMap, Self::Devices, Self::Feed];
+    pub const SCREENS: [Self; 5] = [
+        Self::FileManager,
+        Self::DiskMap,
+        Self::Devices,
+        Self::Feed,
+        Self::Answer,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
@@ -68,6 +75,7 @@ impl Page {
             Self::DiskMap => "Disk map",
             Self::Devices => "Devices",
             Self::Feed => "Feed",
+            Self::Answer => "Answer",
         }
     }
 
@@ -91,6 +99,7 @@ impl Page {
                 "RowList with a RowMenu · Dialog with a dangerous answer · what the user sees of the window"
             }
             Self::Feed => "RowStack of threads beside a RowStack of messages an answer streams into",
+            Self::Answer => "paragraphs of inline elements with links, a selection that copies, a paragraph that grows",
         }
     }
 
@@ -111,6 +120,7 @@ impl Page {
             Self::DiskMap => KitIcon::Disk,
             Self::Devices => KitIcon::Home,
             Self::Feed => KitIcon::Mic,
+            Self::Answer => KitIcon::Eye,
         }
     }
 
@@ -142,6 +152,7 @@ impl Page {
             Self::DiskMap => DiskMap::showing(Volume::Macintosh, ChartView::Sunburst).mount(mount),
             Self::Devices => devices_page::mount(mount, work),
             Self::Feed => feed_page::mount(mount, work),
+            Self::Answer => answer_page::mount(mount, work),
         }
     }
 }

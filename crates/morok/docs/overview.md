@@ -63,7 +63,9 @@ elements bound to the changed signals change. No component runs twice.
 4. [Components](components.md) — how a component is built and mounted, family by family.
 5. [Styles](styles.md) — tokens, classes, states, selectors, units, `var()`, `calc()`,
    `@keyframes`, and what the compiler refuses.
-6. [Overlays](overlays.md) — popovers, menus, dialogs, sheets, toasts, and who owns them.
-7. [Pictures](pictures.md) — images, videos, icons and canvases.
-8. [Rules](rules.md) — what panics, and what a caller must keep.
-9. [The index](index.md) — every exported name.
+6. [Text](text.md) — paragraphs of inline elements, links, a selection the user copies, and text
+   that grows.
+7. [Overlays](overlays.md) — popovers, menus, dialogs, sheets, toasts, and who owns them.
+8. [Pictures](pictures.md) — images, videos, icons and canvases.
+9. [Rules](rules.md) — what panics, and what a caller must keep.
+10. [The index](index.md) — every exported name.

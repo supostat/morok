@@ -1,8 +1,9 @@
 use morok::core::{ElementId, ElementTree};
 use morok::style::States;
-use morok_catalog::{DiskMap, Gallery, Page, PageWork, WINDOW_SIZE, styles};
+use morok_catalog::{DiskMap, Page, PageWork, WINDOW_SIZE, styles};
 use morok_platform::Renderer;
 
+use crate::catalog_gallery::catalog_gallery;
 use crate::frame_budget::FrameBudget;
 use crate::frame_measurements::FrameMeasurements;
 use crate::frame_sample::FrameSample;
@@ -26,14 +27,7 @@ pub struct ScreenFrames {
 impl ScreenFrames {
     /// Mounts the screen under the light theme of the catalog and runs its first frame.
     pub fn new(renderer: &Renderer, screen: Page) -> Self {
-        let dropping = renderer.clone();
-        let gallery = Gallery::new(
-            |encoded| renderer.add_image(encoded),
-            |pixels| renderer.add_pixels(pixels),
-            |svg| renderer.add_icon(svg),
-            move |encoded| Some(dropping.add_image(encoded)),
-            |_| None,
-        );
+        let gallery = catalog_gallery(renderer);
         let pipeline = SurfacePipeline::new(
             renderer,
             styles(),

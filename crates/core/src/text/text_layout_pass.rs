@@ -205,7 +205,6 @@ impl TextLayoutPass<'_> {
                     WidthConstraint::MaxContent
                 },
             };
-            self.text_shaper.measure(&request, &mut self.paragraph.line_runs);
             text_layout.text.clear();
             if self.paragraph.is_selectable && !cuts_overflowing_lines {
                 self.text_shaper

@@ -304,7 +304,10 @@ impl TextShaper for MonospaceShaper {
         self.remember_font(request);
         let ellipsis_advance = Self::glyph_advance(&request.runs[0]);
         shaped.clear();
-        for line in Self::lines(request) {
+        let lines = Self::lines(request);
+        let mut source_runs = Vec::new();
+        Self::line_runs(request, &lines, &mut source_runs);
+        for (line, source_runs) in lines.into_iter().zip(source_runs) {
             let mut characters = Self::characters(request, line);
             let width_of =
                 |characters: &[SetCharacter]| characters.iter().map(|character| character.advance).sum::<f32>();
@@ -329,6 +332,7 @@ impl TextShaper for MonospaceShaper {
                     start: runs_start,
                     end: shaped.runs.len() as u32,
                 },
+                source_runs,
             });
         }
     }
@@ -338,7 +342,10 @@ impl TextShaper for MonospaceShaper {
         self.remember_font(request);
         shaped.clear();
         carets.clear();
-        for line in Self::editable_lines(request) {
+        let lines = Self::editable_lines(request);
+        let mut source_runs = Vec::new();
+        Self::line_runs(request, &lines, &mut source_runs);
+        for (line, source_runs) in lines.into_iter().zip(source_runs) {
             let shown = line.start..line.start + request.text[line.clone()].trim_end_matches('\n').len();
             let characters = Self::characters(request, shown.clone());
             let stops_start = carets.stops.len() as u32;
@@ -362,6 +369,7 @@ impl TextShaper for MonospaceShaper {
                     start: runs_start,
                     end: shaped.runs.len() as u32,
                 },
+                source_runs,
             });
             carets.lines.push(CaretLine {
                 text: ItemRange {

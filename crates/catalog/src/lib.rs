@@ -1,10 +1,11 @@
 //! The catalog of the morok UI kit: an application that shows every family of the components
 //! of the kit on a page of its own, in both color schemes and under two sets of token values,
-//! and four screens of real applications built from them — a two-pane file manager, a disk
+//! and five screens of real applications built from them — a two-pane file manager, a disk
 //! map that draws a sunburst on a canvas, the devices of an account with a menu of commands for
-//! each, and the feed of a chat an answer streams into beside its threads. It is built on the
-//! published crates of the kit alone, with stylesheets and tokens of its own compiled by its
-//! build script.
+//! each, the feed of a chat an answer streams into beside its threads, and a chat answer of
+//! paragraphs, links, code, a quote, a list and a table that may be selected and copied. It is
+//! built on the published crates of the kit alone, with stylesheets and tokens of its own
+//! compiled by its build script.
 
 #![forbid(unsafe_code)]
 
@@ -56,6 +57,7 @@ pub use gallery_picture::GalleryPicture;
 pub use gradient_source::GradientSource;
 pub use page::Page;
 pub use page_work::PageWork;
+pub use pages::answer_page::{STREAMED_ANSWER, streamed_words};
 pub use pages::collections_page::LIST_ROWS;
 pub use pages::feed_page::{ASKED_MESSAGE, MESSAGES, THREADS};
 pub use pages::rows_page::TRACKS;

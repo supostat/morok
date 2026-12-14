@@ -1,7 +1,8 @@
 use morok::core::{Point, ScrollInput, ScrollPhase, Size};
-use morok_catalog::{Gallery, PageWork, styles};
+use morok_catalog::{PageWork, styles};
 use morok_platform::Renderer;
 
+use crate::catalog_gallery::catalog_gallery;
 use crate::frame_budget::FrameBudget;
 use crate::frame_measurements::FrameMeasurements;
 use crate::frame_sample::FrameSample;
@@ -32,14 +33,7 @@ impl CollectionScroll {
     /// scrolls is on screen already.
     pub fn new(renderer: &Renderer, collection: ScrolledCollection) -> Self {
         let page = collection.page();
-        let dropping = renderer.clone();
-        let gallery = Gallery::new(
-            |encoded| renderer.add_image(encoded),
-            |pixels| renderer.add_pixels(pixels),
-            |svg| renderer.add_icon(svg),
-            move |encoded| Some(dropping.add_image(encoded)),
-            |_| None,
-        );
+        let gallery = catalog_gallery(renderer);
         let pipeline = SurfacePipeline::new(renderer, styles(), VIEWPORT, None, |mount| {
             page.mount(mount, &gallery, &PageWork::detached())
         });

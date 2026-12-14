@@ -20,6 +20,9 @@ pub mod components {}
 #[doc = include_str!("../docs/styles.md")]
 pub mod styles {}
 
+#[doc = include_str!("../docs/text.md")]
+pub mod text {}
+
 #[doc = include_str!("../docs/overlays.md")]
 pub mod overlays {}
 
