@@ -9,9 +9,10 @@ use morok::components::view::Mount;
 use morok::core::ElementId;
 
 fn greeting(mount: &mut Mount<'_>) -> ElementId {
-    let title = mount.text("Notes").id();
-    let hint = mount.text("Nothing here yet").id();
-    mount.element().child(title).child(hint).id()
+    mount
+        .element()
+        .children(|mount| [mount.text("Notes").id(), mount.text("Nothing here yet").id()])
+        .id()
 }
 ```
 
@@ -39,26 +40,32 @@ directly.
 
 ## The builder
 
-A call of the builder gives the element a property, a child or a handler, and returns the builder
-again. `id()` ends the chain with the `ElementId`.
+A call of the builder gives the element a property, its children or a handler, and returns the
+builder again. `id()` ends the chain with the `ElementId`.
 
-The builder borrows the `Mount`, so **children are built first and the parent last**: every chain
-ends in `id()` before the next begins, as in the example above. A parent that is given children in
-a loop is held in a variable:
+`children(build)` gives the element its children: `build` is called at once with the `Mount` and
+returns the IDs of the children in their order, an array for a fixed set. The children are built
+inside it, so **the code has the shape of the tree**: the parent first, its children inside it, as
+in the example above. The builder borrows the `Mount`, so every chain inside `build` ends in `id()`
+before the next begins. `build` runs before `children` returns, so it may use what the component
+holds. A loop collects its children into a `Vec`:
 
 ```rust
 use morok::components::view::Mount;
 use morok::core::ElementId;
 
 fn lines(mount: &mut Mount<'_>, texts: &[&str]) -> ElementId {
-    let children: Vec<ElementId> = texts.iter().map(|text| mount.text(*text).id()).collect();
-    let mut column = mount.element();
-    for child in children {
-        column.child(child);
-    }
-    column.id()
+    mount
+        .element()
+        .children(|mount| texts.iter().map(|text| mount.text(*text).id()).collect::<Vec<_>>())
+        .id()
 }
 ```
+
+An element is built before its parent only when something outside the parent needs its ID: an
+effect or a handler that drives it, a component that takes a built element, as `Tooltip` and
+`ContextMenu` do, or the value the component returns. Its parent is given it by that ID, as in
+`children(|_| [thumb])`.
 
 ## Properties: a value or a signal
 
@@ -132,20 +139,24 @@ use morok::components::view::Mount;
 use morok::core::ElementId;
 use morok::style::{ColorValue, Declaration, Display, FlexDirection, ItemAlignment};
 
-fn column(mount: &mut Mount<'_>, children: &[ElementId]) -> ElementId {
-    let mut column = mount.element();
-    column
+fn column<Children>(mount: &mut Mount<'_>, children: impl FnOnce(&mut Mount<'_>) -> Children) -> ElementId
+where
+    Children: IntoIterator<Item = ElementId>,
+{
+    mount
+        .element()
         .inline(Declaration::Display(Display::Flex))
         .inline(Declaration::FlexDirection(FlexDirection::Column))
         .inline(Declaration::AlignItems(ItemAlignment::Start))
         .inline(Declaration::BackgroundColor(ColorValue::Token(TOKENS.color_surface)))
-        .inline(Declaration::Color(ColorValue::Token(TOKENS.color_text)));
-    for child in children {
-        column.child(*child);
-    }
-    column.id()
+        .inline(Declaration::Color(ColorValue::Token(TOKENS.color_text)))
+        .children(children)
+        .id()
 }
 ```
+
+A function that lays out what its caller builds takes it as `children` does, so the caller writes
+the column first and its content inside it: `column(mount, |mount| [mount.text("Inbox").id()])`.
 
 A length is written in full: pixels, a fraction of the percentage basis and token terms. Two
 functions of the application keep that in one place; the examples of this chapter call them
@@ -191,20 +202,24 @@ fn panel() -> [Declaration; 4] {
 ```
 
 A declaration reaches an element a component built through `Mount::build`: this is how a field
-is told to take the room its row leaves.
+is told to take the room its row leaves. `build` may hold statements before the IDs it returns.
 
 ```rust
 use morok::components::view::Mount;
+use morok::components::{Button, TextField};
 use morok::core::ElementId;
+use morok::reactive::Signal;
 use morok::style::{Declaration, Display};
 
-fn search_row(mount: &mut Mount<'_>, field: ElementId, button: ElementId) -> ElementId {
-    mount.build(field).inline(Declaration::FlexGrow(1.0));
+fn search_row(mount: &mut Mount<'_>, query: Signal<String>) -> ElementId {
     mount
         .element()
         .inline(Declaration::Display(Display::Flex))
-        .child(field)
-        .child(button)
+        .children(|mount| {
+            let field = TextField::new(query).placeholder("Search").mount(mount);
+            mount.build(field).inline(Declaration::FlexGrow(1.0));
+            [field, Button::new("Search").mount(mount)]
+        })
         .id()
 }
 ```
@@ -259,7 +274,10 @@ fn space(token: Token<Pixels>) -> LengthPercentage {
 
 /// The outermost element of a window: a column over the whole surface, in the colors and the
 /// font of the kit, with room around what it holds.
-fn window(mount: &mut Mount<'_>, content: &[ElementId]) -> ElementId {
+fn window<Content>(mount: &mut Mount<'_>, content: impl FnOnce(&mut Mount<'_>) -> Content) -> ElementId
+where
+    Content: IntoIterator<Item = ElementId>,
+{
     let whole_surface = LengthPercentageAuto::LengthPercentage(LengthPercentage {
         pixels: Pixels(0.0),
         fraction: Some(1.0),
@@ -286,19 +304,19 @@ fn window(mount: &mut Mount<'_>, content: &[ElementId]) -> ElementId {
     for side in Side::ALL {
         window.inline(Declaration::Padding(side, room.clone()));
     }
-    for child in content {
-        window.child(*child);
-    }
-    window.id()
+    window.children(content).id()
 }
 ```
 
-The component of a window calls it last, with what it built: `window(mount, &[search, notes])`.
+The component of a window calls it first and builds what the window holds inside it:
+`window(mount, |mount| [search_row(mount, query), notes(mount)])`.
 
 ## Children that come and go
 
-`child` appends an element for good. Two methods append children that follow a signal; both put
-them after the children the element has at the moment of the call.
+`children` appends elements for good. Two methods append children that follow a signal. All
+three put what they append after the children the element has at the moment of the call, so they
+follow one another in the order of the code: `children(…).show(…).children(…)` keeps a footer
+under a child that comes and goes.
 
 `show(when, content)` keeps a child there while `when` holds: `content` is called when it comes
 to hold, and what it built is removed, with the signals and the effects it created, when it holds
@@ -333,10 +351,11 @@ fn notes(mount: &mut Mount<'_>) -> ElementId {
     let is_empty = mount
         .runtime()
         .memo(move |runtime| runtime.with(notes, |notes| notes.is_empty()));
-    let mut list = mount.element();
-    list.for_each(notes, |note| note.id, |mount, note| mount.text(note.text.as_str()).id());
-    list.show(is_empty, |mount| mount.text("No notes").id());
-    list.id()
+    mount
+        .element()
+        .for_each(notes, |note| note.id, |mount, note| mount.text(note.text.as_str()).id())
+        .show(is_empty, |mount| mount.text("No notes").id())
+        .id()
 }
 ```
 
@@ -412,15 +431,16 @@ use morok::core::ElementId;
 use morok::core::accesskit::Role;
 
 fn notes(mount: &mut Mount<'_>, texts: &[&str]) -> ElementId {
-    let items: Vec<ElementId> = texts
-        .iter()
-        .map(|text| mount.text(*text).accessible_role(Role::ListItem).id())
-        .collect();
-    let mut list = mount.element();
-    list.accessible_role(Role::List).accessible_name("Notes");
-    for item in items {
-        list.child(item);
-    }
-    list.id()
+    mount
+        .element()
+        .accessible_role(Role::List)
+        .accessible_name("Notes")
+        .children(|mount| {
+            texts
+                .iter()
+                .map(|text| mount.text(*text).accessible_role(Role::ListItem).id())
+                .collect::<Vec<_>>()
+        })
+        .id()
 }
 ```

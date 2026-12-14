@@ -1,12 +1,13 @@
 mod support;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use morok_components::styles::CLASSES;
 use morok_components::view::{ElementEvent, Mount};
-use morok_core::accesskit::Role as AccessibleRole;
-use morok_core::{ElementId, Focusability, Key, KeyChord, Modifiers, PointerEventKind, Propagation};
+use morok_core::accesskit::{Node, NodeId, Role as AccessibleRole};
+use morok_core::{ElementId, ElementTree, Focusability, Key, KeyChord, Modifiers, PointerEventKind, Propagation};
 use morok_reactive::Signal;
 use morok_style::{Declaration, OpacityValue, States};
 use support::Stage;
@@ -193,27 +194,24 @@ fn show_mounts_its_content_while_the_condition_holds_between_the_children_around
     let is_open = stage.runtime.signal(false);
     let mounted = counter();
     let content_mounted = Rc::clone(&mounted);
-    let mut fixed = Vec::new();
     let parent = stage.mount(|mount| {
-        let before = mount.text("before").id();
-        let after = mount.text("after").id();
-        fixed = vec![before, after];
         mount
             .element()
-            .child(before)
+            .children(|mount| [mount.text("before").id()])
             .show(is_open, move |mount| {
                 count(&content_mounted);
                 mount.text("detail").id()
             })
-            .child(after)
+            .children(|mount| [mount.text("after").id()])
             .id()
     });
     stage.frame();
     assert_eq!(
-        stage.children(parent),
-        fixed,
+        stage.texts_of_children(parent),
+        ["before", "after"],
         "nothing is mounted while the condition does not hold"
     );
+    let fixed = stage.children(parent);
 
     stage.runtime.set(is_open, true);
     stage.frame();
@@ -286,16 +284,13 @@ fn two_fragments_of_one_parent_keep_their_places_among_its_children() {
     let is_open = stage.runtime.signal(true);
     let names = stage.runtime.signal(texts(&["a"]));
     let parent = stage.mount(move |mount| {
-        let head = mount.text("head").id();
-        let middle = mount.text("middle").id();
-        let tail = mount.text("tail").id();
         mount
             .element()
-            .child(head)
+            .children(|mount| [mount.text("head").id()])
             .for_each(names, String::clone, |mount, name| mount.text(name.as_str()).id())
-            .child(middle)
+            .children(|mount| [mount.text("middle").id()])
             .show(is_open, |mount| mount.text("shown").id())
-            .child(tail)
+            .children(|mount| [mount.text("tail").id()])
             .id()
     });
     stage.frame();
@@ -323,6 +318,185 @@ fn two_fragments_of_one_parent_keep_their_places_among_its_children() {
         stage.texts_of_children(parent),
         ["head", "z", "middle", "shown", "tail"]
     );
+}
+
+#[test]
+fn children_come_in_the_order_their_closure_gives_and_the_closure_may_borrow_what_the_component_holds() {
+    let mut stage = Stage::new();
+    let names = texts(&["one", "two", "three"]);
+    let mut built_before = Vec::new();
+    let list = stage.mount(|mount| {
+        built_before = vec![mount.text("four").id(), mount.text("five").id()];
+        mount
+            .element()
+            .children(|mount| {
+                names
+                    .iter()
+                    .map(|name| mount.text(name.as_str()).id())
+                    .collect::<Vec<_>>()
+            })
+            .children(|_| built_before.iter().copied())
+            .id()
+    });
+    assert_eq!(stage.texts_of_children(list), ["one", "two", "three", "four", "five"]);
+    assert_eq!(
+        stage.children(list)[3..],
+        built_before[..],
+        "children built before are the very elements given"
+    );
+}
+
+/// The signals a panel of the test binds.
+#[derive(Clone, Copy)]
+struct PanelSignals {
+    caption: Signal<String>,
+    is_marked: Signal<bool>,
+    is_open: Signal<bool>,
+}
+
+impl PanelSignals {
+    fn new(stage: &mut Stage) -> Self {
+        Self {
+            caption: stage.runtime.signal(String::from("Draft")),
+            is_marked: stage.runtime.signal(false),
+            is_open: stage.runtime.signal(true),
+        }
+    }
+}
+
+/// A panel whose every element is created before its children: a bound caption and a row of
+/// two buttons over a detail that is there while the panel is open, and a footer under it.
+fn panel_built_nested(mount: &mut Mount<'_>, signals: PanelSignals) -> ElementId {
+    mount
+        .element()
+        .class_when(CLASSES.primary, signals.is_marked)
+        .children(|mount| {
+            [
+                mount.text(signals.caption).id(),
+                mount
+                    .element()
+                    .children(|mount| {
+                        [
+                            button_built_nested(mount, "First"),
+                            button_built_nested(mount, "Second"),
+                        ]
+                    })
+                    .id(),
+            ]
+        })
+        .show(signals.is_open, |mount| mount.text("Detail").id())
+        .children(|mount| [mount.text("Footer").id()])
+        .id()
+}
+
+fn button_built_nested(mount: &mut Mount<'_>, label: &str) -> ElementId {
+    mount
+        .element()
+        .class(CLASSES.button)
+        .focusable(Focusability::TabStop)
+        .accessible_role(AccessibleRole::Button)
+        .accessible_name(label)
+        .children(|mount| [mount.text(label).id()])
+        .id()
+}
+
+/// The panel of [`panel_built_nested`] with every element created before its parent and given
+/// to it by ID.
+fn panel_built_inside_out(mount: &mut Mount<'_>, signals: PanelSignals) -> ElementId {
+    let caption = mount.text(signals.caption).id();
+    let first = button_built_inside_out(mount, "First");
+    let second = button_built_inside_out(mount, "Second");
+    let row = mount.element().children(|_| [first, second]).id();
+    let footer = mount.text("Footer").id();
+    mount
+        .element()
+        .class_when(CLASSES.primary, signals.is_marked)
+        .children(|_| [caption, row])
+        .show(signals.is_open, |mount| mount.text("Detail").id())
+        .children(|_| [footer])
+        .id()
+}
+
+fn button_built_inside_out(mount: &mut Mount<'_>, label: &str) -> ElementId {
+    let text = mount.text(label).id();
+    mount
+        .element()
+        .class(CLASSES.button)
+        .focusable(Focusability::TabStop)
+        .accessible_role(AccessibleRole::Button)
+        .accessible_name(label)
+        .children(|_| [text])
+        .id()
+}
+
+/// What the subtree of `element` shows, element by element in tree order: the depth, text,
+/// classes and states of each, and the role, name and number of children of its accessibility
+/// node. IDs stay out, so trees built on two stages compare.
+fn outline(stage: &mut Stage, element: ElementId) -> Vec<String> {
+    let nodes: HashMap<NodeId, Node> = stage.accessibility_tree().nodes.into_iter().collect();
+    let mut lines = Vec::new();
+    outline_into(stage.tree(), &nodes, element, 0, &mut lines);
+    lines
+}
+
+fn outline_into(
+    tree: &ElementTree,
+    nodes: &HashMap<NodeId, Node>,
+    element: ElementId,
+    depth: usize,
+    lines: &mut Vec<String>,
+) {
+    let node = nodes
+        .get(&NodeId::from(element))
+        .map(|node| (node.role(), node.label().map(str::to_owned), node.children().len()));
+    lines.push(format!(
+        "{depth} {:?} {:?} {:?} {node:?}",
+        tree.text(element),
+        tree.classes(element),
+        tree.states(element)
+    ));
+    for child in tree.children(element) {
+        outline_into(tree, nodes, *child, depth + 1, lines);
+    }
+}
+
+/// The names of the elements the Tab key stops on, press after press, from no focus.
+fn tab_stops(stage: &mut Stage, presses: usize) -> Vec<String> {
+    (0..presses)
+        .map(|_| {
+            stage.press_key(Key::Tab, Modifiers::NONE);
+            let focused = stage.tree().focused().expect("the Tab key gives focus to an element");
+            stage.accessible_node(focused).label().unwrap_or_default().to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_tree_built_nested_comes_out_as_one_built_inside_out() {
+    let panels: [fn(&mut Mount<'_>, PanelSignals) -> ElementId; 2] = [panel_built_inside_out, panel_built_nested];
+    let [inside_out, nested] = panels.map(|panel| {
+        let mut stage = Stage::new();
+        let signals = PanelSignals::new(&mut stage);
+        let element = stage.mount(|mount| panel(mount, signals));
+        stage.frame();
+        let first_frame = outline(&mut stage, element);
+        stage.runtime.set(signals.caption, String::from("Final"));
+        stage.runtime.set(signals.is_marked, true);
+        stage.runtime.set(signals.is_open, false);
+        stage.frame();
+        let after_the_signals = outline(&mut stage, element);
+        (first_frame, after_the_signals, tab_stops(&mut stage, 2))
+    });
+    assert_eq!(
+        nested.0, inside_out.0,
+        "the first frame shows the same elements, values and accessibility nodes"
+    );
+    assert_eq!(nested.1, inside_out.1, "the bindings follow their signals alike");
+    assert_eq!(
+        nested.2, inside_out.2,
+        "Tab stops on the same elements in the same order"
+    );
+    assert_eq!(nested.2, ["First", "Second"]);
 }
 
 #[test]

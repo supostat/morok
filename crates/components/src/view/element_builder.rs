@@ -187,6 +187,21 @@ impl ElementBuilder<'_, '_> {
         self
     }
 
+    /// Children for good, in the order `build` gives them: a child is built inside `build`,
+    /// under its parent, and one built before is given there by its ID when something outside
+    /// needs the ID. `build` runs once, before `children` returns, so unlike the content of
+    /// [`show`](Self::show) it need not be `'static` and may borrow what the component holds.
+    /// The children lie after the children the element has now.
+    pub fn children<Children>(&mut self, build: impl FnOnce(&mut Mount<'_>) -> Children) -> &mut Self
+    where
+        Children: IntoIterator<Item = ElementId>,
+    {
+        for child in build(self.mount) {
+            self.mount.surface.tree.append_child(self.element, child);
+        }
+        self
+    }
+
     /// A child that is there while `when` holds: `content` is mounted when it comes to hold
     /// and what it built is removed, with its signals and effects, when it holds no longer.
     /// A condition written again with the value it has leaves the child as it is. The child

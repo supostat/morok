@@ -56,37 +56,7 @@ impl FilePane {
     /// Builds the pane. A press or a key inside it makes it the active pane.
     pub(crate) fn mount(&self, mount: &mut Mount<'_>, active: Signal<PaneSide>) -> ElementId {
         let place = self.place;
-        let visible = self.visible;
         let side = self.side;
-        let icon = mount.kit_icon(place.icon).class(CLASSES.file_pane_icon).id();
-        let path = mount.text(place.path).class(CLASSES.file_pane_path).id();
-        let summary = mount.text(place.summary).class(CLASSES.file_pane_count).id();
-        let header = mount
-            .element()
-            .class(CLASSES.file_pane_header)
-            .child(icon)
-            .child(path)
-            .child(summary)
-            .id();
-        let columns = mount.runtime().signal(vec![
-            column(FileColumn::Name, "Name", 220.0, CellAlignment::Start),
-            column(FileColumn::Size, "Size", 70.0, CellAlignment::End),
-            column(FileColumn::Modified, "Modified", 90.0, CellAlignment::Start),
-        ]);
-        let sort = mount.runtime().signal(None);
-        let row_count = mount.runtime().memo(move |runtime| runtime.with(visible, Vec::len));
-        let table = Table::new(
-            row_count,
-            columns,
-            move |runtime, row, column, text| {
-                let entry = runtime.with(visible, |visible| place.entries[visible[row]]);
-                write_cell(&entry, *column, text);
-            },
-            self.selected,
-            sort,
-        )
-        .label(place.path)
-        .mount(mount);
         mount
             .element()
             .class(CLASSES.file_pane)
@@ -97,9 +67,49 @@ impl FilePane {
                 }
                 Propagation::Continue
             })
-            .child(header)
-            .child(table)
+            .children(|mount| {
+                [
+                    mount
+                        .element()
+                        .class(CLASSES.file_pane_header)
+                        .children(|mount| {
+                            [
+                                mount.kit_icon(place.icon).class(CLASSES.file_pane_icon).id(),
+                                mount.text(place.path).class(CLASSES.file_pane_path).id(),
+                                mount.text(place.summary).class(CLASSES.file_pane_count).id(),
+                            ]
+                        })
+                        .id(),
+                    self.table(mount),
+                ]
+            })
             .id()
+    }
+
+    /// The table of the entries the pane shows, one column each for the name, the size and the
+    /// date of change.
+    fn table(&self, mount: &mut Mount<'_>) -> ElementId {
+        let place = self.place;
+        let visible = self.visible;
+        let columns = mount.runtime().signal(vec![
+            column(FileColumn::Name, "Name", 220.0, CellAlignment::Start),
+            column(FileColumn::Size, "Size", 70.0, CellAlignment::End),
+            column(FileColumn::Modified, "Modified", 90.0, CellAlignment::Start),
+        ]);
+        let sort = mount.runtime().signal(None);
+        let row_count = mount.runtime().memo(move |runtime| runtime.with(visible, Vec::len));
+        Table::new(
+            row_count,
+            columns,
+            move |runtime, row, column, text| {
+                let entry = runtime.with(visible, |visible| place.entries[visible[row]]);
+                write_cell(&entry, *column, text);
+            },
+            self.selected,
+            sort,
+        )
+        .label(place.path)
+        .mount(mount)
     }
 }
 
