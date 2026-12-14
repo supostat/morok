@@ -90,9 +90,7 @@ impl Combobox {
         parts.on_key = Some(Box::new(move |runtime, key| list_key(&keys, runtime, key)));
         let edited = dropdown.clone();
         parts.on_edit = Some(Box::new(move |runtime| {
-            if runtime.get(shows_every_option) {
-                runtime.set(shows_every_option, false);
-            }
+            runtime.set_if_changed(shows_every_option, false);
             edited.open(runtime, None);
         }));
         let FieldElements { field, input } = parts.mount(FieldKind::Line, mount);

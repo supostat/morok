@@ -34,12 +34,13 @@ assert_eq!(runtime.get(total), 20);
 | `get(source)` | A copy of the value of a signal or a memo. |
 | `with(source, read)` | Reads the value in place, without a copy. |
 | `set(signal, value)` | Replaces the value. What depends on the signal becomes stale whether or not the new value differs. |
+| `set_if_changed(signal, value)` | Replaces the value when it differs from the old one; an equal value wakes nothing. The comparison is no read: what runs right now does not come to depend on the signal. |
 | `update(signal, change)` | Changes the value in place. |
 | `untracked(read)` | Reads without making what runs right now depend on what is read. |
 
 A value of a signal is any type that is `'static`. `get` asks it to be `Clone`; `with` asks
-nothing more. The value of a memo is `PartialEq` as well: that is how a memo tells that nothing
-changed. An item of `for_each` is `Clone`, and its key `PartialEq`.
+nothing more; `set_if_changed` asks it to be `PartialEq`. The value of a memo is `PartialEq` as
+well: that is how a memo tells that nothing changed. An item of `for_each` is `Clone`, and its key `PartialEq`.
 
 ## Writes and flushes
 
@@ -215,6 +216,6 @@ fn main() -> Result<(), RendererError> {
   and panics: `Runtime::flush` reports it as a `FlushCycle`, which the application of the kit
   turns into a panic. Derive the value with a memo instead.
 - A memo that reads its own value while computing it panics.
-- `set` always wakes what depends on the signal. A handler that may write the value the signal
-  holds already compares first when the work downstream is costly; a memo in between stops an
-  unchanged value by itself.
+- `set` always wakes what depends on the signal. A value that may be the one the signal holds
+  already is written with `set_if_changed`, never compared by hand first. An effect that writes
+  that way does not come to depend on the signal it writes, so it does not wake itself.

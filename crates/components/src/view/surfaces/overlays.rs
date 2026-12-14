@@ -149,12 +149,8 @@ impl Surfaces {
         let attachment = self.attachment_mut(overlay);
         attachment.origin = Some(placed.frame.origin());
         let place = attachment.place;
-        if runtime.untracked(|runtime| runtime.get(place.side)) != placed.side {
-            runtime.set(place.side, placed.side);
-        }
-        if runtime.untracked(|runtime| runtime.get(place.edge_shift)).to_bits() != placed.edge_shift.to_bits() {
-            runtime.set(place.edge_shift, placed.edge_shift);
-        }
+        runtime.set_if_changed(place.side, placed.side);
+        runtime.set_if_changed(place.edge_shift, placed.edge_shift);
     }
 
     /// Takes what the pointer did on a surface, as the host of that surface saw it, and lets

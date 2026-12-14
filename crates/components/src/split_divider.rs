@@ -215,9 +215,7 @@ impl SplitDivider {
         let (shortest, longest) = (*self.limits.start(), *self.limits.end());
         if let Some(is_collapsed) = self.is_collapsed {
             let folds = asked < shortest / 2.0;
-            if runtime.get(is_collapsed) != folds {
-                runtime.set(is_collapsed, folds);
-            }
+            runtime.set_if_changed(is_collapsed, folds);
             if folds {
                 return;
             }

@@ -351,8 +351,8 @@ impl ElementBuilder<'_, '_> {
             if runtime.get(when) {
                 let run = Box::new(move |runtime: &mut Runtime<Surfaces>| runtime.set(has_held, true));
                 running = Some(surface.start_timer(owner, delay, run));
-            } else if runtime.untracked(|runtime| runtime.get(has_held)) {
-                runtime.set(has_held, false);
+            } else {
+                runtime.set_if_changed(has_held, false);
             }
         });
         has_held

@@ -114,12 +114,10 @@ impl RowMenu {
             let opened = runtime
                 .get(open_row)
                 .and_then(|row| runtime.untracked(|runtime| menu.opened_menu(runtime, tree, row, requested)));
-            if opened.is_none() && runtime.untracked(|runtime| runtime.get(open_row)).is_some() {
-                runtime.set(open_row, None);
+            if opened.is_none() {
+                runtime.set_if_changed(open_row, None);
             }
-            if runtime.untracked(|runtime| runtime.get(shown)) != opened {
-                runtime.set(shown, opened);
-            }
+            runtime.set_if_changed(shown, opened);
         });
         let close: MenuCloser = Rc::new(move |runtime| runtime.set(open_row, None));
         let dismissed = Rc::clone(&close);

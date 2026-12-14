@@ -92,8 +92,8 @@ impl FilePane {
             .class(CLASSES.file_pane)
             .on_event(move |runtime, event| {
                 let is_users = matches!(event, ElementEvent::Pointer(_) | ElementEvent::Key(_));
-                if is_users && runtime.untracked(|runtime| runtime.get(active)) != side {
-                    runtime.set(active, side);
+                if is_users {
+                    runtime.set_if_changed(active, side);
                 }
                 Propagation::Continue
             })

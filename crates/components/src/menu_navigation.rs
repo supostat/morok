@@ -97,10 +97,10 @@ impl MenuNavigation {
         let is_choosable = self.is_choosable(runtime, position);
         let opens_submenu = is_choosable && matches!(self.items[position].kind, MenuItemKind::Submenu { .. });
         if opens_submenu {
-            set_changed(runtime, self.submenu_takes_highlight, false);
+            runtime.set_if_changed(self.submenu_takes_highlight, false);
         }
-        set_changed(runtime, self.highlighted, is_choosable.then_some(position));
-        set_changed(runtime, self.open_submenu, opens_submenu.then_some(position));
+        runtime.set_if_changed(self.highlighted, is_choosable.then_some(position));
+        runtime.set_if_changed(self.open_submenu, opens_submenu.then_some(position));
     }
 
     /// The highlight goes with the pointer, unless the pointer went on to the submenu of the line.
@@ -113,8 +113,8 @@ impl MenuNavigation {
 
     fn move_highlight(&self, runtime: &mut Runtime<Surfaces>, from: Option<usize>, step: MenuStep) {
         let to = self.neighbor(runtime, from, step);
-        set_changed(runtime, self.highlighted, to);
-        set_changed(runtime, self.open_submenu, None);
+        runtime.set_if_changed(self.highlighted, to);
+        runtime.set_if_changed(self.open_submenu, None);
     }
 
     /// Chooses the line: a command runs and the whole menu closes, a submenu opens.
@@ -128,9 +128,9 @@ impl MenuNavigation {
                 (self.close_all)(runtime);
             }
             MenuItemKind::Submenu { .. } => {
-                set_changed(runtime, self.submenu_takes_highlight, by_keyboard);
-                set_changed(runtime, self.highlighted, Some(position));
-                set_changed(runtime, self.open_submenu, Some(position));
+                runtime.set_if_changed(self.submenu_takes_highlight, by_keyboard);
+                runtime.set_if_changed(self.highlighted, Some(position));
+                runtime.set_if_changed(self.open_submenu, Some(position));
             }
             MenuItemKind::Separator => {}
         }
@@ -159,16 +159,5 @@ impl MenuNavigation {
     fn is_choosable(&self, runtime: &mut Runtime<Surfaces>, position: usize) -> bool {
         let item = &self.items[position];
         !matches!(item.kind, MenuItemKind::Separator) && !item.is_disabled.get(runtime)
-    }
-}
-
-/// Writes the signal when the value differs: a pointer that moves inside a line wakes nothing.
-fn set_changed<Value: Clone + PartialEq + 'static>(
-    runtime: &mut Runtime<Surfaces>,
-    signal: Signal<Value>,
-    value: Value,
-) {
-    if runtime.get(signal) != value {
-        runtime.set(signal, value);
     }
 }

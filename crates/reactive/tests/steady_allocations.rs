@@ -44,13 +44,15 @@ const MEASURED_ROUNDS: i64 = 1000;
 const EFFECTS: i64 = 64;
 
 /// A diamond over one signal read by many effects, a branch that switches its source every
-/// round, and an effect whose write wakes another effect in the same flush.
+/// round, an effect whose write wakes another effect in the same flush, and a signal written
+/// only when its value changes, every other round.
 fn main() {
     let mut runtime: Runtime = Runtime::new();
     let total = Rc::new(Cell::new(0_i64));
     let base = runtime.signal(0_i64);
     let other = runtime.signal(0_i64);
     let mirror = runtime.signal(0_i64);
+    let half = runtime.signal(0_i64);
     let next = runtime.memo(move |runtime| runtime.get(base) + 1);
     let doubled = runtime.memo(move |runtime| runtime.get(base) * 2);
     let sum = runtime.memo(move |runtime| runtime.get(next) + runtime.get(doubled));
@@ -67,10 +69,13 @@ fn main() {
         let value = runtime.get(base);
         runtime.set(mirror, value);
     });
+    let half_total = Rc::clone(&total);
+    runtime.effect(move |runtime, ()| half_total.set(half_total.get() + runtime.get(half)));
 
     let round = |runtime: &mut Runtime, value: i64| {
         runtime.set(base, value);
         runtime.set(other, -value);
+        runtime.set_if_changed(half, value / 2);
         runtime.flush(&mut ()).expect("the graph has no cycle");
     };
     for value in 0..WARM_UP_ROUNDS {

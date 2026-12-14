@@ -156,6 +156,16 @@ impl<World> Runtime<World> {
         self.update(signal, |current| *current = value);
     }
 
+    /// Replaces the value when it differs from the one the signal holds. An equal value wakes
+    /// nothing, and the comparison is no read: the memo or effect that runs right now does not
+    /// come to depend on the signal.
+    pub fn set_if_changed<T: PartialEq + 'static>(&mut self, signal: Signal<T>, value: T) {
+        let current = self.graph.node(signal.id).content.value();
+        if *current.downcast_ref::<T>().expect(VALUE_TYPE) != value {
+            self.set(signal, value);
+        }
+    }
+
     /// Changes the value in place. What depends on the signal becomes stale whether or not the
     /// value differs.
     pub fn update<T: 'static>(&mut self, signal: Signal<T>, change: impl FnOnce(&mut T)) {

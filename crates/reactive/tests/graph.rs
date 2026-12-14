@@ -165,6 +165,68 @@ fn an_untracked_read_adds_no_dependency() {
 }
 
 #[test]
+fn a_write_if_changed_wakes_effects_and_memos_only_with_a_different_value() {
+    let mut runtime: Runtime = Runtime::new();
+    let (runs, computations) = (counter(), counter());
+    let width = runtime.signal(4);
+    let memo_computations = Rc::clone(&computations);
+    let area = runtime.memo(move |runtime| {
+        count(&memo_computations);
+        runtime.get(width) * 10
+    });
+    let effect_runs = Rc::clone(&runs);
+    runtime.effect(move |runtime, ()| {
+        runtime.get(width);
+        count(&effect_runs);
+    });
+    flush(&mut runtime);
+    assert_eq!(runtime.get(area), 40);
+    runtime.set_if_changed(width, 4);
+    flush(&mut runtime);
+    assert_eq!(runtime.get(area), 40);
+    assert_eq!((runs.get(), computations.get()), (1, 1));
+    runtime.set_if_changed(width, 5);
+    flush(&mut runtime);
+    assert_eq!(runtime.get(area), 50);
+    assert_eq!((runs.get(), computations.get()), (2, 2));
+}
+
+#[test]
+fn an_effect_that_writes_through_set_if_changed_runs_once_per_change_of_its_source() {
+    let mut runtime: Runtime = Runtime::new();
+    let runs = counter();
+    let source = runtime.signal(1);
+    let doubled = runtime.signal(0);
+    let effect_runs = Rc::clone(&runs);
+    runtime.effect(move |runtime, ()| {
+        count(&effect_runs);
+        let value = runtime.get(source) * 2;
+        runtime.set_if_changed(doubled, value);
+    });
+    flush(&mut runtime);
+    assert_eq!((runs.get(), runtime.get(doubled)), (1, 2));
+    runtime.set(source, 3);
+    flush(&mut runtime);
+    assert_eq!((runs.get(), runtime.get(doubled)), (2, 6));
+}
+
+#[test]
+fn a_write_if_changed_of_negative_zero_over_zero_wakes_nothing() {
+    let mut runtime: Runtime = Runtime::new();
+    let runs = counter();
+    let offset = runtime.signal(0.0_f32);
+    let effect_runs = Rc::clone(&runs);
+    runtime.effect(move |runtime, ()| {
+        runtime.get(offset);
+        count(&effect_runs);
+    });
+    flush(&mut runtime);
+    runtime.set_if_changed(offset, -0.0);
+    flush(&mut runtime);
+    assert_eq!(runs.get(), 1);
+}
+
+#[test]
 fn a_disposed_scope_takes_its_effects_and_nested_scopes_with_it() {
     let mut runtime: Runtime = Runtime::new();
     let outer_runs = counter();

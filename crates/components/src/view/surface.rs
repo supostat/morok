@@ -239,9 +239,7 @@ impl Surface {
                 offset: self.tree.scroll_offset(*scroller),
                 viewport: self.tree.scroll_viewport(*scroller),
             };
-            if runtime.untracked(|runtime| runtime.get(*area)) != now {
-                runtime.set(*area, now);
-            }
+            runtime.set_if_changed(*area, now);
         }
     }
 
@@ -260,9 +258,7 @@ impl Surface {
     pub(crate) fn follow_sizes(&mut self, runtime: &mut Runtime<Surfaces>) {
         for (element, size) in &self.size_followers {
             let now = self.tree.border_box(*element).size();
-            if runtime.untracked(|runtime| runtime.get(*size)) != now {
-                runtime.set(*size, now);
-            }
+            runtime.set_if_changed(*size, now);
         }
     }
 
@@ -277,9 +273,7 @@ impl Surface {
     pub(crate) fn refresh_followed_states(&mut self, runtime: &mut Runtime<Surfaces>) {
         for (element, states) in &self.state_followers {
             let now = self.tree.states(*element);
-            if runtime.untracked(|runtime| runtime.get(*states)) != now {
-                runtime.set(*states, now);
-            }
+            runtime.set_if_changed(*states, now);
         }
     }
 

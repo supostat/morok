@@ -74,9 +74,7 @@ impl Dropdown {
     }
 
     pub(crate) fn close(&self, runtime: &mut Runtime<Surfaces>) {
-        if runtime.get(self.is_open) {
-            runtime.set(self.is_open, false);
-        }
+        runtime.set_if_changed(self.is_open, false);
     }
 
     /// The row that shows the option the control holds; none while the list does not show it.
@@ -102,9 +100,7 @@ impl Dropdown {
 
     /// Puts the highlight on the row.
     pub(crate) fn highlight(&self, runtime: &mut Runtime<Surfaces>, row: usize) {
-        if runtime.get(self.highlighted) != Some(row) {
-            runtime.set(self.highlighted, Some(row));
-        }
+        runtime.set_if_changed(self.highlighted, Some(row));
     }
 
     /// Chooses the option of the highlighted row and closes the list. Returns whether a row
