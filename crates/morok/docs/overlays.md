@@ -31,7 +31,7 @@ left to the anchor: the anchor is what opens and closes the panel.
 
 ```rust
 use morok::components::view::Mount;
-use morok::components::{Button, Menu, MenuItem, Popover};
+use morok::components::{Button, Menu, MenuCommand, MenuItem, Popover};
 use morok::core::ElementId;
 use morok::reactive::Signal;
 
@@ -51,13 +51,19 @@ fn document_actions(mount: &mut Mount<'_>) -> ElementId {
     Menu::new(
         is_menu_open,
         vec![
-            MenuItem::new("Duplicate").on_choose(move |runtime| runtime.set(chosen, String::from("duplicate"))),
-            MenuItem::submenu("Export", vec![MenuItem::new("PDF"), MenuItem::new("Plain text")]),
+            MenuCommand::new("Duplicate")
+                .on_choose(move |runtime| runtime.set(chosen, String::from("duplicate")))
+                .into(),
+            MenuItem::submenu(
+                "Export",
+                vec![MenuCommand::new("PDF").into(), MenuCommand::new("Plain text").into()],
+            ),
             MenuItem::separator(),
-            MenuItem::new("Move to Trash")
+            MenuCommand::new("Move to Trash")
                 .destructive()
                 .note("Items in the Trash are deleted after 30 days.")
-                .on_choose(move |runtime| runtime.set(chosen, String::from("trash"))),
+                .on_choose(move |runtime| runtime.set(chosen, String::from("trash")))
+                .into(),
         ],
     )
     .label("Document actions")
@@ -85,11 +91,15 @@ fn document_actions(mount: &mut Mount<'_>) -> ElementId {
   above.
 - The `content` of a popover is built anew every time it opens, and removed when it closes: the
   signals it creates do not outlive it.
-- `MenuItem::shortcut` only shows a chord beside the label. The chord itself is registered with
-  `ElementBuilder::shortcut` or `menu_command` ([Elements](elements.md#handlers)).
-- `MenuItem::note` says under the label of a command what choosing it leads to, in the color of
-  secondary text, wrapping. A menu the kit draws shows it; the menu of the system shows the label
-  alone, and the label stays the name of the line for an assistive technology.
+- A menu takes a list of `MenuItem`s: a command is built as a `MenuCommand` and enters the list
+  with `.into()`, beside `MenuItem::submenu` and `MenuItem::separator`. Only a command is chosen
+  and carries a note: `on_choose` and `note` belong to `MenuCommand` alone
+  ([Rules](rules.md#what-does-not-compile)).
+- `MenuCommand::shortcut` only shows a chord beside the label. The chord itself is registered
+  with `ElementBuilder::shortcut` or `menu_command` ([Elements](elements.md#handlers)).
+- `MenuCommand::note` says under the label of a command what choosing it leads to, in the color
+  of secondary text, wrapping. A menu the kit draws shows it; the menu of the system shows the
+  label alone, and the label stays the name of the line for an assistive technology.
 - A menu stands under its anchor by the start edge; `Menu::align_end` puts it by the end edge, as
   under a «…» at the end of a row.
 - A menu opened while the user works by the keyboard highlights its first line that can be
@@ -103,13 +113,16 @@ place of the target.
 
 ```rust
 use morok::components::view::Mount;
-use morok::components::{Button, ContextMenu, MenuItem, Tooltip};
+use morok::components::{Button, ContextMenu, MenuCommand, Tooltip};
 use morok::core::ElementId;
 
 fn recalculate(mount: &mut Mount<'_>) -> ElementId {
     let button = Button::new("Recalculate").mount(mount);
     let hinted = Tooltip::new("Recalculate the sizes of every folder").mount(mount, button);
-    ContextMenu::new(vec![MenuItem::new("Recalculate now"), MenuItem::new("Recalculate every hour")])
+    ContextMenu::new(vec![
+        MenuCommand::new("Recalculate now").into(),
+        MenuCommand::new("Recalculate every hour").into(),
+    ])
         .label("Recalculation")
         .mount(mount, hinted)
 }

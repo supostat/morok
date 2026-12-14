@@ -2,7 +2,7 @@ use super::ElementTree;
 use crate::input::input_handler::InputHandler;
 use crate::input::shortcut::Shortcut;
 use crate::input::shortcut_id::ShortcutId;
-use crate::menu::menu_command::MenuCommand;
+use crate::menu::menu_bar_command::MenuBarCommand;
 use crate::menu::native_menu_item::NativeMenuItem;
 
 /// The lines the shortcuts of a tree give the menu bar: a host shows them while the window of
@@ -13,14 +13,14 @@ impl ElementTree {
     /// # Panics
     ///
     /// When the shortcut is not registered.
-    pub fn show_shortcut_in_menu_bar(&mut self, shortcut: ShortcutId, command: MenuCommand) {
+    pub fn show_shortcut_in_menu_bar(&mut self, shortcut: ShortcutId, command: MenuBarCommand) {
         let registered = self
             .input
             .shortcuts
             .iter_mut()
             .find(|registered| registered.id == shortcut)
             .expect("a shortcut is registered before it is shown in the menu bar");
-        registered.menu_command = Some(command);
+        registered.menu_bar_command = Some(command);
         self.menu_bar_changed();
     }
 
@@ -72,11 +72,11 @@ impl ElementTree {
     }
 
     /// The shortcuts the menu bar shows, each with its line.
-    pub(super) fn menu_bar_shortcuts(&self) -> impl Iterator<Item = (&Shortcut, &MenuCommand)> {
+    pub(super) fn menu_bar_shortcuts(&self) -> impl Iterator<Item = (&Shortcut, &MenuBarCommand)> {
         self.input
             .shortcuts
             .iter()
-            .filter_map(|shortcut| shortcut.menu_command.as_ref().map(|command| (shortcut, command)))
+            .filter_map(|shortcut| shortcut.menu_bar_command.as_ref().map(|command| (shortcut, command)))
     }
 
     /// The lines of the menu bar changed: the host builds the bar anew after the next frame.

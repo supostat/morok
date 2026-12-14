@@ -1,5 +1,5 @@
 use morok_components::{
-    Button, Dialog, KitIcon, Menu, MenuItem, Popover, Sheet, Toast, ToastStack, ToastTone, Tooltip,
+    Button, Dialog, KitIcon, Menu, MenuCommand, MenuItem, Popover, Sheet, Toast, ToastStack, ToastTone, Tooltip,
 };
 use morok_core::{ElementId, Key, KeyChord, Modifiers, OverlaySide, Size};
 use morok_css::SourceFile;
@@ -67,21 +67,28 @@ fn menu(scene: &mut Scene) {
     scene.mount(stage, |mount| {
         let is_open = mount.runtime().signal(true);
         let items = vec![
-            MenuItem::new("Quick Look").icon(KitIcon::Eye),
-            MenuItem::new("Copy path").icon(KitIcon::Copy).shortcut(KeyChord {
-                key: Key::Character('c'),
-                modifiers: Modifiers::COMMAND.union(Modifiers::OPTION),
-            }),
-            MenuItem::submenu("Open with", vec![MenuItem::new("Preview")]).icon(KitIcon::Star),
-            MenuItem::new("Remove download").icon(KitIcon::Cloud).disabled(true),
+            MenuCommand::new("Quick Look").icon(KitIcon::Eye).into(),
+            MenuCommand::new("Copy path")
+                .icon(KitIcon::Copy)
+                .shortcut(KeyChord {
+                    key: Key::Character('c'),
+                    modifiers: Modifiers::COMMAND.union(Modifiers::OPTION),
+                })
+                .into(),
+            MenuItem::submenu("Open with", vec![MenuCommand::new("Preview").into()]).icon(KitIcon::Star),
+            MenuCommand::new("Remove download")
+                .icon(KitIcon::Cloud)
+                .disabled(true)
+                .into(),
             MenuItem::separator(),
-            MenuItem::new("Move to Trash")
+            MenuCommand::new("Move to Trash")
                 .icon(KitIcon::Trash)
                 .shortcut(KeyChord {
                     key: Key::Backspace,
                     modifiers: Modifiers::COMMAND,
                 })
-                .destructive(),
+                .destructive()
+                .into(),
         ];
         Menu::new(is_open, items).label("File actions").mount_panel(mount)
     });

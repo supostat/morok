@@ -6,8 +6,8 @@ use std::time::Duration;
 use morok_components::styles::CLASSES;
 use morok_components::view::{Mount, SurfaceId};
 use morok_components::{
-    Button, ContextMenu, Dialog, KitIcon, Menu, MenuItem, Popover, ScrollView, Sheet, Toast, ToastStack, ToastTone,
-    Tooltip,
+    Button, ContextMenu, Dialog, KitIcon, Menu, MenuCommand, MenuItem, Popover, ScrollView, Sheet, Toast, ToastStack,
+    ToastTone, Tooltip,
 };
 use morok_core::accesskit::Role as AccessibleRole;
 use morok_core::{
@@ -420,7 +420,7 @@ mod popover {
 /// The items of the menus of the tests; a command adds its name to `chosen` when it is chosen.
 fn menu_items(chosen: Signal<Vec<&'static str>>) -> Vec<MenuItem> {
     let command = |label: &'static str, name: &'static str| {
-        MenuItem::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
+        MenuCommand::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
     };
     vec![
         command("Quick Look", "quick look")
@@ -428,24 +428,31 @@ fn menu_items(chosen: Signal<Vec<&'static str>>) -> Vec<MenuItem> {
             .shortcut(KeyChord {
                 key: Key::Space,
                 modifiers: Modifiers::NONE,
-            }),
+            })
+            .into(),
         command("Copy path", "copy path")
             .icon(KitIcon::Copy)
             .shortcut(KeyChord {
                 key: Key::Character('c'),
                 modifiers: Modifiers::COMMAND.union(Modifiers::OPTION),
-            }),
+            })
+            .into(),
         MenuItem::submenu(
             "Open with",
-            vec![command("Preview", "preview"), command("TextEdit", "textedit")],
+            vec![
+                command("Preview", "preview").into(),
+                command("TextEdit", "textedit").into(),
+            ],
         ),
         command("Remove download", "remove download")
             .icon(KitIcon::Cloud)
-            .disabled(true),
+            .disabled(true)
+            .into(),
         MenuItem::separator(),
         command("Move to Trash", "move to trash")
             .icon(KitIcon::Trash)
-            .destructive(),
+            .destructive()
+            .into(),
     ]
 }
 
@@ -757,9 +764,13 @@ mod menu {
             Menu::new(
                 is_open,
                 vec![
-                    MenuItem::new("Stop").note(stop),
+                    MenuCommand::new("Stop").note(stop).into(),
                     MenuItem::separator(),
-                    MenuItem::new("Unlink").icon(KitIcon::Trash).destructive().note(unlink),
+                    MenuCommand::new("Unlink")
+                        .icon(KitIcon::Trash)
+                        .destructive()
+                        .note(unlink)
+                        .into(),
                 ],
             )
         });
@@ -801,7 +812,7 @@ mod menu {
     #[test]
     fn a_menu_aligned_to_the_end_ends_where_its_anchor_ends() {
         let (mut stage, trigger) =
-            stage_with_menu(|is_open| Menu::new(is_open, vec![MenuItem::new("Stop")]).align_end());
+            stage_with_menu(|is_open| Menu::new(is_open, vec![MenuCommand::new("Stop").into()]).align_end());
         let window_corner = Point { x: 400.0, y: 100.0 };
 
         stage.click(trigger);
@@ -839,9 +850,9 @@ mod menu {
             Menu::new(
                 is_open,
                 vec![
-                    MenuItem::new("Remove download").disabled(true),
-                    MenuItem::new("Quick Look"),
-                    MenuItem::new("Copy path"),
+                    MenuCommand::new("Remove download").disabled(true).into(),
+                    MenuCommand::new("Quick Look").into(),
+                    MenuCommand::new("Copy path").into(),
                 ],
             )
         });

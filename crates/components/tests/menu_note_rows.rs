@@ -1,7 +1,7 @@
 mod support;
 
 use morok_components::view::SurfaceId;
-use morok_components::{Button, KitIcon, Menu, MenuItem};
+use morok_components::{Button, KitIcon, Menu, MenuCommand};
 use morok_core::{ElementId, ElementTree, Rect};
 use support::Stage;
 
@@ -82,8 +82,8 @@ fn open_menu() -> (Stage, SurfaceId) {
         Menu::new(
             is_open,
             vec![
-                MenuItem::new(PAST_ICON).icon(KitIcon::Trash).note(NOTE),
-                MenuItem::new(PLAIN).note(NOTE),
+                MenuCommand::new(PAST_ICON).icon(KitIcon::Trash).note(NOTE).into(),
+                MenuCommand::new(PLAIN).note(NOTE).into(),
             ],
         )
         .attach(mount, trigger);

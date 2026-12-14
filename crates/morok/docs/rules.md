@@ -53,7 +53,6 @@ application meets first.
 | A read of a memo | The memo reads its own value while computing it. |
 | `Runtime::flush` | Called from inside an effect. |
 | `Slider::range` | The range holds one number or none, or the step does not move forward. |
-| `MenuItem::on_choose` | The item is a submenu or a separator. |
 | `ElementBuilder::placeholder` | The element edits no text. |
 | `ElementBuilder::accessible_name` and the other `accessible_…` methods | The element has no accessible role yet. |
 
@@ -216,6 +215,93 @@ fn split_view_with_a_folding_flexible_pane(mount: &mut Mount<'_>) -> ElementId {
         .flexible(|mount| mount.text("Files").id())
         .collapsible(is_files_folded)
         .mount(mount)
+}
+```
+
+Only a command of a menu is chosen and says what choosing it leads to. `MenuCommand` is that
+line: `on_choose` and `note` belong to it alone, and it enters a list of `MenuItem`s with
+`.into()`. `MenuItem::submenu` and `MenuItem::separator` give the lines nobody chooses, and they
+take neither.
+
+```rust
+use morok::components::view::Mount;
+use morok::components::{Button, Menu, MenuCommand, MenuItem};
+use morok::core::ElementId;
+
+fn menu_with_a_command(mount: &mut Mount<'_>) -> ElementId {
+    let is_open = mount.runtime().signal(false);
+    let chosen = mount.runtime().signal(String::new());
+    let more = Button::new("More").mount(mount);
+    let trash = MenuCommand::new("Move to Trash")
+        .note("Items in the Trash are deleted after 30 days.")
+        .on_choose(move |runtime| runtime.set(chosen, String::from("trash")));
+    let export = MenuItem::submenu("Export", vec![MenuCommand::new("PDF").into()]);
+    Menu::new(is_open, vec![export, MenuItem::separator(), trash.into()]).attach(mount, more);
+    more
+}
+```
+
+A handler or a note on a submenu or on a separator does not compile:
+
+```rust,compile_fail
+use morok::components::view::{Mount, Surfaces};
+use morok::components::{Button, Menu, MenuCommand, MenuItem};
+use morok::core::ElementId;
+use morok::reactive::Runtime;
+
+fn handler_on_a_submenu(mount: &mut Mount<'_>) -> ElementId {
+    let is_open = mount.runtime().signal(false);
+    let more = Button::new("More").mount(mount);
+    let export = MenuItem::submenu("Export", vec![MenuCommand::new("PDF").into()])
+        .on_choose(|_runtime: &mut Runtime<Surfaces>| {});
+    Menu::new(is_open, vec![export]).attach(mount, more);
+    more
+}
+```
+
+```rust,compile_fail
+use morok::components::view::{Mount, Surfaces};
+use morok::components::{Button, Menu, MenuCommand, MenuItem};
+use morok::core::ElementId;
+use morok::reactive::Runtime;
+
+fn note_on_a_submenu(mount: &mut Mount<'_>) -> ElementId {
+    let is_open = mount.runtime().signal(false);
+    let more = Button::new("More").mount(mount);
+    let export = MenuItem::submenu("Export", vec![MenuCommand::new("PDF").into()])
+        .note("Saves a copy in another format.");
+    Menu::new(is_open, vec![export]).attach(mount, more);
+    more
+}
+```
+
+```rust,compile_fail
+use morok::components::view::{Mount, Surfaces};
+use morok::components::{Button, Menu, MenuCommand, MenuItem};
+use morok::core::ElementId;
+use morok::reactive::Runtime;
+
+fn handler_on_a_separator(mount: &mut Mount<'_>) -> ElementId {
+    let is_open = mount.runtime().signal(false);
+    let more = Button::new("More").mount(mount);
+    let separator = MenuItem::separator().on_choose(|_runtime: &mut Runtime<Surfaces>| {});
+    Menu::new(is_open, vec![MenuCommand::new("Duplicate").into(), separator]).attach(mount, more);
+    more
+}
+```
+
+```rust,compile_fail
+use morok::components::view::{Mount, Surfaces};
+use morok::components::{Button, Menu, MenuCommand, MenuItem};
+use morok::core::ElementId;
+use morok::reactive::Runtime;
+
+fn note_on_a_separator(mount: &mut Mount<'_>) -> ElementId {
+    let is_open = mount.runtime().signal(false);
+    let more = Button::new("More").mount(mount);
+    let separator = MenuItem::separator().note("Groups the commands below.");
+    Menu::new(is_open, vec![MenuCommand::new("Duplicate").into(), separator]).attach(mount, more);
+    more
 }
 ```
 

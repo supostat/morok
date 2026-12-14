@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use morok::components::view::Mount;
 use morok::components::{
-    Button, ContextMenu, Dialog, KitIcon, Menu, MenuItem, Popover, ScrollView, Sheet, Toast, ToastStack, ToastTone,
-    Tooltip,
+    Button, ContextMenu, Dialog, KitIcon, Menu, MenuCommand, MenuItem, Popover, ScrollView, Sheet, Toast, ToastStack,
+    ToastTone, Tooltip,
 };
 use morok::core::{ElementId, Key, KeyChord, Modifiers};
 use morok::reactive::Signal;
@@ -168,20 +168,27 @@ fn toggle_button(mount: &mut Mount<'_>, label: &str, is_open: Signal<bool>) -> E
 
 /// The commands on a file, each noting its name as the answer once chosen.
 fn menu_items(answer: Signal<String>) -> Vec<MenuItem> {
-    let command =
-        |label: &'static str| MenuItem::new(label).on_choose(move |runtime| runtime.set(answer, label.to_lowercase()));
+    let command = |label: &'static str| {
+        MenuCommand::new(label).on_choose(move |runtime| runtime.set(answer, label.to_lowercase()))
+    };
     vec![
-        command("Quick Look").icon(KitIcon::Eye).shortcut(KeyChord {
-            key: Key::Space,
-            modifiers: Modifiers::NONE,
-        }),
-        command("Copy Path").icon(KitIcon::Copy).shortcut(KeyChord {
-            key: Key::Character('c'),
-            modifiers: Modifiers::COMMAND.union(Modifiers::OPTION),
-        }),
-        MenuItem::submenu("Open With", vec![command("Preview"), command("TextEdit")]),
-        command("Remove Download").icon(KitIcon::Cloud).disabled(true),
+        command("Quick Look")
+            .icon(KitIcon::Eye)
+            .shortcut(KeyChord {
+                key: Key::Space,
+                modifiers: Modifiers::NONE,
+            })
+            .into(),
+        command("Copy Path")
+            .icon(KitIcon::Copy)
+            .shortcut(KeyChord {
+                key: Key::Character('c'),
+                modifiers: Modifiers::COMMAND.union(Modifiers::OPTION),
+            })
+            .into(),
+        MenuItem::submenu("Open With", vec![command("Preview").into(), command("TextEdit").into()]),
+        command("Remove Download").icon(KitIcon::Cloud).disabled(true).into(),
         MenuItem::separator(),
-        command("Move to Trash").icon(KitIcon::Trash).destructive(),
+        command("Move to Trash").icon(KitIcon::Trash).destructive().into(),
     ]
 }

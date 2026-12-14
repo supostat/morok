@@ -5,7 +5,7 @@ use std::process::{self, ExitCode};
 use std::thread;
 use std::time::Duration;
 
-use morok::components::{Button, ContextMenu, MenuItem, Popover, Select};
+use morok::components::{Button, ContextMenu, MenuCommand, Popover, Select};
 use morok::core::{ElementId, Point, Rect, Size};
 use morok::reactive::Signal;
 use morok::{Application, Styles, Window, WindowOptions};
@@ -197,10 +197,13 @@ impl Stage {
                 .mount(mount);
             let files = Button::new("Files").mount(mount);
             let command = |label: &'static str, name: &'static str| {
-                MenuItem::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
+                MenuCommand::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
             };
-            let menu_area =
-                ContextMenu::new(vec![command("Reveal", "reveal"), command("Rename", "rename")]).mount(mount, files);
+            let menu_area = ContextMenu::new(vec![
+                command("Reveal", "reveal").into(),
+                command("Rename", "rename").into(),
+            ])
+            .mount(mount, files);
             built = Some(Built {
                 opener,
                 elsewhere,

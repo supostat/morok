@@ -224,7 +224,7 @@ door, and `RowList::row_menu(menu)` gives the list the menu.
 
 ```rust
 use morok::components::view::Mount;
-use morok::components::{MenuItem, RowList, RowMenu};
+use morok::components::{MenuCommand, MenuItem, RowList, RowMenu};
 use morok::core::ElementId;
 use morok::reactive::{Memo, Signal};
 
@@ -242,9 +242,9 @@ fn devices(mount: &mut Mount<'_>, open_row: Signal<Option<usize>>) -> ElementId 
             return Vec::new();
         }
         vec![
-            MenuItem::new("Stop").note("Syncing stops until the device starts it again."),
+            MenuCommand::new("Stop").note("Syncing stops until the device starts it again.").into(),
             MenuItem::separator(),
-            MenuItem::new("Unlink").destructive(),
+            MenuCommand::new("Unlink").destructive().into(),
         ]
     });
     let doors = menu.clone();

@@ -3,7 +3,7 @@ use std::time::Duration;
 use morok_core::accesskit::{Live, Orientation, Role as AccessibleRole};
 use morok_core::{
     AccessibleActions, AccessibleItem, AccessibleValue, DragStart, ElementId, ElementTree, Focusability, KeyChord,
-    MenuCommand, NumericValue, PayloadType, Propagation, ShortcutScope,
+    MenuBarCommand, NumericValue, PayloadType, Propagation, ShortcutScope,
 };
 use morok_reactive::{Runtime, Signal, Source};
 use morok_style::{Class, Declaration, States};
@@ -320,7 +320,7 @@ impl ElementBuilder<'_, '_> {
             .register_shortcut(ShortcutScope::Element(self.element), chord);
         surface.tree.show_shortcut_in_menu_bar(
             shortcut,
-            MenuCommand {
+            MenuBarCommand {
                 menu: menu.to_owned(),
                 title: title.to_owned(),
             },

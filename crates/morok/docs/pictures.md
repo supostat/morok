@@ -197,7 +197,7 @@ fn folder_icon(mount: &mut Mount<'_>) -> ElementId {
 - An icon drawn in `currentColor` takes the `color` of its element, so it follows the theme like
   a text.
 - The components take an icon as a `KitIcon`: `IconButton::new(icon, label)`,
-  `SidebarItem::icon`, `MenuItem::icon`.
+  `SidebarItem::icon`, `MenuCommand::icon`, `MenuItem::icon`.
 - The icons of the kit are the SVG files of `design/icons`, and the catalog shows them by name
   in `crates/catalog/src/pages/icons_page.rs`.
 
@@ -243,7 +243,7 @@ fn main() -> Result<(), ApplicationError> {
 - A text that is no SVG is `RendererError::UnreadableIcon`, with what the parser said.
 - An icon stays while the application runs, and an `IconId` is `Copy`: the application adds each
   icon once, before its first window, and keeps the ids.
-- `IconButton`, `SidebarItem` and `MenuItem` take a `KitIcon` only.
+- `IconButton`, `SidebarItem`, `MenuCommand` and `MenuItem` take a `KitIcon` only.
 
 ## Canvases
 

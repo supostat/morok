@@ -1348,7 +1348,7 @@ impl ElementTree {
             id,
             scope,
             chord,
-            menu_command: None,
+            menu_bar_command: None,
         });
         id
     }
@@ -1363,7 +1363,7 @@ impl ElementTree {
             .iter()
             .position(|registered| registered.id == shortcut)
             .expect("a shortcut is registered until it is unregistered or its element is removed");
-        if self.input.shortcuts.remove(position).menu_command.is_some() {
+        if self.input.shortcuts.remove(position).menu_bar_command.is_some() {
             self.menu_bar_changed();
         }
     }

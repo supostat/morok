@@ -5,7 +5,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use morok_components::view::{ElementEvent, Mount};
-use morok_components::{MenuItem, RowList, RowMenu};
+use morok_components::{MenuCommand, RowList, RowMenu};
 use morok_core::accesskit::Role as AccessibleRole;
 use morok_core::{
     DisplayItem, ElementId, IconId, Key, KeyPhase, Modifiers, Point, PointerButton, PointerInputKind, Propagation,
@@ -70,7 +70,7 @@ impl Files {
         let spaces = Rc::clone(&spaces_heard_around);
         let open_row = stage.runtime.signal(None);
         let around = stage.mount(move |mount| {
-            let menu = RowMenu::new(open_row, |_, _| vec![MenuItem::new("Show in Finder")]);
+            let menu = RowMenu::new(open_row, |_, _| vec![MenuCommand::new("Show in Finder").into()]);
             let view = RowList::new(ROWS, ROW_HEIGHT, file_row)
                 .on_open(move |_, index| list_opened.borrow_mut().push(index))
                 .row_menu(menu)

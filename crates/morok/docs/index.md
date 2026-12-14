@@ -93,6 +93,7 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `Tooltip` | A short note that shows once the pointer has rested on a control. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/tooltip.rs` |
 | `Menu` | A floating column of commands the kit draws. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/menu.rs` |
 | `MenuItem` | A line of a menu: a command, a submenu or a separator. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/menu_item.rs` |
+| `MenuCommand` | A line of a menu the user chooses: its handler, note, chord and icon; it enters a list of `MenuItem`s with `.into()`. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/menu_command.rs` |
 | `ContextMenu` | The menu a press of the secondary button opens. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/context_menu.rs` |
 | `Dialog` | A question in the middle of the window that the user answers before going on. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/dialog.rs` |
 | `Sheet` | A panel that hangs from the top edge of the window with a question. | `crates/catalog/src/pages/overlays_page.rs` | `crates/components/src/sheet.rs` |

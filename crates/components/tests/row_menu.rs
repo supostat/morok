@@ -2,7 +2,7 @@ mod support;
 
 use morok_components::styles::CLASSES;
 use morok_components::view::{Mount, SurfaceId, Surfaces};
-use morok_components::{KIT_TOKENS, MenuItem, RowList, RowMenu, STYLESHEETS, StylesheetSource};
+use morok_components::{KIT_TOKENS, MenuCommand, MenuItem, RowList, RowMenu, STYLESHEETS, StylesheetSource};
 use morok_core::{ElementId, Key, Modifiers, OverlayAlignment, OverlaySide, Point, PointerButton, Rect};
 use morok_css::{SourceFile, compile_stylesheets, compile_tokens};
 use morok_reactive::{Memo, Runtime, Signal};
@@ -65,19 +65,22 @@ type Chosen = Signal<Vec<(usize, &'static str)>>;
 fn device_commands(chosen: Chosen) -> impl Fn(&mut Runtime<Surfaces>, usize) -> Vec<MenuItem> {
     move |_, row| {
         let command = |label: &'static str| {
-            MenuItem::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push((row, label))))
+            MenuCommand::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push((row, label))))
         };
         if row % 10 == 0 {
             Vec::new()
         } else if row % 2 == 0 {
             vec![
-                command("Stop").note("Syncing stops until the device starts it again."),
+                command("Stop")
+                    .note("Syncing stops until the device starts it again.")
+                    .into(),
                 command("Unlink")
                     .note("The device signs out and forgets the account.")
-                    .destructive(),
+                    .destructive()
+                    .into(),
             ]
         } else {
-            vec![command("Unlink").destructive()]
+            vec![command("Unlink").destructive().into()]
         }
     }
 }

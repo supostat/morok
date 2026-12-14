@@ -1,6 +1,6 @@
 use morok::Runtime;
 use morok::components::view::Mount;
-use morok::components::{Dialog, KitIcon, MenuItem, RowList, RowMenu};
+use morok::components::{Dialog, KitIcon, MenuCommand, MenuItem, RowList, RowMenu};
 use morok::core::ElementId;
 use morok::reactive::{Memo, Signal};
 
@@ -121,7 +121,7 @@ fn commands(
 ) -> Vec<MenuItem> {
     let device = runtime.with(devices, |devices| devices[row].clone());
     let id = device.id;
-    let unlink = MenuItem::new("Unlink")
+    let unlink = MenuCommand::new("Unlink")
         .note("It signs out for good, and what it keeps offline is erased.")
         .destructive()
         .on_choose(move |runtime| {
@@ -131,16 +131,16 @@ fn commands(
     match device.state {
         DeviceState::Current => Vec::new(),
         DeviceState::Working => {
-            let stop = MenuItem::new("Stop")
+            let stop = MenuCommand::new("Stop")
                 .note("It stops working now and starts again when it next opens.")
                 .on_choose(move |runtime| {
                     runtime.update(devices, |devices| {
                         device_of(devices, id).state = DeviceState::Resting { since: STOPPED };
                     });
                 });
-            vec![stop, MenuItem::separator(), unlink]
+            vec![stop.into(), MenuItem::separator(), unlink.into()]
         }
-        DeviceState::Resting { .. } => vec![unlink],
+        DeviceState::Resting { .. } => vec![unlink.into()],
     }
 }
 

@@ -78,7 +78,7 @@ pub use media::image_statuses::ImageStatuses;
 pub use media::video_id::VideoId;
 pub use media::video_status::VideoStatus;
 pub use media::video_statuses::VideoStatuses;
-pub use menu::menu_command::MenuCommand;
+pub use menu::menu_bar_command::MenuBarCommand;
 pub use menu::native_menu::NativeMenu;
 pub use menu::native_menu_item::NativeMenuItem;
 pub use motion::spring::Spring;
