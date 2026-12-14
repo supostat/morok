@@ -98,16 +98,25 @@ impl<'a> Mount<'a> {
         self.surface.follow_states(self.runtime, element)
     }
 
-    /// Creates one line of text the user edits and builds on it.
-    pub fn text_input(&mut self) -> ElementBuilder<'_, 'a> {
-        let element = self.surface.tree.create(Role::TextInput);
-        self.build(element)
+    /// Creates one line of text the user edits, which shows `placeholder` while it is empty,
+    /// and builds on it.
+    pub fn text_input(&mut self, placeholder: impl Into<Property<String>>) -> ElementBuilder<'_, 'a> {
+        self.edited_text(Role::TextInput, placeholder.into())
     }
 
-    /// Creates text the user edits in lines and builds on it.
-    pub fn text_area(&mut self) -> ElementBuilder<'_, 'a> {
-        let element = self.surface.tree.create(Role::TextArea);
-        self.build(element)
+    /// Creates text the user edits in lines, which shows `placeholder` while it is empty, and
+    /// builds on it.
+    pub fn text_area(&mut self, placeholder: impl Into<Property<String>>) -> ElementBuilder<'_, 'a> {
+        self.edited_text(Role::TextArea, placeholder.into())
+    }
+
+    fn edited_text(&mut self, role: Role, placeholder: Property<String>) -> ElementBuilder<'_, 'a> {
+        let element = self.surface.tree.create(role);
+        let mut text = self.build(element);
+        text.bind(placeholder, |tree, element, placeholder| {
+            tree.set_placeholder(element, placeholder);
+        });
+        text
     }
 
     /// Creates an icon of the kit and builds on it.

@@ -78,14 +78,13 @@ impl FieldParts {
         } = self;
         let icon = (kind == FieldKind::Search).then(|| mount.kit_icon(KitIcon::Search).class(CLASSES.field_icon).id());
         let mut input = if kind == FieldKind::Area {
-            mount.text_area()
+            mount.text_area(placeholder)
         } else {
-            mount.text_input()
+            mount.text_input(placeholder)
         };
         input
             .class(CLASSES.field_input)
             .edits(value)
-            .placeholder(placeholder)
             .state(States::DISABLED, is_disabled.clone())
             .focusable(Focusability::TabStop)
             .accessible_role(kind.accessible_role())

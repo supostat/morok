@@ -24,7 +24,7 @@ Every method creates one element and returns an `ElementBuilder` on it.
 | `element()` | A box that lays out its children. |
 | `text(text)` | A run of text. |
 | `scroll()` | A box whose content scrolls inside it. The component `ScrollView` adds the scroll bars. |
-| `text_input()`, `text_area()` | Text the user edits, on one line or in lines. The components `TextField` and `TextArea` add the box, the focus ring and the signal. |
+| `text_input(placeholder)`, `text_area(placeholder)` | Text the user edits, on one line or in lines, which shows `placeholder` while it is empty. The components `TextField` and `TextArea` add the box, the focus ring and the signal. |
 | `kit_icon(icon)` | An icon of the kit. |
 | `icon(icon)` | An icon the application added ([Pictures](pictures.md#icons-of-the-application)). |
 | `image(image)` | A picture the application added. |
@@ -87,7 +87,6 @@ fn status(mount: &mut Mount<'_>) -> ElementId {
 | `class_when(class, is_on)` | A class, for as long as `is_on` holds. |
 | `state(states, is_on)` | The states, matched by `:disabled`, `:checked` and the others in a stylesheet, for as long as `is_on` holds. The tree drives `:hover`, `:active` and the focus states itself. |
 | `inline(declaration)` | One property of its style, over every rule of the style sheet. |
-| `placeholder(text)` | What an edited text shows while it is empty. |
 | `focusable(focusability)` | Whether it takes focus and whether the Tab key stops on it. |
 | `accessible_role(role)`, `accessible_name(name)` and the other `accessible_…` methods | Its node in the accessibility tree ([below](#accessibility)). The role comes first: the others panic on an element without one. |
 

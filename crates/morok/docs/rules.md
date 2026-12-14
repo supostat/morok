@@ -53,7 +53,6 @@ application meets first.
 | A read of a memo | The memo reads its own value while computing it. |
 | `Runtime::flush` | Called from inside an effect. |
 | `Slider::range` | The range holds one number or none, or the step does not move forward. |
-| `ElementBuilder::placeholder` | The element edits no text. |
 | `ElementBuilder::accessible_name` and the other `accessible_…` methods | The element has no accessible role yet. |
 
 ## What does not compile
@@ -302,6 +301,30 @@ fn note_on_a_separator(mount: &mut Mount<'_>) -> ElementId {
     let separator = MenuItem::separator().note("Groups the commands below.");
     Menu::new(is_open, vec![MenuCommand::new("Duplicate").into(), separator]).attach(mount, more);
     more
+}
+```
+
+Only text the user edits shows a placeholder while it is empty. `Mount::text_input` and
+`Mount::text_area` take it as they create the element, and the builder of an element has no
+call for it.
+
+```rust
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn text_input_with_a_placeholder(mount: &mut Mount<'_>) -> ElementId {
+    mount.text_input("Name").id()
+}
+```
+
+A placeholder on an element that edits no text does not compile:
+
+```rust,compile_fail
+use morok::components::view::Mount;
+use morok::core::ElementId;
+
+fn placeholder_on_a_plain_element(mount: &mut Mount<'_>) -> ElementId {
+    mount.element().placeholder("Name").id()
 }
 ```
 

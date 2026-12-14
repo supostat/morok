@@ -63,17 +63,6 @@ impl ElementBuilder<'_, '_> {
         })
     }
 
-    /// The text an element that edits text shows while it holds none.
-    ///
-    /// # Panics
-    ///
-    /// When the element edits no text.
-    pub fn placeholder(&mut self, placeholder: impl Into<Property<String>>) -> &mut Self {
-        self.bind(placeholder.into(), |tree, element, placeholder| {
-            tree.set_placeholder(element, placeholder);
-        })
-    }
-
     /// Makes the text an element edits follow `value`. What the user makes of the text reaches
     /// the handler of the element, which writes it back to `value`; the text then equals the
     /// value and is left as it is, its caret and its history with it.
