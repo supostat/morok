@@ -2,12 +2,12 @@ use std::mem;
 use std::ptr::{self, NonNull};
 
 use morok_core::{
-    CaretLine, CaretLines, CaretStop, FontId, FontMetrics, FontRequest, ItemRange, ShapedGlyph, ShapedLine, ShapedRun,
-    ShapedText, TextExtent, TextRequest, TextShaper, WidthConstraint,
+    CaretLine, CaretLines, CaretStop, FontId, FontMetrics, FontRequest, ItemRange, LineRuns, ShapedGlyph, ShapedLine,
+    ShapedRun, ShapedText, TextExtent, TextRequest, TextRun, TextShaper, WidthConstraint,
 };
-use objc2_core_foundation::{CFArray, CFDictionary, CFIndex, CFRange, CFRetained, CFString, CGPoint, Type};
+use objc2_core_foundation::{CFArray, CFDictionary, CFIndex, CFRange, CFRetained, CFString, CFType, CGPoint, Type};
 use objc2_core_graphics::CGGlyph;
-use objc2_core_text::{CTFont, CTLine, CTLineTruncationType, CTRun, kCTFontAttributeName};
+use objc2_core_text::{CTFont, CTLine, CTLineTruncationType, CTRun, kCTFontAttributeName, kCTRunDelegateAttributeName};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text::font_library::font_library;
@@ -18,14 +18,21 @@ use crate::text::typeset_text::{TypesetScratch, TypesetText};
 const FIT_TOLERANCE: f32 = 0.01;
 
 /// The text shaper of the kit: Core Text picks the fonts, shapes the glyphs, orders
-/// bidirectional runs and breaks the lines. Measurements are remembered by string, style and
+/// bidirectional runs and breaks the lines. Measurements are remembered by string, runs and
 /// width.
 #[derive(Debug, Default)]
 pub struct CoreTextShaper {
     measurements: MeasureCache,
-    /// Scratch space for the glyphs and positions of a run.
+    measure_key: MeasureKey,
+    /// The fonts of the runs of a request, as the font library names them and as Core Text
+    /// sets them.
+    run_font_ids: Vec<FontId>,
+    run_fonts: Vec<CFRetained<CTFont>>,
+    /// Scratch space for the glyphs of a run, their positions and the offsets of the set text
+    /// they come from.
     run_glyphs: Vec<CGGlyph>,
     run_positions: Vec<CGPoint>,
+    run_string_indices: Vec<CFIndex>,
     typeset_scratch: TypesetScratch,
 }
 
@@ -40,43 +47,82 @@ impl CoreTextShaper {
         self.measurements.len()
     }
 
-    /// Appends the runs of a line Core Text set, left to right as they are drawn.
-    fn append_line(&mut self, line: &CTLine, shaped: &mut ShapedText) {
+    /// Resolves the font of every run of the request.
+    fn resolve_fonts(&mut self, runs: &[TextRun<'_>]) {
+        self.run_font_ids.clear();
+        self.run_fonts.clear();
+        let mut library = font_library();
+        for run in runs {
+            let font = library.resolve(&run.font);
+            self.run_font_ids.push(font);
+            self.run_fonts.push(library.font(font).retain());
+        }
+    }
+
+    /// Appends the runs of a line Core Text set, left to right as they are drawn, the
+    /// placeholders of the room at the edges of runs left out. A run of Core Text that holds
+    /// glyphs of several runs of the request, set in one font, is split where its glyphs pass
+    /// from one to the next. The ellipsis of a cut line comes from the first run, whose font
+    /// it is set in.
+    fn append_line(&mut self, typeset: &TypesetText<'_>, line: &CTLine, shaped: &mut ShapedText) {
         let runs_start = shaped.runs.len();
         // SAFETY: the glyph runs of a line are an array of `CTRun`.
         let runs = unsafe { CFRetained::cast_unchecked::<CFArray<CTRun>>(line.glyph_runs()) };
         for run in runs.iter() {
-            let glyphs_start = shaped.glyphs.len();
+            // SAFETY: the attributes of a run are string attributes, keyed by strings.
+            let attributes = unsafe { CFRetained::cast_unchecked::<CFDictionary<CFString, CFType>>(run.attributes()) };
+            // SAFETY: the key is a constant of Core Text.
+            if attributes.contains_key(unsafe { kCTRunDelegateAttributeName }) {
+                continue;
+            }
             // SAFETY: the run is valid.
             let glyph_count = unsafe { run.glyph_count() } as usize;
-            self.run_glyphs.resize(glyph_count, 0);
-            self.run_positions.resize(glyph_count, CGPoint { x: 0.0, y: 0.0 });
             if glyph_count == 0 {
                 continue;
             }
+            self.run_glyphs.resize(glyph_count, 0);
+            self.run_positions.resize(glyph_count, CGPoint { x: 0.0, y: 0.0 });
+            self.run_string_indices.resize(glyph_count, 0);
             let whole_run = CFRange { location: 0, length: 0 };
             // SAFETY: the buffers hold as many entries as the run has glyphs.
             unsafe {
                 run.glyphs(whole_run, NonNull::from(&mut self.run_glyphs[0]));
                 run.positions(whole_run, NonNull::from(&mut self.run_positions[0]));
+                run.string_indices(whole_run, NonNull::from(&mut self.run_string_indices[0]));
             }
-            shaped.glyphs.extend(
-                self.run_glyphs
-                    .iter()
-                    .zip(&self.run_positions)
-                    .map(|(glyph, position)| ShapedGlyph {
-                        glyph: *glyph,
-                        x: position.x as f32,
-                        y: -position.y as f32,
-                    }),
-            );
-            shaped.runs.push(ShapedRun {
-                font: run_font(&run),
-                glyphs: ItemRange {
-                    start: glyphs_start as u32,
-                    end: shaped.glyphs.len() as u32,
-                },
-            });
+            let font = run_font(&attributes);
+            let is_ellipsis = typeset.is_ellipsis(&attributes);
+            let mut previous_source = None;
+            for ((glyph, position), string_index) in self
+                .run_glyphs
+                .iter()
+                .zip(&self.run_positions)
+                .zip(&self.run_string_indices)
+            {
+                let source = if is_ellipsis {
+                    0
+                } else {
+                    typeset.source_at(*string_index)
+                };
+                if previous_source != Some(source) {
+                    let glyphs_at = shaped.glyphs.len() as u32;
+                    shaped.runs.push(ShapedRun {
+                        font,
+                        glyphs: ItemRange {
+                            start: glyphs_at,
+                            end: glyphs_at,
+                        },
+                        source,
+                    });
+                    previous_source = Some(source);
+                }
+                shaped.glyphs.push(ShapedGlyph {
+                    glyph: *glyph,
+                    x: position.x as f32,
+                    y: -position.y as f32,
+                });
+                shaped.runs.last_mut().expect("a run was opened").glyphs.end += 1;
+            }
         }
         shaped.lines.push(ShapedLine {
             width: line_width(line),
@@ -112,27 +158,29 @@ impl TextShaper for CoreTextShaper {
         }
     }
 
-    fn measure(&mut self, request: &TextRequest<'_>) -> TextExtent {
+    fn measure(&mut self, request: &TextRequest<'_>, lines: &mut Vec<LineRuns>) -> TextExtent {
+        lines.clear();
         if request.text.is_empty() {
             return TextExtent::default();
         }
-        let (font_id, font) = resolved(&request.font);
-        let key = MeasureKey::new(font_id, request);
-        if let Some(extent) = self.measurements.get(key, request.text) {
+        self.resolve_fonts(request.runs);
+        self.measure_key.fill(request, self.run_font_ids.iter().copied());
+        if let Some(extent) = self.measurements.get(&self.measure_key, request.text, lines) {
             return extent;
         }
-        let typeset = TypesetText::new(request, &font, &mut self.typeset_scratch);
+        let typeset = TypesetText::new(request, &self.run_fonts, &mut self.typeset_scratch);
         let extent = if request.width == WidthConstraint::MinContent {
-            typeset.unbreakable_extent()
+            typeset.unbreakable_extent(lines)
         } else {
             let mut extent = TextExtent::default();
             typeset.for_each_line(|line| {
                 extent.width = extent.width.max(line_width(line));
                 extent.line_count += 1;
+                lines.push(typeset.runs_of_line(line));
             });
             extent
         };
-        self.measurements.insert(key, request.text, extent);
+        self.measurements.insert(&self.measure_key, request.text, extent, lines);
         extent
     }
 
@@ -141,9 +189,9 @@ impl TextShaper for CoreTextShaper {
         if request.text.is_empty() {
             return;
         }
-        let (_, font) = resolved(&request.font);
+        self.resolve_fonts(request.runs);
         let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(request, &font, &mut typeset_scratch);
+        let typeset = TypesetText::new(request, &self.run_fonts, &mut typeset_scratch);
         typeset.for_each_line(|line| {
             let cut = ellipsis_width
                 .filter(|width| line_width(line) > width + FIT_TOLERANCE)
@@ -157,7 +205,7 @@ impl TextShaper for CoreTextShaper {
                         )
                     }
                 });
-            self.append_line(cut.as_deref().unwrap_or(line), shaped);
+            self.append_line(&typeset, cut.as_deref().unwrap_or(line), shaped);
         });
         drop(typeset);
         self.typeset_scratch = typeset_scratch;
@@ -169,16 +217,18 @@ impl TextShaper for CoreTextShaper {
         if request.text.is_empty() {
             return;
         }
-        let (_, font) = resolved(&request.font);
+        self.resolve_fonts(request.runs);
         let mut typeset_scratch = mem::take(&mut self.typeset_scratch);
-        let typeset = TypesetText::new(request, &font, &mut typeset_scratch);
+        let typeset = TypesetText::new(request, &self.run_fonts, &mut typeset_scratch);
         let mut line_start = 0;
         typeset.for_each_line(|line| {
             // SAFETY: the line is valid.
-            let utf16_length = unsafe { line.string_range() }.length as usize;
+            let range = unsafe { line.string_range() };
+            let utf16_length =
+                typeset.request_offset(range.location + range.length) - typeset.request_offset(range.location);
             let line_end = byte_after_utf16(request.text, line_start, utf16_length);
-            append_caret_line(line, request.text, line_start..line_end, carets);
-            self.append_line(line, shaped);
+            append_caret_line(line, &typeset, request.text, line_start..line_end, carets);
+            self.append_line(&typeset, line, shaped);
             line_start = line_end;
         });
         drop(typeset);
@@ -189,14 +239,19 @@ impl TextShaper for CoreTextShaper {
 /// Appends the stops of a line that holds the bytes `range` of the text: before every grapheme
 /// cluster of the line that is no line break, and after the last of them, where Core Text
 /// puts the caret.
-fn append_caret_line(line: &CTLine, text: &str, range: std::ops::Range<usize>, carets: &mut CaretLines) {
+fn append_caret_line(
+    line: &CTLine,
+    typeset: &TypesetText<'_>,
+    text: &str,
+    range: std::ops::Range<usize>,
+    carets: &mut CaretLines,
+) {
     let stops_start = carets.stops.len();
     let characters = text[range.clone()].trim_end_matches(['\n', '\r']);
     let line_text_start = utf16_length(&text[..range.start]);
     let mut utf16_offset = 0;
     let mut push_stop = |byte: usize, utf16_offset: usize| {
-        let index =
-            CFIndex::try_from(line_text_start + utf16_offset).expect("a text is shorter than the largest index");
+        let index = typeset.set_offset(line_text_start + utf16_offset);
         // SAFETY: the index lies inside the string of the line; no secondary offset is asked for.
         let x = unsafe { line.offset_for_string_index(index, ptr::null_mut()) };
         carets.stops.push(CaretStop {
@@ -244,15 +299,14 @@ fn resolved(request: &FontRequest<'_>) -> (FontId, CFRetained<CTFont>) {
     (font, library.font(font).retain())
 }
 
-/// The font Core Text set a run in: the font of the text, or the fallback it picked for
-/// characters the font lacks.
-fn run_font(run: &CTRun) -> FontId {
-    // SAFETY: the attributes of a run hold its font under the font key.
-    let font = unsafe {
-        let attributes = CFRetained::cast_unchecked::<CFDictionary<CFString, CTFont>>(run.attributes());
-        attributes.get(kCTFontAttributeName)
-    }
-    .expect("Core Text attaches a font to every run");
+/// The font Core Text set a run in, by the attributes of the run: the font of the text, or the
+/// fallback it picked for characters the font lacks.
+fn run_font(attributes: &CFDictionary<CFString, CFType>) -> FontId {
+    // SAFETY: the key is a constant of Core Text.
+    let font = attributes
+        .get(unsafe { kCTFontAttributeName })
+        .and_then(|font| font.downcast::<CTFont>().ok())
+        .expect("Core Text attaches a font to every run");
     font_library().name(&font)
 }
 

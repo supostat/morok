@@ -86,6 +86,7 @@ objc2-core-text = { workspace = true, features = [
   "CTFontTraits",
   "CTLine",
   "CTRun",
+  "CTRunDelegate",
   "CTStringAttributes",
   "CTTypesetter",
   "objc2-core-graphics",

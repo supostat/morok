@@ -81,6 +81,7 @@ use crate::style::style_pass::StylePass;
 use crate::style::style_resolver::StyleResolver;
 use crate::style::style_scratch::StyleScratch;
 use crate::text::line_box::LineBox;
+use crate::text::line_runs::LineRuns;
 use crate::text::text_layout_pass::TextLayoutPass;
 use crate::text::text_shaper::TextShaper;
 use crate::timing::timer_id::TimerId;
@@ -150,6 +151,8 @@ pub struct ElementTree {
     pending_damage: Damage,
     /// Scratch space for texts whose white space collapses.
     processed_text: String,
+    /// Scratch space for the runs of every measured line.
+    line_runs: Vec<LineRuns>,
     input: InputState,
     /// The number of the last accessibility update worked out.
     accessibility_updates: u64,
@@ -198,6 +201,7 @@ impl ElementTree {
             damage: Damage::default(),
             pending_damage: Damage::default(),
             processed_text: String::new(),
+            line_runs: Vec::new(),
             input: InputState::default(),
             accessibility_updates: 0,
             frame_requests: FrameRequests::awaiting_first_frame(),
@@ -1033,6 +1037,7 @@ impl ElementTree {
                 text_shaper: &mut *text_shaper,
                 scale,
                 processed_text: &mut self.processed_text,
+                line_runs: &mut self.line_runs,
                 laid_out_elements: 0,
             }
             .run(self.root, viewport);

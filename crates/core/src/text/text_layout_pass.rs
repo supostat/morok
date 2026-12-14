@@ -10,6 +10,7 @@ use crate::geometry::rect::Rect;
 use crate::text::line_box::LineBox;
 use crate::text::line_metrics::LineMetrics;
 use crate::text::text_request::TextRequest;
+use crate::text::text_run::TextRun;
 use crate::text::text_shaper::TextShaper;
 use crate::text::white_space_processing::processed;
 use crate::text::width_constraint::WidthConstraint;
@@ -92,10 +93,11 @@ impl TextLayoutPass<'_> {
             (box_layout.size.width - content_left - box_layout.border.right - box_layout.padding.right).max(0.0);
 
         let font = style.font_request(self.theme);
+        let text = processed(&element.text, style.white_space, self.processed_text);
+        let runs = [TextRun::covering(text, font, style.letter_spacing)];
         let request = TextRequest {
-            text: processed(&element.text, style.white_space, self.processed_text),
-            font,
-            letter_spacing: style.letter_spacing,
+            text,
+            runs: &runs,
             overflow_wrap: style.overflow_wrap,
             width: if style.white_space.wraps() {
                 WidthConstraint::Definite(content_width)

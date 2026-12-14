@@ -1,16 +1,15 @@
 #![allow(dead_code)]
 
 use std::cell::Cell;
-use std::mem;
 use std::ops::Range;
 use std::time::Duration;
 
 use morok_core::{
     AccessibilityAction, CaretLine, CaretLines, CaretStop, DisplayItem, DragEvent, DragEventKind, DragOutcome,
     DragStart, ElementId, ElementTree, FontId, FontMetrics, FontRequest, FrameOutcome, FrameStage, ImageId,
-    ImageStatus, ImageStatuses, InputHandler, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, Payload, Point,
+    ImageStatus, ImageStatuses, InputHandler, ItemRange, Key, KeyEvent, KeyPhase, LineRuns, Modifiers, Payload, Point,
     PointerButton, PointerEvent, PointerEventKind, PointerInput, PointerInputKind, Propagation, Rect, Role,
-    ShapedGlyph, ShapedLine, ShapedRun, ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest,
+    ShapedGlyph, ShapedLine, ShapedRun, ShapedText, ShortcutId, Size, StageObserver, TextExtent, TextRequest, TextRun,
     TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses, WidthConstraint,
 };
 use morok_css::{CompiledTokens, SourceFile, TokenId, compile_stylesheets, compile_tokens};
@@ -44,10 +43,21 @@ pub(crate) struct RequestedFont {
     pub(crate) numeric: FontVariantNumeric,
 }
 
-/// Sets text as a monospace font would: every character as wide as the next, a line break
-/// between words where a line is full and at every line break of the text, and inside a word
-/// wider than its line when the text may break anywhere. The glyph of a character is its code.
-/// It remembers what it was asked.
+/// A character as the monospace shaper sets it: the run it comes from, the room before it at
+/// the start of its run, and the room it takes on its line, that room included.
+#[derive(Clone, Copy, Debug)]
+struct SetCharacter {
+    source: u32,
+    character: char,
+    space_before: f32,
+    advance: f32,
+}
+
+/// Sets text as a monospace font would: every character of a run as wide as the next, by the
+/// font size and the letter spacing of its run, the room at the edges of a run counted in the
+/// width of its first and last character; a line break between words where a line is full and
+/// at every line break of the text, and inside a word wider than its line when the text may
+/// break anywhere. The glyph of a character is its code. It remembers what it was asked.
 #[derive(Debug, Default)]
 pub(crate) struct MonospaceShaper {
     pub(crate) measured_texts: Vec<String>,
@@ -56,56 +66,121 @@ pub(crate) struct MonospaceShaper {
 }
 
 impl MonospaceShaper {
-    fn advance(request: &TextRequest<'_>) -> f32 {
-        request.font.size * ADVANCE_PER_FONT_SIZE + request.letter_spacing
+    /// The number of the run that holds the byte; the end of the text is held by the last run.
+    fn run_at(request: &TextRequest<'_>, byte: usize) -> usize {
+        request
+            .runs
+            .iter()
+            .position(|run| run.text.as_range().contains(&byte))
+            .unwrap_or(request.runs.len() - 1)
     }
 
-    /// How many characters a line takes of a word it cannot hold whole.
-    fn characters_of_a_broken_word(request: &TextRequest<'_>) -> usize {
-        match (request.overflow_wrap, request.width) {
-            (OverflowWrap::Normal, _) | (_, WidthConstraint::MaxContent) => usize::MAX,
-            (OverflowWrap::Anywhere, WidthConstraint::MinContent) => 1,
-            (OverflowWrap::Anywhere, WidthConstraint::Definite(width)) => {
-                ((width / Self::advance(request)) as usize).max(1)
-            }
+    /// The advance of a character of its own run, without the room at the edges of the run.
+    fn glyph_advance(run: &TextRun<'_>) -> f32 {
+        run.font.size * ADVANCE_PER_FONT_SIZE + run.letter_spacing
+    }
+
+    /// The character at the byte `start` as it is set on a line.
+    fn set_character(request: &TextRequest<'_>, start: usize, character: char) -> SetCharacter {
+        let source = Self::run_at(request, start);
+        let run = &request.runs[source];
+        let space_before = if start == run.text.start as usize {
+            run.space_before
+        } else {
+            0.0
+        };
+        let space_after = if start + character.len_utf8() == run.text.end as usize {
+            run.space_after
+        } else {
+            0.0
+        };
+        SetCharacter {
+            source: source as u32,
+            character,
+            space_before,
+            advance: space_before + Self::glyph_advance(run) + space_after,
         }
     }
 
-    /// The lines of the text as ranges of characters, white space at the end of a wrapped
-    /// line left out.
-    fn lines(request: &TextRequest<'_>) -> Vec<String> {
-        let advance = Self::advance(request);
-        let broken_length = Self::characters_of_a_broken_word(request);
-        let mut lines = Vec::new();
-        let break_word = |line: &mut String, lines: &mut Vec<String>| {
-            while let Some((end, _)) = line.char_indices().nth(broken_length) {
-                let rest = line.split_off(end);
-                lines.push(mem::replace(line, rest));
-            }
-        };
-        for paragraph in request.text.split('\n') {
-            if request.text.is_empty() {
-                break;
-            }
-            let fits = |characters: usize| match request.width {
-                WidthConstraint::MaxContent => true,
-                WidthConstraint::MinContent => false,
-                WidthConstraint::Definite(width) => characters as f32 * advance <= width,
-            };
-            let mut words = paragraph.split(' ');
-            let mut line = words.next().unwrap_or_default().to_owned();
-            break_word(&mut line, &mut lines);
-            for word in words {
-                let extended = format!("{line} {word}");
-                if !line.trim_end().is_empty() && !fits(extended.trim_end().chars().count()) {
-                    lines.push(line.trim_end().to_owned());
-                    word.clone_into(&mut line);
-                    break_word(&mut line, &mut lines);
-                } else {
-                    line = extended;
+    /// The characters of the bytes `range` as they are set on a line.
+    fn characters(request: &TextRequest<'_>, range: Range<usize>) -> Vec<SetCharacter> {
+        request.text[range.clone()]
+            .char_indices()
+            .map(|(offset, character)| Self::set_character(request, range.start + offset, character))
+            .collect()
+    }
+
+    fn width(request: &TextRequest<'_>, range: Range<usize>) -> f32 {
+        Self::characters(request, range)
+            .iter()
+            .map(|character| character.advance)
+            .sum()
+    }
+
+    /// The bytes `range` without the white space they end with.
+    fn trimmed(text: &str, range: Range<usize>) -> Range<usize> {
+        range.start..range.start + text[range].trim_end().len()
+    }
+
+    fn fits(request: &TextRequest<'_>, range: Range<usize>) -> bool {
+        match request.width {
+            WidthConstraint::MaxContent => true,
+            WidthConstraint::MinContent => false,
+            WidthConstraint::Definite(width) => Self::width(request, Self::trimmed(request.text, range)) <= width,
+        }
+    }
+
+    /// Ends lines inside the word from `line_start` to `word_end` while it does not fit, each
+    /// behind the last character that does and at least one character long, when the text may
+    /// break anywhere.
+    fn break_word(request: &TextRequest<'_>, line_start: &mut usize, word_end: usize, lines: &mut Vec<Range<usize>>) {
+        if request.overflow_wrap == OverflowWrap::Normal || request.width == WidthConstraint::MaxContent {
+            return;
+        }
+        let text = request.text;
+        while !Self::fits(request, *line_start..word_end) && text[*line_start..word_end].chars().nth(1).is_some() {
+            let mut characters = text[*line_start..word_end]
+                .char_indices()
+                .map(|(offset, character)| *line_start + offset + character.len_utf8());
+            let mut end = characters.next().expect("the word holds two characters");
+            for next_end in characters {
+                if !Self::fits(request, *line_start..next_end) {
+                    break;
                 }
+                end = next_end;
             }
-            lines.push(line);
+            lines.push(*line_start..end);
+            *line_start = end;
+        }
+    }
+
+    /// The lines of the text as ranges of its bytes, white space at the end of a wrapped line
+    /// left out.
+    fn lines(request: &TextRequest<'_>) -> Vec<Range<usize>> {
+        let text = request.text;
+        let mut lines = Vec::new();
+        if text.is_empty() {
+            return lines;
+        }
+        let mut paragraph_start = 0;
+        for paragraph in text.split('\n') {
+            let paragraph_end = paragraph_start + paragraph.len();
+            let mut line_start = paragraph_start;
+            let mut word_start = paragraph_start;
+            for (position, word) in paragraph.split(' ').enumerate() {
+                let word_end = word_start + word.len();
+                let line_before_word = Self::trimmed(text, line_start..word_start);
+                if position > 0 && !line_before_word.is_empty() && !Self::fits(request, line_start..word_end) {
+                    lines.push(line_before_word);
+                    line_start = word_start;
+                }
+                if line_start == word_start {
+                    Self::break_word(request, &mut line_start, word_end, &mut lines);
+                }
+                word_start = word_end + 1;
+            }
+            lines.push(line_start..paragraph_end);
+            paragraph_start = paragraph_end + 1;
         }
         lines
     }
@@ -114,33 +189,21 @@ impl MonospaceShaper {
     /// and under a definite width before the word that no longer fits. The spaces a wrapped
     /// line ends with stay on it, and a text that ends with a line break has no line after it.
     fn editable_lines(request: &TextRequest<'_>) -> Vec<Range<usize>> {
-        let advance = Self::advance(request);
-        let broken_length = Self::characters_of_a_broken_word(request);
-        let fits = |characters: usize| match request.width {
-            WidthConstraint::MaxContent => true,
-            WidthConstraint::MinContent => false,
-            WidthConstraint::Definite(width) => characters as f32 * advance <= width,
-        };
+        let text = request.text;
         let mut lines = Vec::new();
         let mut paragraph_start = 0;
-        for paragraph in request.text.split_inclusive('\n') {
+        for paragraph in text.split_inclusive('\n') {
             let mut line_start = paragraph_start;
             let mut word_start = paragraph_start;
             for word in paragraph.split_inclusive(' ') {
-                let line_with_word = request.text[line_start..word_start + word.len()].trim_end();
-                if word_start > line_start && !fits(line_with_word.chars().count()) {
+                let word_end = word_start + word.len();
+                if word_start > line_start && !Self::fits(request, line_start..word_end) {
                     lines.push(line_start..word_start);
                     line_start = word_start;
                 }
-                word_start += word.len();
-                while let Some((length, _)) = request.text[line_start..word_start]
-                    .trim_end()
-                    .char_indices()
-                    .nth(broken_length)
-                {
-                    lines.push(line_start..line_start + length);
-                    line_start += length;
-                }
+                word_start = word_end;
+                let visible = Self::trimmed(text, line_start..word_start);
+                Self::break_word(request, &mut line_start, visible.end, &mut lines);
             }
             lines.push(line_start..paragraph_start + paragraph.len());
             paragraph_start += paragraph.len();
@@ -148,7 +211,49 @@ impl MonospaceShaper {
         lines
     }
 
-    fn remember_font(&mut self, font: &FontRequest<'_>) {
+    /// The runs every line holds: from the run of its first character to the run of the last
+    /// byte before the next line, its trailing white space and line break among them.
+    fn line_runs(request: &TextRequest<'_>, lines: &[Range<usize>], line_runs: &mut Vec<LineRuns>) {
+        line_runs.clear();
+        let next_starts = lines.iter().skip(1).map(|line| line.start).chain([request.text.len()]);
+        line_runs.extend(lines.iter().zip(next_starts).map(|(line, next_start)| LineRuns {
+            first: Self::run_at(request, line.start) as u32,
+            last: Self::run_at(request, next_start.max(line.start + 1) - 1) as u32,
+        }));
+    }
+
+    /// Appends the glyphs of the characters, each behind the room the characters before it
+    /// take, and a run of the shaped text for every stretch of them from one run of the request.
+    /// Returns the room they take.
+    fn append_glyphs(characters: &[SetCharacter], shaped: &mut ShapedText) -> f32 {
+        let mut x = 0.0;
+        let mut previous_source = None;
+        for character in characters {
+            if previous_source != Some(character.source) {
+                previous_source = Some(character.source);
+                let glyphs_at = shaped.glyphs.len() as u32;
+                shaped.runs.push(ShapedRun {
+                    font: FontId(0),
+                    glyphs: ItemRange {
+                        start: glyphs_at,
+                        end: glyphs_at,
+                    },
+                    source: character.source,
+                });
+            }
+            shaped.glyphs.push(ShapedGlyph {
+                glyph: character.character as u16,
+                x: x + character.space_before,
+                y: 0.0,
+            });
+            shaped.runs.last_mut().expect("a run was opened").glyphs.end += 1;
+            x += character.advance;
+        }
+        x
+    }
+
+    fn remember_font(&mut self, request: &TextRequest<'_>) {
+        let font = &request.runs[0].font;
         self.last_font = Some(RequestedFont {
             families: font.families.iter().map(ToString::to_string).collect(),
             size: font.size,
@@ -171,49 +276,45 @@ impl TextShaper for MonospaceShaper {
         }
     }
 
-    fn measure(&mut self, request: &TextRequest<'_>) -> TextExtent {
+    fn measure(&mut self, request: &TextRequest<'_>, line_runs: &mut Vec<LineRuns>) -> TextExtent {
         self.measured_texts.push(request.text.to_owned());
-        self.remember_font(&request.font);
+        self.remember_font(request);
         let lines = Self::lines(request);
-        let widest = lines.iter().map(|line| line.chars().count()).max().unwrap_or(0);
+        Self::line_runs(request, &lines, line_runs);
         TextExtent {
-            width: widest as f32 * Self::advance(request),
+            width: lines
+                .iter()
+                .map(|line| Self::width(request, line.clone()))
+                .fold(0.0, f32::max),
             line_count: lines.len(),
         }
     }
 
     fn shape(&mut self, request: &TextRequest<'_>, ellipsis_width: Option<f32>, shaped: &mut ShapedText) {
         self.shaped_texts.push(request.text.to_owned());
-        self.remember_font(&request.font);
-        let advance = Self::advance(request);
+        self.remember_font(request);
+        let ellipsis_advance = Self::glyph_advance(&request.runs[0]);
         shaped.clear();
         for line in Self::lines(request) {
-            let mut characters: Vec<char> = line.chars().collect();
-            let overflows = |count: usize| ellipsis_width.is_some_and(|width| count as f32 * advance > width);
-            if overflows(characters.len()) {
-                while !characters.is_empty() && overflows(characters.len() + 1) {
+            let mut characters = Self::characters(request, line);
+            let width_of =
+                |characters: &[SetCharacter]| characters.iter().map(|character| character.advance).sum::<f32>();
+            let overflows = |width: f32| ellipsis_width.is_some_and(|ellipsis_width| width > ellipsis_width);
+            if overflows(width_of(&characters)) {
+                while !characters.is_empty() && overflows(width_of(&characters) + ellipsis_advance) {
                     characters.pop();
                 }
-                characters.push(ELLIPSIS);
+                characters.push(SetCharacter {
+                    source: 0,
+                    character: ELLIPSIS,
+                    space_before: 0.0,
+                    advance: ellipsis_advance,
+                });
             }
-            let glyphs_start = shaped.glyphs.len() as u32;
-            shaped
-                .glyphs
-                .extend(characters.iter().enumerate().map(|(position, character)| ShapedGlyph {
-                    glyph: *character as u16,
-                    x: position as f32 * advance,
-                    y: 0.0,
-                }));
             let runs_start = shaped.runs.len() as u32;
-            shaped.runs.push(ShapedRun {
-                font: FontId(0),
-                glyphs: ItemRange {
-                    start: glyphs_start,
-                    end: shaped.glyphs.len() as u32,
-                },
-            });
+            let width = Self::append_glyphs(&characters, shaped);
             shaped.lines.push(ShapedLine {
-                width: characters.len() as f32 * advance,
+                width,
                 runs: ItemRange {
                     start: runs_start,
                     end: shaped.runs.len() as u32,
@@ -224,39 +325,29 @@ impl TextShaper for MonospaceShaper {
 
     fn shape_editable(&mut self, request: &TextRequest<'_>, shaped: &mut ShapedText, carets: &mut CaretLines) {
         self.shaped_texts.push(request.text.to_owned());
-        self.remember_font(&request.font);
-        let advance = Self::advance(request);
+        self.remember_font(request);
         shaped.clear();
         carets.clear();
         for line in Self::editable_lines(request) {
-            let characters = request.text[line.clone()].trim_end_matches('\n');
-            let glyphs_start = shaped.glyphs.len() as u32;
+            let shown = line.start..line.start + request.text[line.clone()].trim_end_matches('\n').len();
+            let characters = Self::characters(request, shown.clone());
             let stops_start = carets.stops.len() as u32;
-            for (position, (start, character)) in characters.char_indices().enumerate() {
-                shaped.glyphs.push(ShapedGlyph {
-                    glyph: character as u16,
-                    x: position as f32 * advance,
-                    y: 0.0,
-                });
+            let mut x = 0.0;
+            for ((offset, _), character) in request.text[shown.clone()].char_indices().zip(&characters) {
                 carets.stops.push(CaretStop {
-                    offset: (line.start + start) as u32,
-                    x: position as f32 * advance,
+                    offset: (shown.start + offset) as u32,
+                    x,
                 });
+                x += character.advance;
             }
             carets.stops.push(CaretStop {
-                offset: (line.start + characters.len()) as u32,
-                x: characters.chars().count() as f32 * advance,
+                offset: shown.end as u32,
+                x,
             });
             let runs_start = shaped.runs.len() as u32;
-            shaped.runs.push(ShapedRun {
-                font: FontId(0),
-                glyphs: ItemRange {
-                    start: glyphs_start,
-                    end: shaped.glyphs.len() as u32,
-                },
-            });
+            Self::append_glyphs(&characters, shaped);
             shaped.lines.push(ShapedLine {
-                width: characters.trim_end().chars().count() as f32 * advance,
+                width: Self::width(request, Self::trimmed(request.text, shown)),
                 runs: ItemRange {
                     start: runs_start,
                     end: shaped.runs.len() as u32,

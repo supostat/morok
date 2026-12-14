@@ -8,6 +8,7 @@ use crate::text::caret_line::CaretLine;
 use crate::text::caret_stop::CaretStop;
 use crate::text::line_metrics::LineMetrics;
 use crate::text::text_request::TextRequest;
+use crate::text::text_run::TextRun;
 use crate::text::text_shaper::TextShaper;
 use crate::text::width_constraint::WidthConstraint;
 
@@ -48,17 +49,14 @@ pub(crate) fn lay_out(element: &mut Element, theme: &Theme, text_shaper: &mut dy
     let font = style.font_request(theme);
     let text = editable.editor.text();
     let layout = &mut editable.layout;
-    text_shaper.shape_editable(
-        &TextRequest {
-            text,
-            font,
-            letter_spacing: style.letter_spacing,
-            overflow_wrap: style.overflow_wrap,
-            width,
-        },
-        &mut layout.shaped,
-        &mut layout.carets,
-    );
+    let runs = [TextRun::covering(text, font, style.letter_spacing)];
+    let request = TextRequest {
+        text,
+        runs: &runs,
+        overflow_wrap: style.overflow_wrap,
+        width,
+    };
+    text_shaper.shape_editable(&request, &mut layout.shaped, &mut layout.carets);
     if text.is_empty() || text.ends_with('\n') {
         let end = text.len() as u32;
         let stop = layout.carets.stops.len() as u32;
@@ -73,10 +71,10 @@ pub(crate) fn lay_out(element: &mut Element, theme: &Theme, text_shaper: &mut dy
     }
     layout.placeholder.clear();
     if text.is_empty() && !editable.placeholder.is_empty() {
+        let runs = [TextRun::covering(&editable.placeholder, font, style.letter_spacing)];
         let placeholder = TextRequest {
             text: &editable.placeholder,
-            font,
-            letter_spacing: style.letter_spacing,
+            runs: &runs,
             overflow_wrap: style.overflow_wrap,
             width,
         };

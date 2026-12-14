@@ -8,9 +8,10 @@ use morok_components::view::{Mount, SurfaceFrame, SurfaceId, SurfaceStage, Surfa
 use morok_core::accesskit::{Action, ActionData, ActionRequest, Node, NodeId, TreeId, TreeUpdate};
 use morok_core::{
     CaretLine, CaretLines, CaretStop, ElementId, ElementTree, FontId, FontMetrics, FontRequest, ImageId, ImageStatus,
-    ImageStatuses, ItemRange, Key, KeyEvent, KeyPhase, Modifiers, PlacedOverlay, Point, PointerButton, PointerInput,
-    PointerInputKind, Rect, ScrollInput, ScrollPhase, ShapedGlyph, ShapedLine, ShapedRun, ShapedText, Size,
-    StageObserver, TextExtent, TextRequest, TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus, VideoStatuses,
+    ImageStatuses, ItemRange, Key, KeyEvent, KeyPhase, LineRuns, Modifiers, PlacedOverlay, Point, PointerButton,
+    PointerInput, PointerInputKind, Rect, ScrollInput, ScrollPhase, ShapedGlyph, ShapedLine, ShapedRun, ShapedText,
+    Size, StageObserver, TextExtent, TextRequest, TextRun, TextShaper, TreeFrame, Unobserved, VideoId, VideoStatus,
+    VideoStatuses,
 };
 use morok_reactive::{FlushCycle, Runtime};
 use morok_style::StyleSheet;
@@ -31,8 +32,19 @@ const ADVANCE_PER_FONT_SIZE: f32 = 0.5;
 struct OneLineShaper;
 
 impl OneLineShaper {
+    fn advance(run: &TextRun<'_>) -> f32 {
+        run.font.size * ADVANCE_PER_FONT_SIZE
+    }
+
     fn width(request: &TextRequest<'_>) -> f32 {
-        request.text.chars().count() as f32 * request.font.size * ADVANCE_PER_FONT_SIZE
+        request
+            .runs
+            .iter()
+            .map(|run| {
+                let characters = request.text[run.text.as_range()].chars().count();
+                run.space_before + characters as f32 * Self::advance(run) + run.space_after
+            })
+            .sum()
     }
 }
 
@@ -48,7 +60,14 @@ impl TextShaper for OneLineShaper {
         }
     }
 
-    fn measure(&mut self, request: &TextRequest<'_>) -> TextExtent {
+    fn measure(&mut self, request: &TextRequest<'_>, lines: &mut Vec<LineRuns>) -> TextExtent {
+        lines.clear();
+        if !request.text.is_empty() {
+            lines.push(LineRuns {
+                first: 0,
+                last: request.runs.len() as u32 - 1,
+            });
+        }
         TextExtent {
             width: Self::width(request),
             line_count: usize::from(!request.text.is_empty()),
@@ -60,28 +79,35 @@ impl TextShaper for OneLineShaper {
         if request.text.is_empty() {
             return;
         }
-        let advance = request.font.size * ADVANCE_PER_FONT_SIZE;
-        shaped.glyphs.extend(
-            request
-                .text
-                .chars()
-                .enumerate()
-                .map(|(position, character)| ShapedGlyph {
+        let mut x = 0.0;
+        for (source, run) in request.runs.iter().enumerate() {
+            let advance = Self::advance(run);
+            let glyphs_start = shaped.glyphs.len() as u32;
+            x += run.space_before;
+            for character in request.text[run.text.as_range()].chars() {
+                shaped.glyphs.push(ShapedGlyph {
                     glyph: character as u16,
-                    x: position as f32 * advance,
+                    x,
                     y: 0.0,
-                }),
-        );
-        shaped.runs.push(ShapedRun {
-            font: FontId(0),
-            glyphs: ItemRange {
-                start: 0,
-                end: shaped.glyphs.len() as u32,
-            },
-        });
+                });
+                x += advance;
+            }
+            x += run.space_after;
+            shaped.runs.push(ShapedRun {
+                font: FontId(0),
+                glyphs: ItemRange {
+                    start: glyphs_start,
+                    end: shaped.glyphs.len() as u32,
+                },
+                source: source as u32,
+            });
+        }
         shaped.lines.push(ShapedLine {
-            width: Self::width(request),
-            runs: ItemRange { start: 0, end: 1 },
+            width: x,
+            runs: ItemRange {
+                start: 0,
+                end: shaped.runs.len() as u32,
+            },
         });
     }
 
@@ -92,7 +118,7 @@ impl TextShaper for OneLineShaper {
         if request.text.is_empty() {
             return;
         }
-        let advance = request.font.size * ADVANCE_PER_FONT_SIZE;
+        let advance = Self::advance(&request.runs[0]);
         let offsets = request.text.char_indices().map(|(offset, _)| offset);
         carets.stops.extend(
             offsets

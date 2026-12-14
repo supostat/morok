@@ -16,7 +16,9 @@ use crate::layout::element_styles::ElementStyles;
 use crate::layout::taffy_style::TaffyStyle;
 use crate::role::Role;
 use crate::text::line_metrics::LineMetrics;
+use crate::text::line_runs::LineRuns;
 use crate::text::text_request::TextRequest;
+use crate::text::text_run::TextRun;
 use crate::text::text_shaper::TextShaper;
 use crate::text::white_space_processing::processed;
 use crate::text::width_constraint::WidthConstraint;
@@ -34,6 +36,8 @@ pub(crate) struct LayoutPass<'a> {
     pub(crate) scale: f32,
     /// Scratch space for texts whose white space collapses.
     pub(crate) processed_text: &'a mut String,
+    /// Scratch space for the runs of every measured line.
+    pub(crate) line_runs: &'a mut Vec<LineRuns>,
     pub(crate) laid_out_elements: usize,
 }
 
@@ -109,6 +113,7 @@ impl LayoutPass<'_> {
         let element = &styles.elements[id];
         let text_shaper = &mut *self.text_shaper;
         let processed_text = &mut *self.processed_text;
+        let line_runs = &mut *self.line_runs;
         let theme = self.theme;
         let scale = self.scale;
         compute_leaf_layout(
@@ -136,14 +141,14 @@ impl LayoutPass<'_> {
                             .text()
                             .split('\n')
                             .map(|paragraph| {
-                                let extent = text_shaper.measure(&TextRequest {
+                                let runs = [TextRun::covering(paragraph, font, style.letter_spacing)];
+                                let request = TextRequest {
                                     text: paragraph,
-                                    font,
-                                    letter_spacing: style.letter_spacing,
+                                    runs: &runs,
                                     overflow_wrap: style.overflow_wrap,
                                     width: wrap_width,
-                                });
-                                extent.line_count.max(1)
+                                };
+                                text_shaper.measure(&request, line_runs).line_count.max(1)
                             })
                             .sum(),
                     };
@@ -161,17 +166,19 @@ impl LayoutPass<'_> {
                     (None, AvailableSpace::MinContent) => WidthConstraint::MinContent,
                     (None, AvailableSpace::MaxContent) => WidthConstraint::MaxContent,
                 };
-                let extent = text_shaper.measure(&TextRequest {
-                    text: processed(&element.text, style.white_space, processed_text),
-                    font,
-                    letter_spacing: style.letter_spacing,
+                let text = processed(&element.text, style.white_space, processed_text);
+                let runs = [TextRun::covering(text, font, style.letter_spacing)];
+                let request = TextRequest {
+                    text,
+                    runs: &runs,
                     overflow_wrap: style.overflow_wrap,
                     width: if style.white_space.wraps() {
                         offered_width
                     } else {
                         WidthConstraint::MaxContent
                     },
-                });
+                };
+                let extent = text_shaper.measure(&request, line_runs);
                 let line = LineMetrics::of(style, &text_shaper.font_metrics(&font), scale);
                 taffy::Size {
                     width: known_dimensions.width.unwrap_or(extent.width),

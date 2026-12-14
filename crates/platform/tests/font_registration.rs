@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use morok_core::{FontRequest, TextRequest, TextShaper, WidthConstraint};
+use morok_core::{FontRequest, TextRequest, TextRun, TextShaper, WidthConstraint};
 use morok_platform::{CoreTextShaper, FontError, register_font_file, resolved_family};
 use morok_style::{FontStyle, FontVariantNumeric, FontWeight, OverflowWrap};
 
@@ -25,15 +25,15 @@ fn golos_text(weight: u16) -> FontRequest<'static> {
 }
 
 fn width_of(font: FontRequest<'_>) -> f32 {
-    CoreTextShaper::new()
-        .measure(&TextRequest {
-            text: "Golos Text sets every weight",
-            font,
-            letter_spacing: 0.0,
-            overflow_wrap: OverflowWrap::Normal,
-            width: WidthConstraint::MaxContent,
-        })
-        .width
+    let text = "Golos Text sets every weight";
+    let runs = [TextRun::covering(text, font, 0.0)];
+    let request = TextRequest {
+        text,
+        runs: &runs,
+        overflow_wrap: OverflowWrap::Normal,
+        width: WidthConstraint::MaxContent,
+    };
+    CoreTextShaper::new().measure(&request, &mut Vec::new()).width
 }
 
 fn names(error: &FontError, path: &Path) -> bool {
