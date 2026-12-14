@@ -25,6 +25,18 @@ impl StyleSheet {
         Some(Class::new(index as u32))
     }
 
+    /// The first class of `base`, in the order of its IDs, that this style sheet does not hold
+    /// under the same ID by name; none when it holds every one. A style sheet compiled from the
+    /// stylesheets of `base` first holds them all, whatever stylesheets follow.
+    pub fn first_class_out_of_place(&self, base: &StyleSheet) -> Option<Class> {
+        let index = base
+            .classes
+            .iter()
+            .enumerate()
+            .position(|(index, class)| self.classes.get(index).is_none_or(|held| held.name != class.name))?;
+        Some(Class::new(index as u32))
+    }
+
     /// The rules of a class of this style sheet.
     ///
     /// # Panics

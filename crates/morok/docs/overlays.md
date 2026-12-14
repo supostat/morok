@@ -173,6 +173,7 @@ fn trash(mount: &mut Mount<'_>) -> ElementId {
 
 The panels are styled by the classes of the kit. They are found by their IDs, so the style sheet
 of the application must have been compiled with the stylesheets of the kit first: `Styles::of_kit`
-and `generate_application` both do it, and opening a panel under any other style sheet panics.
+and `generate_application` both do it, and `Application::new` refuses any other style sheet with
+`ApplicationError::KitClassOutOfPlace` before a window opens.
 
 `Window::frame_image` draws the window alone: a panel is a window of its own and is not in it.

@@ -187,9 +187,9 @@ application.
 
 ```rust,no_run
 use morok::core::Size;
-use morok::{Application, RendererError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, WindowOptions};
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let status = application.update(|runtime| runtime.signal(String::from("Waiting")));
     let options = WindowOptions {

@@ -4,6 +4,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use morok::ApplicationError;
 use morok_css::Diagnostics;
 use morok_platform::RendererError;
 
@@ -18,6 +19,8 @@ pub enum BenchError {
     Rejected(Diagnostics),
     /// The kit could not create its renderer.
     Renderer(RendererError),
+    /// The catalog could not start its application.
+    Application(ApplicationError),
     /// A window opened on a scene presented nothing in the time given to it.
     NoFirstFrame { waited: Duration },
     /// The process whose start is measured could not be started or followed.
@@ -41,6 +44,7 @@ impl Display for BenchError {
             Self::Malformed { path, reason } => write!(formatter, "{}: {reason}", path.display()),
             Self::Rejected(diagnostics) => write!(formatter, "{diagnostics}"),
             Self::Renderer(error) => write!(formatter, "{error}"),
+            Self::Application(error) => write!(formatter, "{error}"),
             Self::NoFirstFrame { waited } => write!(
                 formatter,
                 "the window presented no frame within {:.1} s of opening",
@@ -78,5 +82,11 @@ impl Error for BenchError {}
 impl From<RendererError> for BenchError {
     fn from(error: RendererError) -> Self {
         Self::Renderer(error)
+    }
+}
+
+impl From<ApplicationError> for BenchError {
+    fn from(error: ApplicationError) -> Self {
+        Self::Application(error)
     }
 }

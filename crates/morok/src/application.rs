@@ -2,6 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+use morok_components::styles::STYLE_SHEET as KIT_STYLE_SHEET;
 use morok_components::view::{Mount, Surfaces};
 use morok_core::{ElementId, IconId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
@@ -11,6 +12,7 @@ use morok_platform::{
 use morok_reactive::Runtime;
 use morok_style::Theme;
 
+use crate::application_error::ApplicationError;
 use crate::application_state::ApplicationState;
 use crate::hosted_surface::HostedSurface;
 use crate::shared_canvas_painter::SharedCanvasPainter;
@@ -34,12 +36,18 @@ pub struct Application {
 }
 
 impl Application {
-    /// An application whose trees are styled by `styles`.
+    /// An application whose trees are styled by `styles`. Its style sheet holds every class of
+    /// the kit under the ID the components look it up by, as one compiled from the stylesheets
+    /// of the kit first does; any other is refused before anything is created.
     ///
     /// # Panics
     ///
     /// When called from a thread other than the main one.
-    pub fn new(styles: Styles) -> Result<Self, RendererError> {
+    pub fn new(styles: Styles) -> Result<Self, ApplicationError> {
+        if let Some(class) = styles.style_sheet.first_class_out_of_place(&KIT_STYLE_SHEET) {
+            let name = KIT_STYLE_SHEET.class_style(class).name.to_string();
+            return Err(ApplicationError::KitClassOutOfPlace(name));
+        }
         let platform = morok_platform::Application::new()?;
         let mut state = ApplicationState::new(styles, platform.renderer().clone());
         state.surfaces.register_kit_icons(|svg| {

@@ -65,6 +65,10 @@ name = "application_lifecycle"
 harness = false
 
 [[test]]
+name = "application_styles"
+harness = false
+
+[[test]]
 name = "button_interaction"
 harness = false
 

@@ -13,9 +13,9 @@ one way in for an encoded picture: the application reads its files itself.
 ```rust,no_run
 use morok::components::Image;
 use morok::core::Size;
-use morok::{Application, RendererError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, WindowOptions};
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let encoded = std::fs::read("meadow.png").expect("the picture is readable");
     let meadow = application.add_image(encoded);
@@ -94,7 +94,7 @@ use std::time::Duration;
 
 use morok::components::Video;
 use morok::core::Size;
-use morok::{Application, BgraPixels, RendererError, Styles, VideoFrame, VideoSource, WindowOptions};
+use morok::{Application, ApplicationError, BgraPixels, Styles, VideoFrame, VideoSource, WindowOptions};
 
 /// Ten frames a second that brighten from black to orange and start again.
 struct Pulse {
@@ -119,7 +119,7 @@ impl VideoSource for Pulse {
     }
 }
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let pulse = application.add_video_source(Pulse { last_tenth: None });
     let options = WindowOptions {
@@ -211,11 +211,11 @@ its files itself, as it does for images, or puts them into its binary with `incl
 use morok::components::tokens::TOKENS;
 use morok::core::Size;
 use morok::style::{ColorValue, Declaration};
-use morok::{Application, RendererError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, WindowOptions};
 
 const PLAY: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4l10 6-10 6z"/></svg>"#;
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let play = application.add_icon(PLAY)?;
     let options = WindowOptions {
@@ -260,7 +260,7 @@ application draws through the renderer of the kit. Two things make one:
 use morok::components::tokens::TOKENS;
 use morok::core::{CanvasId, Rect, Size};
 use morok::style::{Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
-use morok::{Application, CanvasEncoder, CanvasPainter, RendererError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, CanvasEncoder, CanvasPainter, Styles, WindowOptions};
 
 const LEVEL_METER: CanvasId = CanvasId(1);
 
@@ -286,7 +286,7 @@ fn pixels(pixels: f32) -> LengthPercentageAuto {
     })
 }
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     application.set_canvas_painter(MeterPainter);
     let options = WindowOptions {

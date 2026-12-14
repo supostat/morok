@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod application;
+mod application_error;
 mod application_state;
 pub mod guide;
 mod hosted_surface;
@@ -20,6 +21,7 @@ mod video_stream;
 mod window;
 
 pub use application::Application;
+pub use application_error::ApplicationError;
 pub use morok_components as components;
 pub use morok_core as core;
 pub use morok_platform::{

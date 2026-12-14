@@ -16,9 +16,9 @@ window on a component and runs the event loop:
 ```rust,no_run
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, RendererError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, WindowOptions};
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let options = WindowOptions {
         title: String::from("Hello"),
@@ -34,8 +34,9 @@ fn main() -> Result<(), RendererError> {
 }
 ```
 
-- `Application::new` is called on the main thread; it fails with a `RendererError` when Metal
-  cannot give the renderer what it needs.
+- `Application::new` is called on the main thread; it fails with an `ApplicationError`: `Renderer`
+  when Metal cannot give the renderer what it needs, `KitClassOutOfPlace` when the style sheet
+  does not hold the classes of the kit where the components look for them.
 - `open_window` calls the component once and makes the element it returns the child of the root
   of the tree of the window. It returns a `Window`: **the window is on screen until that value is
   dropped**, so the application keeps it — here in a binding that lives as long as `main`.
@@ -68,8 +69,9 @@ A build fails when the compiler refuses a stylesheet, with a diagnostic for ever
 names the file, the line and the column. [Styles](styles.md) tells what a stylesheet may hold.
 
 The stylesheets of the kit are compiled first, in the order of the kit, so the classes of the kit
-keep the IDs its components know them by. The overlays of the kit — popovers, menus, lists that
-drop down — need that order, and `generate_application` keeps it.
+keep the IDs its components know them by. `generate_application` keeps that order, and
+`Application::new` refuses a style sheet that breaks it with `ApplicationError::KitClassOutOfPlace`,
+naming the first class of the kit it does not hold in place.
 
 ## Themes and appearance
 
@@ -83,9 +85,9 @@ application runs:
   and `DARK` tables generated from a file of other values. The style sheet stays as it is.
 
 ```rust,no_run
-use morok::{Appearance, Application, RendererError, Styles};
+use morok::{Appearance, Application, ApplicationError, Styles};
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     application.set_appearance(Appearance::Dark);
     let kit = Styles::of_kit();
@@ -178,7 +180,7 @@ use std::rc::Rc;
 
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, RendererError, Styles, Window, WindowOptions};
+use morok::{Application, ApplicationError, Styles, Window, WindowOptions};
 
 fn open_main_window(application: &Application) -> Window {
     let options = WindowOptions {
@@ -197,7 +199,7 @@ fn open_main_window(application: &Application) -> Window {
     window
 }
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let main_window = Rc::new(RefCell::new(Some(open_main_window(&application))));
 
@@ -241,7 +243,7 @@ use std::rc::Rc;
 
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, RendererError, Styles, Window, WindowOptions};
+use morok::{Application, ApplicationError, Styles, Window, WindowOptions};
 
 fn options(title: &str) -> WindowOptions {
     WindowOptions {
@@ -254,7 +256,7 @@ fn options(title: &str) -> WindowOptions {
     }
 }
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let windows: Rc<RefCell<Vec<Window>>> = Rc::default();
 
@@ -315,9 +317,9 @@ run still to come. The work of a timer is a plain closure; one that changes sign
 use std::thread;
 use std::time::Duration;
 
-use morok::{Application, RendererError, Styles};
+use morok::{Application, ApplicationError, Styles};
 
-fn main() -> Result<(), RendererError> {
+fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
     let files = application.update(|runtime| runtime.signal(Vec::<String>::new()));
     let ticks = application.update(|runtime| runtime.signal(0_u64));

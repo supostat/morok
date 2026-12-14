@@ -28,6 +28,8 @@ chapter gathers what an application meets first.
   with what the component built ([Signals](signals.md#who-owns-a-node)).
 - **The stylesheets of the kit first.** A style sheet of an application is compiled by
   `generate_application`, which puts the stylesheets of the kit before those of the application.
+  `Application::new` refuses a style sheet that does not hold every class of the kit where the
+  components look for it.
 - **Every token of the kit.** The tokens file of an application defines them all.
 - **A size for what scrolls.** A `List`, a `Tree`, a `Table` and a `ScrollView` scroll inside
   the box their style gives them, and a `SplitView` fills the box it is put in: the application
@@ -56,7 +58,6 @@ chapter gathers what an application meets first.
 | `MenuItem::on_choose` | The item is a submenu or a separator. |
 | `ElementBuilder::placeholder` | The element edits no text. |
 | `ElementBuilder::accessible_name` and the other `accessible_…` methods | The element has no accessible role yet. |
-| Opening a popover, a menu or the list of a select | The style sheet was not compiled with the stylesheets of the kit first. |
 
 ## What is refused at build time
 
@@ -66,7 +67,11 @@ tokens file: each fails the build with a diagnostic, never the running applicati
 
 ## What fails without a panic
 
-- `Application::new` returns a `RendererError` when Metal cannot give the renderer what it needs.
+- `Application::new` returns `ApplicationError::Renderer` when Metal cannot give the renderer
+  what it needs.
+- `Application::new` returns `ApplicationError::KitClassOutOfPlace`, with the name of the class,
+  when the style sheet was not compiled with the stylesheets of the kit first: a popover, a menu
+  or the list of a select would have found no class of the kit where the components look for it.
 - A picture whose bytes no decoder reads shows its box alone; `Application::image_status` answers
   `ImageStatus::Unreadable`.
 - An element that shows a picture the application let go shows its box alone;

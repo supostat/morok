@@ -1,6 +1,7 @@
 use morok::components::StylesheetSource;
 use morok_catalog::styles::STYLE_SHEET;
 use morok_catalog::{EMBER_TOKENS_STYLESHEET, STYLESHEETS, TOKENS_STYLESHEET, ember, tokens};
+use morok_components::styles::STYLE_SHEET as KIT_STYLE_SHEET;
 use morok_components::{KIT_TOKENS, tokens as kit_tokens};
 use morok_css::{
     CompiledTokens, SourceFile, compile_alternate_tokens, compile_application_tokens, compile_stylesheets,
@@ -35,6 +36,11 @@ fn the_listed_stylesheets_compile_after_those_of_the_kit_to_the_tables_of_the_bu
         "`STYLESHEETS` lists every stylesheet of the catalog, in the order of their paths"
     );
     assert!(tokens.light == tokens::LIGHT && tokens.dark == tokens::DARK);
+}
+
+#[test]
+fn the_style_sheet_of_the_catalog_holds_every_class_of_the_kit_in_place() {
+    assert_eq!(STYLE_SHEET.first_class_out_of_place(&KIT_STYLE_SHEET), None);
 }
 
 #[test]

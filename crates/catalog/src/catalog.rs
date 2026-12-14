@@ -5,7 +5,7 @@ use std::time::Duration;
 use morok::core::Size;
 use morok::reactive::Signal;
 use morok::{
-    Appearance, Application, MainSender, Picture, RendererError, Runtime, Styles, Timer, VideoStream, Window,
+    Appearance, Application, ApplicationError, MainSender, Picture, Runtime, Styles, Timer, VideoStream, Window,
     WindowOptions,
 };
 
@@ -173,7 +173,7 @@ impl Catalog {
     /// # Panics
     ///
     /// When called from a thread other than the main one.
-    pub fn launch(first_page: Page) -> Result<Self, RendererError> {
+    pub fn launch(first_page: Page) -> Result<Self, ApplicationError> {
         let application = Application::new(styles())?;
         application.set_canvas_painter(DiskMap::painter());
         let (appearance, token_set, visibility_changes) = application.update(|runtime| {
