@@ -33,6 +33,8 @@ pub(crate) struct PaintPass<'a> {
     pub(crate) painter: BoxPainter<'a>,
     pub(crate) style_sheet: &'a StyleSheet,
     pub(crate) theme: &'a Theme,
+    /// The device pixels the surface shows a CSS pixel with.
+    pub(crate) scale: f32,
     pub(crate) steps: &'a [PaintStep],
     pub(crate) previous: &'a DisplayList,
     pub(crate) display_list: &'a mut DisplayList,
@@ -94,6 +96,7 @@ impl PaintPass<'_> {
                     ParagraphPainter {
                         elements: self.elements,
                         painter: self.painter,
+                        scale: self.scale,
                     }
                     .paint(id, self.display_list);
                     self.elements[id].painted.line_items = self.items_since(start);

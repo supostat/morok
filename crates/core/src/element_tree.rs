@@ -846,10 +846,13 @@ impl ElementTree {
     /// animation or a spring goes on, the tree asks for the next frame. Returns the number of
     /// elements whose style was resolved.
     ///
+    /// [`lay_out`](Self::lay_out) begins with it; run alone, it gives a host the computed style
+    /// of a tree it does not lay out.
+    ///
     /// # Panics
     ///
     /// When `now` is earlier than the time of the frame before it.
-    pub(crate) fn resolve_styles(&mut self, now: Duration) -> usize {
+    pub fn resolve_styles(&mut self, now: Duration) -> usize {
         assert!(now >= self.timeline.now, "the time of a frame never goes back");
         self.timeline.now = now;
         self.frame_requests.frame_began();
@@ -1114,6 +1117,7 @@ impl ElementTree {
             },
             style_sheet: &self.style_sheet,
             theme: &self.theme,
+            scale: self.scale,
             steps: &self.paint_steps,
             previous: &self.previous_display_list,
             display_list: &mut self.display_list,

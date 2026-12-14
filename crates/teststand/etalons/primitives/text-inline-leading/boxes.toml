@@ -1,0 +1,69 @@
+[[light]]
+node = "#0 root"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 228.0
+
+[[light]]
+node = "#1 .stage"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 197.1875
+
+[[light]]
+node = "#2 .lines"
+x = 16.0
+y = 16.0
+width = 232.0
+height = 165.1875
+
+[[light]]
+node = "#3 .column.leading-tight"
+x = 16.0
+y = 16.0
+width = 200.0
+height = 74.0
+
+[[light]]
+node = "#9 .column"
+x = 16.0
+y = 98.0
+width = 200.0
+height = 83.1875
+
+[[dark]]
+node = "#0 root"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 228.0
+
+[[dark]]
+node = "#1 .stage"
+x = 0.0
+y = 0.0
+width = 264.0
+height = 197.1875
+
+[[dark]]
+node = "#2 .lines"
+x = 16.0
+y = 16.0
+width = 232.0
+height = 165.1875
+
+[[dark]]
+node = "#3 .column.leading-tight"
+x = 16.0
+y = 16.0
+width = 200.0
+height = 74.0
+
+[[dark]]
+node = "#9 .column"
+x = 16.0
+y = 98.0
+width = 200.0
+height = 83.1875

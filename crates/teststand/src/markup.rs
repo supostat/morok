@@ -23,14 +23,16 @@ pub(crate) const CARET_ATTRIBUTE: &str = "data-caret";
 pub(crate) const SELECTION_START_ATTRIBUTE: &str = "data-selection-start";
 pub(crate) const SELECTION_END_ATTRIBUTE: &str = "data-selection-end";
 
-/// The markup Chrome lays the tree of the scene out from: one `div` per element, in document
-/// order, with the classes of the element, the marker classes of its states, the
-/// declarations set on it directly and the displacement a component gave it. A text holds
-/// its characters; an icon is its SVG inline, so that `currentColor` is the color of the
-/// element; an image, and a video by its one frame, is an `img` with its file as a data URL; a
-/// canvas is an SVG of the shapes the case fills it with, in the colors of `tokens`. An edited text holds its
-/// characters, or while it is empty its placeholder; a focused one tells the page where its
-/// caret or its selection is.
+/// The markup Chrome lays the tree of the scene out from: one `div` per element, or a `span`
+/// for one that lies on the lines of its block, in document order, with the classes of the
+/// element, the marker classes of its states, the declarations set on it directly and the
+/// displacement a component gave it. A text holds its characters; an icon is its SVG inline,
+/// so that `currentColor` is the color of the element; an image, and a video by its one frame,
+/// is an `img` with its file as a data URL; a canvas is an SVG of the shapes the case fills it
+/// with, in the colors of `tokens`. An edited text holds its characters, or while it is empty
+/// its placeholder; a focused one tells the page where its caret or its selection is.
+///
+/// The styles of the scene are resolved first: they tell which elements are inline-level.
 ///
 /// # Panics
 ///
@@ -97,8 +99,12 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
         }
         Role::Element | Role::Text | Role::TextInput | Role::TextArea | Role::Scroll => {}
     }
-    markup.push_str("<div");
-    markup.push_str(&attributes);
+    let tag = if scene.is_inline_level(element) {
+        INLINE_TAG
+    } else {
+        BOX_TAG
+    };
+    let _ = write!(markup, "<{tag}{attributes}");
     match role {
         Role::Text => {
             markup.push(' ');
@@ -116,7 +122,7 @@ fn write_element(scene: &Scene, tokens: &CompiledTokens, element: ElementId, mar
     for child in tree.children(element) {
         write_element(scene, tokens, *child, markup);
     }
-    markup.push_str("</div>");
+    let _ = write!(markup, "</{tag}>");
 }
 
 /// An `img` of the picture; a picture no decoder reads is the box alone, as the kit shows an
@@ -247,6 +253,8 @@ pub(crate) fn edited_text_support(scene: &Scene) -> Option<String> {
 pub(crate) const MOTION_VARIABLE: &str = "morokMotion";
 
 const SVG_TAG: &str = "<svg";
+const BOX_TAG: &str = "div";
+const INLINE_TAG: &str = "span";
 const BASE64_ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// The standard base64 of the bytes, padded.
@@ -283,7 +291,7 @@ fn write_escaped(text: &str, markup: &mut String) {
 #[cfg(test)]
 mod tests {
     use morok_components::KIT_TOKENS;
-    use morok_core::Size;
+    use morok_core::{Rect, Size};
     use morok_css::{SourceFile, compile_tokens};
     use morok_style::{ColorScheme, States};
 
@@ -300,33 +308,48 @@ mod tests {
         scene.add(scene.root(), &["button"]);
     }
 
-    #[test]
-    fn every_element_is_a_div_with_its_classes_the_markers_of_its_states_and_its_text() {
+    fn link_in_a_paragraph(scene: &mut Scene) {
+        let paragraph = scene.add(scene.root(), &["paragraph"]);
+        scene.add_text(paragraph, &["inline"], "Read ");
+        let link = scene.add(paragraph, &["link"]);
+        scene.add_text(link, &["inline"], "the docs");
+    }
+
+    /// The markup of the one case `build` makes under `stylesheet`, and its scene with its
+    /// styles resolved.
+    fn markup_of(stylesheet: &'static str, build: fn(&mut Scene)) -> (String, Scene) {
         let tokens = SourceFile::new(KIT_TOKENS.path, KIT_TOKENS.text);
         let suite = Suite {
             name: "markup",
             tokens: tokens.clone(),
             component_stylesheets: Vec::new(),
-            stylesheets: vec![SourceFile::new(
-                "markup.css",
-                ".button { height: 28px; } .button.primary:hover { height: 30px; } .label { height: 12px; }",
-            )],
+            stylesheets: vec![SourceFile::new("markup.css", stylesheet)],
             cases: vec![Case {
-                name: "button",
+                name: "case",
                 viewport: Size {
                     width: 100.0,
                     height: 40.0,
                 },
-                build: label_in_a_button,
+                build,
                 moment: Moment::AtRest,
             }],
         };
         let compiled = CompiledSuite::compile(&suite).expect("the stylesheet compiles");
-        let scene = compiled.scene(&suite.cases[0], ColorScheme::Light);
+        let mut scene = compiled.scene(&suite.cases[0], ColorScheme::Light);
+        scene.resolve_styles();
         let compiled_tokens = compile_tokens(&tokens).expect("the tokens of the kit compile");
+        (super::of(&scene, &compiled_tokens), scene)
+    }
+
+    #[test]
+    fn every_element_is_a_div_with_its_classes_the_markers_of_its_states_and_its_text() {
+        let (markup, scene) = markup_of(
+            ".button { height: 28px; } .button.primary:hover { height: 30px; } .label { height: 12px; }",
+            label_in_a_button,
+        );
 
         assert_eq!(
-            super::of(&scene, &compiled_tokens),
+            markup,
             "<div>\
              <div class=\"button primary state--hover state--focus-visible\">\
              <div class=\"label\" data-text>Save &amp; &lt;close&gt;</div>\
@@ -338,5 +361,26 @@ mod tests {
             scene.node_names(),
             ["#0 root", "#1 .button.primary", "#2 .label", "#3 .button"]
         );
+    }
+
+    #[test]
+    fn an_element_on_the_lines_of_its_block_is_a_span_with_no_box_of_its_own() {
+        let (markup, scene) = markup_of(
+            ".paragraph { width: 80px; } .inline { display: inline; } .link { display: inline; }",
+            link_in_a_paragraph,
+        );
+
+        assert_eq!(
+            markup,
+            "<div>\
+             <div class=\"paragraph\">\
+             <span class=\"inline\" data-text>Read </span>\
+             <span class=\"link\"><span class=\"inline\" data-text>the docs</span></span>\
+             </div>\
+             </div>"
+        );
+        let boxes = scene.element_boxes([Rect::new(0.0, 0.0, 100.0, 40.0), Rect::new(0.0, 0.0, 80.0, 20.0)]);
+        let nodes: Vec<&str> = boxes.iter().map(|element_box| element_box.node.as_str()).collect();
+        assert_eq!(nodes, ["#0 root", "#1 .paragraph"]);
     }
 }

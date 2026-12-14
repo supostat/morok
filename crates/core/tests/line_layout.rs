@@ -366,6 +366,8 @@ fn a_box_that_starts_to_clip_cuts_the_text_it_holds() {
     assert_eq!(lines_of_text(&scene), [format!("abcdefg{ELLIPSIS}")]);
 }
 
+/// At 20 pixels on a surface of scale 1 an underline is a tenth of the font size thick, 2
+/// pixels, and half that, 1 pixel, below the baseline.
 #[test]
 fn an_underline_lies_under_the_glyphs_of_every_line() {
     let (scene, _, text) = text_in_block(
@@ -382,8 +384,8 @@ fn an_underline_lies_under_the_glyphs_of_every_line() {
     assert_eq!(
         decorations(&scene),
         [
-            (Rect::new(text_box.x, text_box.y + 19.0 + 2.5, 87.5, 1.25), RED),
-            (Rect::new(text_box.x, text_box.y + 44.0 + 2.5, 37.5, 1.25), RED),
+            (Rect::new(text_box.x, text_box.y + 19.0 + 1.0, 87.5, 2.0), RED),
+            (Rect::new(text_box.x, text_box.y + 44.0 + 1.0, 37.5, 2.0), RED),
         ]
     );
 }

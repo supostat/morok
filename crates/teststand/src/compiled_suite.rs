@@ -83,6 +83,7 @@ impl<'a> CompiledSuite<'a> {
     /// motion of the case for the page to play when it has one.
     fn markup(&self, case: &Case) -> String {
         let mut scene = self.scene(case, ColorScheme::Light);
+        scene.resolve_styles();
         let mut markup = markup::of(&scene, &self.tokens);
         if let Some(support) = markup::edited_text_support(&scene) {
             markup.push_str(&support);

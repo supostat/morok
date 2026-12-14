@@ -47,13 +47,15 @@ const FONTS_ARE_LOADED: &str = "Promise.all([document.fonts.ready, \
     ...Array.from(document.images, image => image.complete ? Promise.resolve() : \
     new Promise(resolve => { image.onload = resolve; image.onerror = resolve; }))]).then(() => true)";
 /// Plays the motion of a case when its page has one: once the page is styled as it loaded, the
-/// elements take the classes of the change, which starts their transitions, and every animation
-/// is paused at the time the case is drawn at. A frame is let through before the page is read.
+/// elements of the tree, from its root, take the classes of the change, which starts their
+/// transitions, and every animation is paused at the time the case is drawn at. A frame is let
+/// through before the page is read.
 const PLAY_MOTION: &str = "(async () => {\
     const motion = window.MOTION_VARIABLE;\
     if (!motion) { return true; }\
     document.body.getBoundingClientRect();\
-    const elements = Array.from(document.body.querySelectorAll('div, svg, img'));\
+    const root = document.body.firstElementChild;\
+    const elements = [root, ...root.querySelectorAll('div, span, svg, img')];\
     elements.forEach((element, index) => element.setAttribute('class', motion.classes[index]));\
     for (const animation of document.getAnimations()) {\
     animation.pause();\
@@ -62,8 +64,9 @@ const PLAY_MOTION: &str = "(async () => {\
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));\
     return true;\
     })()";
-/// The elements of the tree: the `div` of an element, the `svg` of an icon and the `img` of an
-/// image, in document order; what an SVG holds inside is no element of the tree.
+/// The boxed elements of the tree: the `div` of an element, the `svg` of an icon and the `img`
+/// of an image, in document order; the `span` of an inline element has no box of its own, and
+/// what an SVG holds inside is no element of the tree.
 const ELEMENT_BOXES: &str = "Array.from(document.body.querySelectorAll('div, svg, img'), element => {\
     const box = element.getBoundingClientRect();\
     return [box.x, box.y, box.width, box.height];\
@@ -117,7 +120,8 @@ impl ChromeSide {
     /// its own, loaded under that scheme: switching a page to another scheme would start the
     /// transitions of the colors that change with it.
     pub fn render_case(&mut self, suite: &CompiledSuite<'_>, case: &Case) -> Result<CaseRendering, StandError> {
-        let scene = suite.scene(case, ColorScheme::Light);
+        let mut scene = suite.scene(case, ColorScheme::Light);
+        scene.resolve_styles();
         let document = suite.page(case);
         Ok(CaseRendering {
             light: self.render(&scene, &document, case.viewport, ColorScheme::Light)?,
@@ -241,10 +245,10 @@ async fn read_page(page: &Page, scene: &Scene, viewport: Size) -> Result<Renderi
         .map_err(chrome_error)?
         .into_value()
         .map_err(chrome_error)?;
-    let element_count = scene.elements().len();
-    if rectangles.len() != element_count {
+    let box_count = scene.boxed_elements().len();
+    if rectangles.len() != box_count {
         return Err(chrome_error(format!(
-            "the page holds {} elements and the tree {element_count}",
+            "the page holds {} boxes and the tree {box_count}",
             rectangles.len()
         )));
     }

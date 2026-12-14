@@ -113,7 +113,12 @@ impl MorokSide {
         let tree = scene.tree();
         let rendering = Rendering {
             image: target.render(tree.display_list(), tree.theme()),
-            boxes: scene.element_boxes(scene.elements().into_iter().map(|element| tree.surface_box(element))),
+            boxes: scene.element_boxes(
+                scene
+                    .boxed_elements()
+                    .into_iter()
+                    .map(|element| tree.surface_box(element)),
+            ),
         };
         let read_from_target = read(&target);
         for video in streams_of_the_case {

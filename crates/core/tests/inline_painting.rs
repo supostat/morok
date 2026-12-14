@@ -7,10 +7,10 @@ use morok_style::Color;
 use support::{InputLog, Scene};
 
 /// At the initial font size of 16 pixels a character of the test font is 10 pixels wide, with
-/// 15 pixels above the baseline and 5 below it. Its underline begins 2 pixels below the
-/// baseline, its line through 6 pixels above it, and both are 1 pixel thick.
+/// 15 pixels above the baseline and 5 below it. It says its underline begins 2 pixels below the
+/// baseline and its line through 6 pixels above it, both 1 pixel thick.
 const TOKENS: &str = "--color-ink: #000000; --color-paper: #FFFFFF; --color-red: #FF0000; \
-    --color-blue: #0000FF; --color-mark: #FFFF00; --radius-small: 4px;";
+    --color-blue: #0000FF; --color-mark: #FFFF00; --radius-small: 4px; --text-large: 28px;";
 
 const RULES: &str = ".paragraph { width: 300px; color: var(--color-ink); }\n\
     .narrow { width: 100px; }\n\
@@ -21,6 +21,7 @@ const RULES: &str = ".paragraph { width: 300px; color: var(--color-ink); }\n\
     .red { display: inline; color: var(--color-red); }\n\
     .blue { display: inline; color: var(--color-blue); }\n\
     .under { display: inline; text-decoration: underline; }\n\
+    .large-under { display: inline; font-size: var(--text-large); text-decoration: underline; }\n\
     .struck { display: inline; text-decoration: line-through; }\n\
     .link { display: inline; color: var(--color-blue); }\n\
     .link:hover { color: var(--color-red); }\n\
@@ -223,7 +224,23 @@ fn every_run_paints_in_the_color_of_its_text() {
     assert_eq!(glyph_run_colors(&scene), [INK, RED, BLUE]);
 }
 
-/// "plain " takes 60 pixels and "under " 60 more; the baseline lies 15 pixels down.
+/// The rectangles of the text decorations of the display list, in paint order.
+fn decoration_rects(scene: &Scene) -> Vec<Rect> {
+    scene
+        .tree
+        .display_list()
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            DisplayItem::TextDecoration { rect, .. } => Some(*rect),
+            _ => None,
+        })
+        .collect()
+}
+
+/// "plain " takes 60 pixels and "under " 60 more; the baseline lies 15 pixels down. At 16
+/// pixels on a surface of one device pixel to a CSS pixel the underline is 1 pixel thick and 1
+/// below the baseline; the line through is where the font says.
 #[test]
 fn a_run_has_its_underline_below_its_glyphs_and_its_line_through_above_them() {
     let mut scene = scene();
@@ -239,20 +256,27 @@ fn a_run_has_its_underline_below_its_glyphs_and_its_line_through_above_them() {
         item_kinds(&scene),
         ["glyphs", "decoration", "glyphs", "glyphs", "glyphs", "decoration"]
     );
-    let decorations: Vec<Rect> = scene
-        .tree
-        .display_list()
-        .items()
-        .iter()
-        .filter_map(|item| match item {
-            DisplayItem::TextDecoration { rect, .. } => Some(*rect),
-            _ => None,
-        })
-        .collect();
     assert_eq!(
-        decorations,
-        [Rect::new(60.0, 17.0, 50.0, 1.0), Rect::new(120.0, 9.0, 60.0, 1.0)]
+        decoration_rects(&scene),
+        [Rect::new(60.0, 16.0, 50.0, 1.0), Rect::new(120.0, 9.0, 60.0, 1.0)]
     );
+}
+
+/// At 28 pixels on a surface of two device pixels to a CSS pixel the font is 56 device pixels
+/// high: a tenth of that, 5.6, cut to 5 device pixels, is the thickness of the underline, and
+/// half of it, 2.8, rounded up to 3, its distance below the baseline. A character is 17.5 pixels
+/// wide.
+#[test]
+fn an_underline_is_a_tenth_of_the_font_size_thick_and_half_as_far_below_the_baseline() {
+    let mut scene = scene();
+    scene.scale = 2.0;
+    let paragraph = scene.add(scene.root(), Role::Element, &["paragraph"]);
+    add_inline_text(&mut scene, paragraph, "large-under", "large");
+
+    scene.frame();
+
+    let baseline = scene.tree.line_boxes(paragraph)[0].baseline;
+    assert_eq!(decoration_rects(&scene), [Rect::new(0.0, baseline + 1.5, 87.5, 2.5)]);
 }
 
 #[test]

@@ -11,6 +11,7 @@ use crate::paint::box_painter::BoxPainter;
 use crate::paint::display_item::DisplayItem;
 use crate::paint::display_list::DisplayList;
 use crate::paint::item_range::ItemRange;
+use crate::paint::underline::Underline;
 use crate::text::inline_fragment::InlineFragment;
 use crate::text::shaped_run::ShapedRun;
 use crate::text::text_layout::TextLayout;
@@ -23,6 +24,8 @@ use crate::text::text_layout::TextLayout;
 pub(crate) struct ParagraphPainter<'a> {
     pub(crate) elements: &'a ElementArena,
     pub(crate) painter: BoxPainter<'a>,
+    /// The device pixels the surface shows a CSS pixel with.
+    pub(crate) scale: f32,
 }
 
 impl ParagraphPainter<'_> {
@@ -107,19 +110,17 @@ impl ParagraphPainter<'_> {
         let decoration = text.style.text.text_decoration;
         let metrics = source.font_metrics;
         let extent = ink_extent(text_layout, runs, line_width);
-        let decoration_line = |top: f32| {
+        let decoration_line = |top: f32, thickness: f32| {
             extent.map(|(left, right)| DisplayItem::TextDecoration {
-                rect: Rect::new(
-                    origin.x + left,
-                    origin.y + top,
-                    right - left,
-                    metrics.decoration_thickness,
-                ),
+                rect: Rect::new(origin.x + left, origin.y + top, right - left, thickness),
                 color,
             })
         };
         if decoration == TextDecoration::Underline {
-            display_list.items.extend(decoration_line(metrics.underline_top));
+            let underline = Underline::of(text.style.text.font_size, self.scale);
+            display_list
+                .items
+                .extend(decoration_line(underline.top, underline.thickness));
         }
         for run in runs {
             let start = display_list.glyphs.len();
@@ -135,7 +136,9 @@ impl ParagraphPainter<'_> {
             });
         }
         if decoration == TextDecoration::LineThrough {
-            display_list.items.extend(decoration_line(metrics.line_through_top));
+            display_list
+                .items
+                .extend(decoration_line(metrics.line_through_top, metrics.decoration_thickness));
         }
     }
 }

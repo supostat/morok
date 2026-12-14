@@ -8,7 +8,7 @@ use morok_core::{
 };
 use morok_platform::CanvasPainter;
 use morok_reactive::Runtime;
-use morok_style::{States, StyleSheet, Theme};
+use morok_style::{Display, States, StyleSheet, Theme};
 
 use crate::canvas_painters::CanvasPainters;
 use crate::canvas_shape::CanvasShape;
@@ -311,6 +311,12 @@ impl Scene {
         }
     }
 
+    /// Resolves the style of every element as the first frame of the surface does, and nothing
+    /// after it: the page Chrome lays out is written from what the cascade gives the tree.
+    pub(crate) fn resolve_styles(&mut self) {
+        self.tree_mut().resolve_styles(Duration::ZERO);
+    }
+
     /// Runs the frame of the surface at `now`, counted from the first frame, on a viewport of
     /// `viewport` at the scale of the stand, its pictures sized by what `images` tells of them
     /// and its videos given the frames `videos` shows.
@@ -384,11 +390,27 @@ impl Scene {
             .collect()
     }
 
-    /// The boxes of the elements in document order, as the last frame laid them out; `boxes`
-    /// are their rectangles in the same order.
+    /// Whether the element lies on the lines of its block, as the last style stage resolved it.
+    pub(crate) fn is_inline_level(&self, element: ElementId) -> bool {
+        self.tree().style(element).layout.display == Display::Inline
+    }
+
+    /// The elements that have a box of their own, in document order: every element but those
+    /// that lie on the lines of a block, whose pieces the pixels of their block show.
+    pub(crate) fn boxed_elements(&self) -> Vec<ElementId> {
+        let mut elements = self.elements();
+        elements.retain(|element| !self.is_inline_level(*element));
+        elements
+    }
+
+    /// The boxes of the boxed elements in document order, as the last frame laid them out;
+    /// `boxes` are their rectangles in the same order.
     pub(crate) fn element_boxes(&self, boxes: impl IntoIterator<Item = Rect>) -> Vec<ElementBox> {
-        self.node_names()
+        self.elements()
             .into_iter()
+            .zip(self.node_names())
+            .filter(|(element, _)| !self.is_inline_level(*element))
+            .map(|(_, node)| node)
             .zip(boxes)
             .map(|(node, rect)| ElementBox::new(node, rect))
             .collect()

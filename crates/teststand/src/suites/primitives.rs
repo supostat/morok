@@ -19,11 +19,18 @@ const PARAGRAPH: &str = "Morok draws every glyph itself, so each line has to bre
 /// An address with places to break and stretches without one.
 const ADDRESS: &str = "arhiv-dvorovogo-orkestra-i-semejnyh-zapisej.domashnij-larets.example.org:8443";
 
+/// The monospace families of the kit: SF Mono by its name, then as the font of `ui-monospace`.
+const KIT_MONOSPACE_FAMILIES: &str = "--font-mono: \"SF Mono\", ui-monospace, \"JetBrains Mono\", monospace;";
+/// Chrome knows no `ui-monospace`, and the system has no family named SF Mono: Chrome would set
+/// monospace text in Menlo, the font of its `monospace`, and the kit in SF Mono. The suite sets
+/// it in Menlo, which both find.
+const SUITE_MONOSPACE_FAMILIES: &str = "--font-mono: Menlo, monospace;";
+
 /// The primitives every component is made of: boxes, flex and grid layouts, and text.
 pub(crate) fn suite() -> Suite {
     Suite {
         name: NAME,
-        tokens: kit_tokens(),
+        tokens: tokens(),
         component_stylesheets: Vec::new(),
         stylesheets: vec![SourceFile::new(STYLESHEET_PATH, STYLESHEET)],
         cases: vec![
@@ -41,8 +48,30 @@ pub(crate) fn suite() -> Suite {
             case("text-anywhere", 264.0, 344.0, text_anywhere),
             case("text-ellipsis", 264.0, 172.0, text_ellipsis),
             case("text-numbers", 184.0, 204.0, text_numbers),
+            case("text-inline", 264.0, 288.0, text_inline),
+            case("text-inline-leading", 264.0, 228.0, text_inline_leading),
+            case("text-inline-blocks", 264.0, 236.0, text_inline_blocks),
         ],
     }
+}
+
+/// The tokens of the kit, with monospace text set in a font Chrome and the kit both find.
+///
+/// # Panics
+///
+/// When the light and the dark tokens of the kit do not name the monospace families the suite
+/// replaces.
+fn tokens() -> SourceFile {
+    let kit = kit_tokens();
+    assert_eq!(
+        kit.text().matches(KIT_MONOSPACE_FAMILIES).count(),
+        2,
+        "the light and the dark tokens of the kit name its monospace families"
+    );
+    SourceFile::new(
+        kit.path(),
+        kit.text().replace(KIT_MONOSPACE_FAMILIES, SUITE_MONOSPACE_FAMILIES),
+    )
 }
 
 /// A case on a surface that holds its stage and a strip of bare surface under it.
@@ -249,4 +278,74 @@ fn text_numbers(scene: &mut Scene) {
         scene.add_text(column, &[], "9,876,543.20");
         scene.add_text(column, &[], "40,404.00");
     }
+}
+
+fn text_inline(scene: &mut Scene) {
+    let stage = stage(scene);
+    let lines = scene.add(stage, &["lines"]);
+    for column in [&["column"][..], &["column", "middle"][..]] {
+        let paragraph = scene.add(lines, column);
+        formatted_paragraph(scene, paragraph);
+    }
+}
+
+/// Bold, italic, inline code and a link among plain words, the code and the link broken
+/// across lines.
+fn formatted_paragraph(scene: &mut Scene, paragraph: ElementId) {
+    scene.add_text(paragraph, &["inline"], "Set ");
+    let strong = scene.add(paragraph, &["inline", "weight-semibold"]);
+    scene.add_text(strong, &["inline"], "bold");
+    scene.add_text(paragraph, &["inline"], ", ");
+    let emphasis = scene.add(paragraph, &["inline", "italic"]);
+    scene.add_text(emphasis, &["inline"], "italic");
+    scene.add_text(paragraph, &["inline"], " and ");
+    let code = scene.add(paragraph, &["code"]);
+    scene.add_text(code, &["inline"], "inline code that wraps");
+    scene.add_text(paragraph, &["inline"], " on the lines of one paragraph, with ");
+    let link = scene.add(paragraph, &["link"]);
+    scene.add_text(link, &["inline"], "a link that runs on to the next line");
+    scene.add_text(paragraph, &["inline"], " at its end.");
+}
+
+fn text_inline_leading(scene: &mut Scene) {
+    let stage = stage(scene);
+    let lines = scene.add(stage, &["lines"]);
+    for column in [&["column", "leading-tight"][..], &["column"][..]] {
+        let paragraph = scene.add(lines, column);
+        scene.add_text(paragraph, &["inline"], "Plain words, then ");
+        scene.add_text(paragraph, &["inline", "mono"], "monospace words");
+        scene.add_text(paragraph, &["inline"], " and a ");
+        scene.add_text(paragraph, &["inline", "size-xl"], "larger");
+        scene.add_text(paragraph, &["inline"], " run that raise the lines they lie on.");
+    }
+}
+
+fn text_inline_blocks(scene: &mut Scene) {
+    let stage = stage(scene);
+    let lines = scene.add(stage, &["lines"]);
+    let column = scene.add(lines, &["column"]);
+
+    let heading = scene.add(column, &["heading"]);
+    scene.add_text(heading, &["inline"], "A heading with ");
+    let code = scene.add(heading, &["code"]);
+    scene.add_text(code, &["inline"], "code");
+
+    let quote = scene.add(column, &["quote"]);
+    scene.add_text(quote, &["inline"], "A quote with ");
+    let emphasis = scene.add(quote, &["inline", "italic"]);
+    scene.add_text(emphasis, &["inline"], "a word in italic");
+    scene.add_text(quote, &["inline"], " inside it.");
+
+    let item = scene.add(column, &["item"]);
+    scene.add_text(item, &["inline"], "An item with ");
+    let strong = scene.add(item, &["inline", "weight-semibold"]);
+    scene.add_text(strong, &["inline"], "inline text");
+    scene.add_text(item, &["inline"], " and then a list:");
+    let nested = scene.add(item, &["list"]);
+    let first = scene.add(nested, &["item"]);
+    scene.add_text(first, &["inline"], "a nested item with ");
+    let link = scene.add(first, &["link"]);
+    scene.add_text(link, &["inline"], "a link");
+    let second = scene.add(nested, &["item"]);
+    scene.add_text(second, &["inline"], "and one more");
 }
