@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use morok::components::view::Mount;
 use morok::reactive::Signal;
 use morok::{MainSender, Runtime, Timer};
 
@@ -51,4 +52,11 @@ impl PageWork {
         self.catalog
             .every(interval, move || updating.update(|runtime| work(runtime)))
     }
+}
+
+/// Keeps `value` for as long as the page shows: the scope of the page owns the signal that
+/// holds it, and drops it when the page goes. The timers of a page and the stops of its threads
+/// are kept so.
+pub(crate) fn keep_while_shown<Value: 'static>(mount: &mut Mount<'_>, value: Value) {
+    mount.runtime().signal(value);
 }

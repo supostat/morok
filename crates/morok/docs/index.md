@@ -67,7 +67,7 @@ the `CLASSES` and the `STYLE_SHEET` of the kit. `Styles::of_kit` is built of the
 | `RowList` | Rows the application composes and the user opens, as many as there may be. | `crates/catalog/src/pages/rows_page.rs` | `crates/components/src/row_list.rs` |
 | `RowMenu` | One menu for the rows of a `RowList`, each row with commands of its own. | — | `crates/components/src/row_menu.rs` |
 | `RowSelection` | Whether a list or a table selects one row or several. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/row_selection.rs` |
-| `RowStack` | Rows of any height, as many as there may be, that hold the row in view in place. | — | `crates/components/src/row_stack.rs` |
+| `RowStack` | Rows of any height, as many as there may be, that hold the row in view in place. | `crates/catalog/src/pages/feed_page.rs` | `crates/components/src/row_stack.rs` |
 | `Tree` | Items in levels that open and close. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |
 | `TreeItem` | An item of a tree: a key, a label and the items under it. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tree.rs` |
 | `Tabs` | Tabs side by side of which one is selected. | `crates/catalog/src/pages/collections_page.rs` | `crates/components/src/tabs.rs` |

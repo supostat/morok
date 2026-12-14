@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
@@ -11,8 +10,9 @@ use morok::reactive::{Memo, Signal};
 
 use crate::gallery::Gallery;
 use crate::page_layout::{filled_page, filled_section, readout, row};
-use crate::page_work::PageWork;
+use crate::page_work::{PageWork, keep_while_shown};
 use crate::styles::CLASSES;
+use crate::thread_stop::ThreadStop;
 
 /// The tracks the thread of the page reads: as many as a large music library holds.
 pub const TRACKS: usize = 10_000;
@@ -41,19 +41,6 @@ impl Track {
                 FORMATS[index % FORMATS.len()]
             ),
         }
-    }
-}
-
-/// Tells the thread that reads the tracks, and the receiver of what it sends, that the page
-/// went: the page keeps the value, and the value raises the flag when the page drops it.
-#[derive(Default)]
-struct ReadingStop {
-    stopped: Arc<AtomicBool>,
-}
-
-impl Drop for ReadingStop {
-    fn drop(&mut self) {
-        self.stopped.store(true, Ordering::Relaxed);
     }
 }
 
@@ -113,8 +100,8 @@ fn track_row(mount: &mut Mount<'_>, icon: IconId, tracks: Signal<Vec<Track>>, in
 
 /// Reads the tracks on a thread of their own into `tracks`, a batch at a time.
 fn start_reading(mount: &mut Mount<'_>, work: &PageWork, tracks: Signal<Vec<Track>>) {
-    let stop = ReadingStop::default();
-    let page_went = Arc::clone(&stop.stopped);
+    let stop = ThreadStop::default();
+    let page_went = stop.flag();
     let sender = work
         .sender(move |runtime, batch: Vec<Track>| {
             if !page_went.load(Ordering::Relaxed) {
@@ -122,7 +109,7 @@ fn start_reading(mount: &mut Mount<'_>, work: &PageWork, tracks: Signal<Vec<Trac
             }
         })
         .expect("a page reads its tracks only in a window of a catalog that lives");
-    let stopped = Arc::clone(&stop.stopped);
+    let stopped = stop.flag();
     thread::Builder::new()
         .name(String::from("catalog tracks"))
         .spawn(move || read_tracks(&sender, &stopped))
@@ -148,10 +135,4 @@ fn start_clock(mount: &mut Mount<'_>, work: &PageWork, open_seconds: Signal<u64>
         })
         .expect("a page runs its clock only in a window of a catalog that lives");
     keep_while_shown(mount, clock);
-}
-
-/// Keeps `value` for as long as the page shows: the scope of the page owns the signal that
-/// holds it, and drops it when the page goes.
-fn keep_while_shown<Value: 'static>(mount: &mut Mount<'_>, value: Value) {
-    mount.runtime().signal(value);
 }

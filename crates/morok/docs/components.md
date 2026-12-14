@@ -318,6 +318,11 @@ fn chat(mount: &mut Mount<'_>, messages: Signal<Vec<Message>>, shown: Signal<Opt
   they are built. An assistive technology sees the rows that have elements only.
 - A scroll that brings no row near the view and takes none away writes nothing to the tree.
 
+The page Feed of the catalog, `crates/catalog/src/pages/feed_page.rs`, holds five hundred threads
+beside a feed of two thousand messages, from a line to three hundred lines each; a thread of the
+page streams an answer into the last of them word by word. `crates/catalog/styles/feed.css` gives
+the rows their room between them as padding.
+
 ## The scaffolding of a window
 
 `scaffolding_page.rs`; the window of the catalog itself, `crates/catalog/src/catalog_window.rs`,

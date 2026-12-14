@@ -1,0 +1,70 @@
+/* The feed: the threads of a chat beside the messages of the open one, each pane a bar with its
+   button over a list whose rows take the height of their text. A row carries no vertical margin,
+   since the list counts a row by its border box: the room between rows is its padding. */
+
+.chat {
+  height: 100%;
+  background-color: var(--color-surface);
+}
+
+.chat-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.chat-pane > .scroll-view {
+  flex-grow: 1;
+  min-height: 0;
+}
+
+.chat-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 44px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.thread-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-hairline) solid var(--color-line);
+}
+
+.thread-title {
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: var(--text-weight-medium);
+}
+
+.thread-preview {
+  color: var(--color-text-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.message-author {
+  color: var(--color-text-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  font-weight: var(--text-weight-semibold);
+}
+
+.message-text {
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--text-leading);
+}

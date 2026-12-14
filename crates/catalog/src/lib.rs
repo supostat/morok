@@ -1,9 +1,10 @@
 //! The catalog of the morok UI kit: an application that shows every family of the components
 //! of the kit on a page of its own, in both color schemes and under two sets of token values,
-//! and three screens of real applications built from them — a two-pane file manager, a disk
-//! map that draws a sunburst on a canvas, and the devices of an account with a menu of commands
-//! for each. It is built on the published crates of the kit alone,
-//! with stylesheets and tokens of its own compiled by its build script.
+//! and four screens of real applications built from them — a two-pane file manager, a disk
+//! map that draws a sunburst on a canvas, the devices of an account with a menu of commands for
+//! each, and the feed of a chat an answer streams into beside its threads. It is built on the
+//! published crates of the kit alone, with stylesheets and tokens of its own compiled by its
+//! build script.
 
 #![forbid(unsafe_code)]
 
@@ -35,6 +36,7 @@ mod stylesheets;
 mod sunburst;
 mod sunburst_sector;
 mod swatch;
+mod thread_stop;
 mod token_set;
 pub mod tokens;
 mod treemap;
@@ -55,6 +57,7 @@ pub use gradient_source::GradientSource;
 pub use page::Page;
 pub use page_work::PageWork;
 pub use pages::collections_page::LIST_ROWS;
+pub use pages::feed_page::{ASKED_MESSAGE, MESSAGES, THREADS};
 pub use pages::rows_page::TRACKS;
 pub use pages::table_page::TABLE_ROWS;
 pub use picked_folder::PickedFolder;
