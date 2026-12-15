@@ -66,6 +66,32 @@ const INTO_FOLDER_BAND: f32 = 2.0;
 const VIEW_MARGIN: f32 = 16.0;
 /// How far apart two edges of boxes the layout lines up may lie.
 const LAYOUT_TOLERANCE: f32 = 0.5;
+/// The places of the file manager, its left pane first: the path the header of each pane
+/// names and the names of the entries its table lists, from the top.
+const FILE_PLACES: [(&str, &[&str]); 2] = [
+    (
+        "~/Projects",
+        &[
+            "..",
+            "morok",
+            "domovoi",
+            "quartz-commander",
+            "mneme-plugin",
+            "facet",
+            "Cargo.toml",
+            "Cargo.lock",
+            "README.md",
+            "LICENSE-MIT",
+            "rustfmt.toml",
+            "rust-toolchain.toml",
+            "deny.toml",
+        ],
+    ),
+    (
+        "/Volumes/Archive",
+        &["..", "Backups", "Photos 2025", "models.tar.zst", "cover.png"],
+    ),
+];
 
 /// The catalog as the test drives it, with what the expectations read of it.
 struct Stage {
@@ -1064,6 +1090,51 @@ fn the_scaffolding_page_stacks_a_split_view_vertically(stage: &mut Stage) {
     );
 }
 
+/// What each pane of the file manager shows, in the order of the tree: the path its header
+/// names and the names its table lists, from the top.
+fn file_panes(tree: &ElementTree) -> Vec<(String, Vec<String>)> {
+    elements(tree)
+        .into_iter()
+        .filter(|element| tree.classes(*element).contains(&CLASSES.file_pane))
+        .map(|pane| {
+            let inside = descendants(tree, pane);
+            let path = inside
+                .iter()
+                .find(|element| tree.classes(**element).contains(&CLASSES.file_pane_path))
+                .map_or_else(String::new, |path| tree.text(*path).to_owned());
+            let mut rows: Vec<ElementId> = inside
+                .into_iter()
+                .filter(|element| tree.classes(*element).contains(&CLASSES.table_row))
+                .collect();
+            rows.sort_by(|upper, lower| tree.surface_box(*upper).y.total_cmp(&tree.surface_box(*lower).y));
+            let names = rows
+                .into_iter()
+                .filter_map(|row| tree.children(row).first().map(|name| tree.text(*name).to_owned()))
+                .collect();
+            (path, names)
+        })
+        .collect()
+}
+
+fn the_file_manager_shows_each_place_in_its_pane(stage: &mut Stage) {
+    stage.click_text(0, Page::FileManager.title());
+    let shown = stage.tree_of(0, |tree| file_panes(tree));
+    let expected: Vec<(String, Vec<String>)> = FILE_PLACES
+        .iter()
+        .map(|(path, names)| {
+            (
+                (*path).to_owned(),
+                names.iter().map(|name| (*name).to_owned()).collect(),
+            )
+        })
+        .collect();
+    stage.expectations.expect(
+        shown == expected,
+        "the file manager shows a pane for each place, the path of the place in its header and its entries in its table",
+        &format!("{shown:?}"),
+    );
+}
+
 fn main() -> ExitCode {
     let main_thread = MainThreadMarker::new().expect("a test that opens windows runs on the main thread");
     let catalog = Catalog::launch(Page::Buttons).expect("this Mac runs Metal 4");
@@ -1095,6 +1166,7 @@ fn main() -> ExitCode {
     a_picture_goes_by_the_pointer_to_the_drop_zone_of_the_other_window(&mut stage);
     the_frame_closes_the_second_window_and_the_menu_bar_follows_the_first(&mut stage);
     the_scaffolding_page_stacks_a_split_view_vertically(&mut stage);
+    the_file_manager_shows_each_place_in_its_pane(&mut stage);
 
     stage.expectations.report("wire main path")
 }
