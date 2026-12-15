@@ -174,67 +174,72 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let card = mount
+            mount
                 .element()
-                .class(CLASSES.button)
-                .drag_source(|_| {
-                    Some(DragStart {
-                        payload: card_payload(),
-                        reach: DragReach::System,
-                    })
-                })
-                .on_event(move |runtime, event| {
-                    if let ElementEvent::DragEnded(outcome) = event {
-                        runtime.set(card_drag_ended, Some(*outcome));
-                    }
-                    Propagation::Continue
-                })
-                .id();
-            let shelf = mount
-                .element()
-                .class(CLASSES.button)
-                .drop_target(&[PayloadType::Files])
-                .on_event(move |runtime, event| {
-                    if let ElementEvent::Drag(drag) = event {
-                        match drag.kind {
-                            DragEventKind::Entered => runtime.set(shelf_is_under_drag, true),
-                            DragEventKind::Moved => {}
-                            DragEventKind::Left => runtime.set(shelf_is_under_drag, false),
-                            DragEventKind::Dropped => {
-                                runtime.set(shelf_is_under_drag, false);
-                                runtime.set(taken_by_shelf, drag.payload.clone());
+                .children(|mount| {
+                    let card = mount
+                        .element()
+                        .class(CLASSES.button)
+                        .drag_source(|_| {
+                            Some(DragStart {
+                                payload: card_payload(),
+                                reach: DragReach::System,
+                            })
+                        })
+                        .on_event(move |runtime, event| {
+                            if let ElementEvent::DragEnded(outcome) = event {
+                                runtime.set(card_drag_ended, Some(*outcome));
                             }
-                        }
-                    }
-                    Propagation::Continue
+                            Propagation::Continue
+                        })
+                        .id();
+                    let shelf = mount
+                        .element()
+                        .class(CLASSES.button)
+                        .drop_target(&[PayloadType::Files])
+                        .on_event(move |runtime, event| {
+                            if let ElementEvent::Drag(drag) = event {
+                                match drag.kind {
+                                    DragEventKind::Entered => runtime.set(shelf_is_under_drag, true),
+                                    DragEventKind::Moved => {}
+                                    DragEventKind::Left => runtime.set(shelf_is_under_drag, false),
+                                    DragEventKind::Dropped => {
+                                        runtime.set(shelf_is_under_drag, false);
+                                        runtime.set(taken_by_shelf, drag.payload.clone());
+                                    }
+                                }
+                            }
+                            Propagation::Continue
+                        })
+                        .id();
+                    let row = mount
+                        .element()
+                        .class(CLASSES.button)
+                        .drag_source(|_| {
+                            Some(DragStart {
+                                payload: row_payload(),
+                                reach: DragReach::Surface,
+                            })
+                        })
+                        .on_event(move |runtime, event| {
+                            if let ElementEvent::DragEnded(outcome) = event {
+                                runtime.set(row_drag_ended, Some(*outcome));
+                            }
+                            Propagation::Continue
+                        })
+                        .id();
+                    built = Some(Built {
+                        card,
+                        row,
+                        shelf,
+                        shelf_is_under_drag,
+                        taken_by_shelf,
+                        card_drag_ended,
+                        row_drag_ended,
+                    });
+                    [card, shelf, row]
                 })
-                .id();
-            let row = mount
-                .element()
-                .class(CLASSES.button)
-                .drag_source(|_| {
-                    Some(DragStart {
-                        payload: row_payload(),
-                        reach: DragReach::Surface,
-                    })
-                })
-                .on_event(move |runtime, event| {
-                    if let ElementEvent::DragEnded(outcome) = event {
-                        runtime.set(row_drag_ended, Some(*outcome));
-                    }
-                    Propagation::Continue
-                })
-                .id();
-            built = Some(Built {
-                card,
-                row,
-                shelf,
-                shelf_is_under_drag,
-                taken_by_shelf,
-                card_drag_ended,
-                row_drag_ended,
-            });
-            mount.element().child(card).child(shelf).child(row).id()
+                .id()
         });
         let pasteboard = NSPasteboard::pasteboardWithUniqueName();
         pasteboard.clearContents();
@@ -356,27 +361,32 @@ impl Stage {
         };
         let mut element = None;
         let second = self.application.open_window(&options, |mount| {
-            let rack = mount
+            mount
                 .element()
-                .class(CLASSES.button)
-                .drop_target(&[PayloadType::Custom(String::from(ROW_TYPE))])
-                .on_event(move |runtime, event| {
-                    if let ElementEvent::Drag(drag) = event {
-                        match drag.kind {
-                            DragEventKind::Entered => runtime.set(is_under_drag, true),
-                            DragEventKind::Moved => {}
-                            DragEventKind::Left => runtime.set(is_under_drag, false),
-                            DragEventKind::Dropped => {
-                                runtime.set(is_under_drag, false);
-                                runtime.set(taken, drag.payload.clone());
+                .children(|mount| {
+                    let rack = mount
+                        .element()
+                        .class(CLASSES.button)
+                        .drop_target(&[PayloadType::Custom(String::from(ROW_TYPE))])
+                        .on_event(move |runtime, event| {
+                            if let ElementEvent::Drag(drag) = event {
+                                match drag.kind {
+                                    DragEventKind::Entered => runtime.set(is_under_drag, true),
+                                    DragEventKind::Moved => {}
+                                    DragEventKind::Left => runtime.set(is_under_drag, false),
+                                    DragEventKind::Dropped => {
+                                        runtime.set(is_under_drag, false);
+                                        runtime.set(taken, drag.payload.clone());
+                                    }
+                                }
                             }
-                        }
-                    }
-                    Propagation::Continue
+                            Propagation::Continue
+                        })
+                        .id();
+                    element = Some(rack);
+                    [rack]
                 })
-                .id();
-            element = Some(rack);
-            mount.element().child(rack).id()
+                .id()
         });
         let first = self.source.window();
         let second_native = NSApplication::sharedApplication(self.main_thread)

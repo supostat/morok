@@ -1,3 +1,4 @@
+use std::iter;
 use std::time::Duration;
 
 use morok_core::ElementId;
@@ -53,29 +54,6 @@ impl ToastStack {
 
 /// Builds a toast: its dot and its lines. It takes itself out of `toasts` after `lifetime`.
 fn mount_toast(mount: &mut Mount<'_>, toast: &Toast, toasts: Signal<Vec<Toast>>, lifetime: Duration) -> ElementId {
-    let mut dot = mount.element();
-    dot.class(CLASSES.toast_dot);
-    match toast.tone {
-        ToastTone::Success => {}
-        ToastTone::Warning => {
-            dot.class(CLASSES.warning);
-        }
-        ToastTone::Danger => {
-            dot.class(CLASSES.danger);
-        }
-    }
-    let dot = dot.id();
-    let title = mount.text(toast.title.clone()).id();
-    let detail = toast
-        .detail
-        .clone()
-        .map(|detail| mount.text(detail).class(CLASSES.toast_detail).id());
-    let mut lines = mount.element();
-    lines.child(title);
-    if let Some(detail) = detail {
-        lines.child(detail);
-    }
-    let lines = lines.id();
     let announced = match &toast.detail {
         Some(detail) => format!("{}. {detail}", toast.title),
         None => toast.title.clone(),
@@ -86,8 +64,32 @@ fn mount_toast(mount: &mut Mount<'_>, toast: &Toast, toasts: Signal<Vec<Toast>>,
         .class(CLASSES.toast)
         .accessible_role(AccessibleRole::Alert)
         .accessible_name(announced)
-        .child(dot)
-        .child(lines);
+        .children(|mount| {
+            let mut dot = mount.element();
+            dot.class(CLASSES.toast_dot);
+            match toast.tone {
+                ToastTone::Success => {}
+                ToastTone::Warning => {
+                    dot.class(CLASSES.warning);
+                }
+                ToastTone::Danger => {
+                    dot.class(CLASSES.danger);
+                }
+            }
+            let dot = dot.id();
+            let lines = mount
+                .element()
+                .children(|mount| {
+                    let title = mount.text(toast.title.clone()).id();
+                    let detail = toast
+                        .detail
+                        .clone()
+                        .map(|detail| mount.text(detail).class(CLASSES.toast_detail).id());
+                    iter::once(title).chain(detail)
+                })
+                .id();
+            [dot, lines]
+        });
     let has_expired = shown.held_for(is_shown, lifetime);
     let shown = shown.id();
     let id = toast.id;

@@ -82,14 +82,6 @@ impl<ColumnKey: Clone + PartialEq + 'static> TableHeader<ColumnKey> {
             sort_direction: runtime.get(order).map(Into::into),
             ..AccessibleItem::default()
         });
-        let title_text = mount.text(title).id();
-        let arrow = mount
-            .kit_icon(KitIcon::Sort)
-            .class(CLASSES.table_sort)
-            .class_when(CLASSES.ascending, is_ascending)
-            .class_when(CLASSES.descending, is_descending)
-            .id();
-        let resizer = self.resizer(mount, slot);
         let element = mount
             .element()
             .class(CLASSES.table_header_cell)
@@ -110,9 +102,18 @@ impl<ColumnKey: Clone + PartialEq + 'static> TableHeader<ColumnKey> {
                 }
                 _ => Propagation::Continue,
             })
-            .child(title_text)
-            .child(arrow)
-            .child(resizer)
+            .children(|mount| {
+                [
+                    mount.text(title).id(),
+                    mount
+                        .kit_icon(KitIcon::Sort)
+                        .class(CLASSES.table_sort)
+                        .class_when(CLASSES.ascending, is_ascending)
+                        .class_when(CLASSES.descending, is_descending)
+                        .id(),
+                    self.resizer(mount, slot),
+                ]
+            })
             .id();
         mount.effect(move |runtime, tree| {
             let left = runtime.get(slot.left);

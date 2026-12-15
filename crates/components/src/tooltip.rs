@@ -52,7 +52,7 @@ impl Tooltip {
             }
             Propagation::Continue
         })
-        .child(target);
+        .children(|_| [target]);
         let is_shown = area.held_for(pointer_rests, RESTING_TIME);
         let area = area.id();
         show_overlay_while(
@@ -77,12 +77,11 @@ impl Tooltip {
 }
 
 fn mount_bubble(mount: &mut Mount<'_>, text: Property<String>) -> ElementId {
-    let note = mount.text(text.clone()).id();
     mount
         .element()
         .class(CLASSES.tooltip)
         .accessible_role(AccessibleRole::Tooltip)
-        .accessible_name(text)
-        .child(note)
+        .accessible_name(text.clone())
+        .children(|mount| [mount.text(text).id()])
         .id()
 }

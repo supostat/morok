@@ -96,7 +96,6 @@ impl VirtualRows {
                     let index = mount
                         .runtime()
                         .memo(move |runtime| runtime.get(window).item_of_slot(slot));
-                    let content = row(mount, index);
                     let slot_element = mount
                         .element()
                         .inline(Declaration::Position(Position::Absolute))
@@ -104,7 +103,7 @@ impl VirtualRows {
                         .inline(Declaration::Inset(Side::Left, pixels(0.0)))
                         .inline(Declaration::Inset(Side::Right, pixels(0.0)))
                         .inline(Declaration::Height(pixels(row_height)))
-                        .child(content)
+                        .children(|mount| [row(mount, index)])
                         .id();
                     mount.effect(move |runtime, tree| {
                         let row_top = top_of(runtime.get(index), row_height);

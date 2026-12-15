@@ -90,30 +90,30 @@ impl<Value: Clone + PartialEq + 'static> Sidebar<Value, WithOptions> {
             })
             .collect();
         let choice = SingleChoice::new(mount.runtime(), selected, values, Property::Fixed(false));
-        let mut row_elements = Vec::with_capacity(rows.len());
-        let mut item_elements = Vec::new();
-        for row in rows {
-            match row {
-                SidebarRow::Heading(heading) => {
-                    row_elements.push(mount.text(heading).class(CLASSES.sidebar_heading).id());
-                }
-                SidebarRow::Item(item) => {
-                    let element = mount_item(mount, &choice, item_elements.len(), item);
-                    row_elements.push(element);
-                    item_elements.push(element);
-                }
-            }
-        }
-        choice.focus_follows_choice(mount, item_elements);
-        let mut sidebar = mount.element();
-        sidebar
+        mount
+            .element()
             .class(CLASSES.sidebar)
             .accessible_role(AccessibleRole::ListBox)
-            .accessible_name(label);
-        for row in row_elements {
-            sidebar.child(row);
-        }
-        sidebar.id()
+            .accessible_name(label)
+            .children(|mount| {
+                let mut row_elements = Vec::with_capacity(rows.len());
+                let mut item_elements = Vec::new();
+                for row in rows {
+                    match row {
+                        SidebarRow::Heading(heading) => {
+                            row_elements.push(mount.text(heading).class(CLASSES.sidebar_heading).id());
+                        }
+                        SidebarRow::Item(item) => {
+                            let element = mount_item(mount, &choice, item_elements.len(), item);
+                            row_elements.push(element);
+                            item_elements.push(element);
+                        }
+                    }
+                }
+                choice.focus_follows_choice(mount, item_elements);
+                row_elements
+            })
+            .id()
     }
 }
 
@@ -124,28 +124,28 @@ fn mount_item<Value: Clone + PartialEq + 'static>(
     position: usize,
     item: SidebarItem<Value>,
 ) -> ElementId {
-    let icon = item
-        .icon
-        .map(|icon| mount.kit_icon(icon).class(CLASSES.sidebar_item_icon).id());
-    let name = mount.text(item.label.clone()).id();
-    let detail = item
-        .detail
-        .map(|detail| mount.text(detail).class(CLASSES.sidebar_item_detail).id());
     let is_chosen = choice.is_chosen(mount.runtime(), position);
     let focusability = choice.focusability(mount.runtime(), position);
-    let mut element = mount.element();
-    element
+    mount
+        .element()
         .class(CLASSES.sidebar_item)
         .state(States::CHECKED, is_chosen)
         .focusable(focusability)
         .accessible_role(AccessibleRole::ListBoxOption)
-        .accessible_name(item.label)
+        .accessible_name(item.label.clone())
         .accessible_actions(AccessibleActions::CLICK)
-        .on_event(choice.handler(position));
-    for part in icon.into_iter().chain([name]).chain(detail) {
-        element.child(part);
-    }
-    element.id()
+        .on_event(choice.handler(position))
+        .children(|mount| {
+            let icon = item
+                .icon
+                .map(|icon| mount.kit_icon(icon).class(CLASSES.sidebar_item_icon).id());
+            let name = mount.text(item.label).id();
+            let detail = item
+                .detail
+                .map(|detail| mount.text(detail).class(CLASSES.sidebar_item_detail).id());
+            icon.into_iter().chain([name]).chain(detail)
+        })
+        .id()
 }
 
 impl<Value: Debug, Options> Debug for Sidebar<Value, Options> {

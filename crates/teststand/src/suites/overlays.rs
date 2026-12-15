@@ -111,9 +111,15 @@ fn popovers(scene: &mut Scene) {
                 .title("Derived data")
                 .message("38.4 GB of derived data. It comes back with the next run — safe to delete.")
                 .content(|mount| {
-                    let clean_up = Button::new("Clean up").primary().mount(mount);
-                    let later = Button::new("Later").mount(mount);
-                    mount.element().child(clean_up).child(later).id()
+                    mount
+                        .element()
+                        .children(|mount| {
+                            [
+                                Button::new("Clean up").primary().mount(mount),
+                                Button::new("Later").mount(mount),
+                            ]
+                        })
+                        .id()
                 })
                 .mount_panel(mount, side)
         });

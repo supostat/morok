@@ -104,8 +104,7 @@ impl<ColumnKey: Clone + PartialEq + 'static> Table<ColumnKey> {
         let content = mount
             .element()
             .class(CLASSES.table_content)
-            .child(rows)
-            .child(header)
+            .children(|_| [rows, header])
             .id();
         let frame = ScrollFrame::mount(mount, content);
         let virtual_rows = VirtualRows::of_frame(mount, frame, ROW_HEIGHT, HEADER_HEIGHT);

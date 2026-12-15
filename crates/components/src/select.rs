@@ -104,8 +104,6 @@ impl<Value: Clone + PartialEq + 'static> Select<Value, WithOptions> {
             expanded: Some(runtime.get(is_open)),
             ..AccessibleItem::default()
         });
-        let name_text = mount.text(chosen_name).class(CLASSES.select_name).id();
-        let chevron = mount.kit_icon(KitIcon::Down).class(CLASSES.select_chevron).id();
         let select = mount
             .element()
             .class(CLASSES.select)
@@ -116,8 +114,12 @@ impl<Value: Clone + PartialEq + 'static> Select<Value, WithOptions> {
             .accessible_text(chosen_name)
             .accessible_item(list_state)
             .accessible_actions(AccessibleActions::CLICK)
-            .child(name_text)
-            .child(chevron)
+            .children(|mount| {
+                [
+                    mount.text(chosen_name).class(CLASSES.select_name).id(),
+                    mount.kit_icon(KitIcon::Down).class(CLASSES.select_chevron).id(),
+                ]
+            })
             .id();
         let input = SelectInput {
             dropdown: dropdown.clone(),

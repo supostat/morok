@@ -56,23 +56,28 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let save = Button::new("Save")
-                .on_press(move |runtime| runtime.update(save_presses, |presses| *presses += 1))
-                .mount(mount);
-            let unavailable = Button::new("Unavailable")
-                .disabled(true)
-                .on_press(move |runtime| runtime.update(unavailable_presses, |presses| *presses += 1))
-                .mount(mount);
-            let shown_count = mount
-                .runtime()
-                .memo(move |runtime| runtime.get(save_presses).to_string());
-            let count = mount.text(shown_count).id();
-            built = Some(Built {
-                save,
-                unavailable,
-                count,
-            });
-            mount.element().child(save).child(unavailable).child(count).id()
+            mount
+                .element()
+                .children(|mount| {
+                    let save = Button::new("Save")
+                        .on_press(move |runtime| runtime.update(save_presses, |presses| *presses += 1))
+                        .mount(mount);
+                    let unavailable = Button::new("Unavailable")
+                        .disabled(true)
+                        .on_press(move |runtime| runtime.update(unavailable_presses, |presses| *presses += 1))
+                        .mount(mount);
+                    let shown_count = mount
+                        .runtime()
+                        .memo(move |runtime| runtime.get(save_presses).to_string());
+                    let count = mount.text(shown_count).id();
+                    built = Some(Built {
+                        save,
+                        unavailable,
+                        count,
+                    });
+                    [save, unavailable, count]
+                })
+                .id()
         });
         Self {
             application,

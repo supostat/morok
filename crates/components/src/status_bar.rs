@@ -68,22 +68,22 @@ impl StatusBar {
     /// Builds the status bar: a row of its parts.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let Self { parts, label } = self;
-        let part_elements: Vec<ElementId> = parts
-            .into_iter()
-            .map(|part| match part {
-                StatusPart::Text(text) => mount.text(text).id(),
-                StatusPart::Command { chord, label, on_press } => mount_command(mount, chord, &label, on_press),
-                StatusPart::Spacer => mount.element().class(CLASSES.status_spacer).id(),
-            })
-            .collect();
-        let mut bar = mount.element();
-        bar.class(CLASSES.statusbar)
+        mount
+            .element()
+            .class(CLASSES.statusbar)
             .accessible_role(AccessibleRole::Status)
-            .accessible_name(label);
-        for part in part_elements {
-            bar.child(part);
-        }
-        bar.id()
+            .accessible_name(label)
+            .children(|mount| {
+                parts
+                    .into_iter()
+                    .map(|part| match part {
+                        StatusPart::Text(text) => mount.text(text).id(),
+                        StatusPart::Command { chord, label, on_press } => mount_command(mount, chord, &label, on_press),
+                        StatusPart::Spacer => mount.element().class(CLASSES.status_spacer).id(),
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .id()
     }
 }
 
@@ -95,9 +95,6 @@ impl Default for StatusBar {
 
 /// Builds a command of the bar: the key cap of its chord and its name.
 fn mount_command(mount: &mut Mount<'_>, chord: KeyChord, label: &str, mut on_press: Action) -> ElementId {
-    let key_name = mount.text(shortcut_label(chord)).id();
-    let key_cap = mount.element().class(CLASSES.status_key).child(key_name).id();
-    let name = mount.text(label).id();
     let is_disabled = Property::Fixed(false);
     mount
         .element()
@@ -115,7 +112,15 @@ fn mount_command(mount: &mut Mount<'_>, chord: KeyChord, label: &str, mut on_pre
                 &mut on_press,
             )
         })
-        .child(key_cap)
-        .child(name)
+        .children(|mount| {
+            [
+                mount
+                    .element()
+                    .class(CLASSES.status_key)
+                    .children(|mount| [mount.text(shortcut_label(chord)).id()])
+                    .id(),
+                mount.text(label).id(),
+            ]
+        })
         .id()
 }

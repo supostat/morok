@@ -163,8 +163,13 @@ fn an_effect_given_the_tree_drives_elements_directly() {
     let titles = stage.runtime.signal(texts(&["one", "two"]));
     let mut rows = Vec::new();
     stage.mount(|mount| {
-        rows = vec![mount.text("").id(), mount.text("").id()];
-        mount.element().child(rows[0]).child(rows[1]).id()
+        mount
+            .element()
+            .children(|mount| {
+                rows = vec![mount.text("").id(), mount.text("").id()];
+                rows.clone()
+            })
+            .id()
     });
     let pool = rows.clone();
     stage.mount(move |mount| {
@@ -606,8 +611,6 @@ fn an_element_hears_of_its_events_and_what_its_handler_writes_shows_after_the_fl
         let shown = mount
             .runtime()
             .memo(move |runtime| format!("clicked {}", runtime.get(clicks)));
-        let text = mount.text(shown).id();
-        label = Some(text);
         mount
             .element()
             .class(CLASSES.button)
@@ -618,7 +621,11 @@ fn an_element_hears_of_its_events_and_what_its_handler_writes_shows_after_the_fl
                 }
                 _ => Propagation::Continue,
             })
-            .child(text)
+            .children(|mount| {
+                let text = mount.text(shown).id();
+                label = Some(text);
+                [text]
+            })
             .id()
     });
     let label = label.expect("the component built its label");
@@ -686,12 +693,17 @@ fn a_shortcut_of_an_element_answers_while_focus_is_inside_it_and_goes_with_the_e
             .element()
             .show(is_open, move |mount| {
                 let saves = Rc::clone(&content_saves);
-                let field = mount
+                mount
                     .element()
-                    .class(CLASSES.button)
-                    .focusable(Focusability::TabStop)
-                    .id();
-                mount.element().shortcut(save, move |_| count(&saves)).child(field).id()
+                    .shortcut(save, move |_| count(&saves))
+                    .children(|mount| {
+                        [mount
+                            .element()
+                            .class(CLASSES.button)
+                            .focusable(Focusability::TabStop)
+                            .id()]
+                    })
+                    .id()
             })
             .id()
     });

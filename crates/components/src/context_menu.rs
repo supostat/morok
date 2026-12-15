@@ -75,7 +75,7 @@ impl ContextMenu {
                 }
                 _ => Propagation::Continue,
             })
-            .child(target)
+            .children(|_| [target])
             .id();
         if is_custom {
             show_custom_menu(mount, area, requested_at, items, label);

@@ -86,36 +86,35 @@ impl<Value: Clone + PartialEq + 'static> SegmentedControl<Value, WithOptions> {
         } = self;
         let values = segments.iter().map(|(value, _)| value.clone()).collect();
         let choice = SingleChoice::new(mount.runtime(), selected, values, is_disabled.clone());
-        let mut segment_elements = Vec::with_capacity(segments.len());
-        for (position, (_, segment_label)) in segments.into_iter().enumerate() {
-            let label_text = mount.text(segment_label.clone()).id();
-            let is_chosen = choice.is_chosen(mount.runtime(), position);
-            let focusability = choice.focusability(mount.runtime(), position);
-            let segment = mount
-                .element()
-                .class(CLASSES.segment)
-                .state(States::CHECKED, is_chosen)
-                .state(States::DISABLED, is_disabled.clone())
-                .focusable(focusability)
-                .accessible_role(AccessibleRole::RadioButton)
-                .accessible_name(segment_label)
-                .accessible_actions(AccessibleActions::CLICK)
-                .on_event(choice.handler(position))
-                .child(label_text)
-                .id();
-            segment_elements.push(segment);
-        }
-        choice.focus_follows_choice(mount, segment_elements.clone());
-        let mut control = mount.element();
-        control
+        mount
+            .element()
             .class(CLASSES.segmented)
-            .state(States::DISABLED, is_disabled)
+            .state(States::DISABLED, is_disabled.clone())
             .accessible_role(AccessibleRole::RadioGroup)
-            .accessible_name(label);
-        for segment in segment_elements {
-            control.child(segment);
-        }
-        control.id()
+            .accessible_name(label)
+            .children(|mount| {
+                let mut segment_elements = Vec::with_capacity(segments.len());
+                for (position, (_, segment_label)) in segments.into_iter().enumerate() {
+                    let is_chosen = choice.is_chosen(mount.runtime(), position);
+                    let focusability = choice.focusability(mount.runtime(), position);
+                    let segment = mount
+                        .element()
+                        .class(CLASSES.segment)
+                        .state(States::CHECKED, is_chosen)
+                        .state(States::DISABLED, is_disabled.clone())
+                        .focusable(focusability)
+                        .accessible_role(AccessibleRole::RadioButton)
+                        .accessible_name(segment_label.clone())
+                        .accessible_actions(AccessibleActions::CLICK)
+                        .on_event(choice.handler(position))
+                        .children(|mount| [mount.text(segment_label).id()])
+                        .id();
+                    segment_elements.push(segment);
+                }
+                choice.focus_follows_choice(mount, segment_elements.clone());
+                segment_elements
+            })
+            .id()
     }
 }
 

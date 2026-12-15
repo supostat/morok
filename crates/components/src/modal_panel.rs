@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 use std::fmt::{Debug, Formatter, Result};
+use std::iter;
 use std::rc::Rc;
 
 use morok_core::accesskit::Role as AccessibleRole;
@@ -100,53 +101,59 @@ impl ModalPanel {
         classes: ModalClasses,
         first_focus: &mut Option<ElementId>,
     ) -> ElementId {
-        let title = mount.text(self.title.clone()).class(classes.title).id();
-        let message = self
-            .message
-            .clone()
-            .map(|message| mount.text(message).class(classes.message).id());
-        let content = self.content.as_ref().map(|content| {
-            let built = content(mount);
-            mount.element().class(classes.content).child(built).id()
-        });
-        let cancel_button = self
-            .cancel_action
-            .as_ref()
-            .map(|action| self.button(action).mount(mount));
-        let default_button = self.default_action.as_ref().map(|action| {
-            let button = self.button(action);
-            if self.is_default_destructive {
-                button.destructive().mount(mount)
-            } else {
-                button.primary().mount(mount)
-            }
-        });
-        let mut actions = mount.element();
-        actions.class(classes.actions);
-        for button in cancel_button.into_iter().chain(default_button) {
-            actions.child(button);
-        }
-        let actions = actions.id();
-
         let keys = self.clone();
-        let mut panel = mount.element();
-        panel
-            .class(classes.panel)
-            .focusable(Focusability::Focusable)
-            .accessible_role(AccessibleRole::Dialog)
-            .accessible_name(self.title.clone())
-            .on_event(move |runtime, event| match event {
-                ElementEvent::Key(key) => keys.key_event(runtime, key),
-                _ => Propagation::Continue,
+        mount
+            .element()
+            .class(classes.layer)
+            .children(|mount| {
+                let cancel_button = self
+                    .cancel_action
+                    .as_ref()
+                    .map(|action| self.button(action).mount(mount));
+                let default_button = self.default_action.as_ref().map(|action| {
+                    let button = self.button(action);
+                    if self.is_default_destructive {
+                        button.destructive().mount(mount)
+                    } else {
+                        button.primary().mount(mount)
+                    }
+                });
+                let panel = mount
+                    .element()
+                    .class(classes.panel)
+                    .focusable(Focusability::Focusable)
+                    .accessible_role(AccessibleRole::Dialog)
+                    .accessible_name(self.title.clone())
+                    .on_event(move |runtime, event| match event {
+                        ElementEvent::Key(key) => keys.key_event(runtime, key),
+                        _ => Propagation::Continue,
+                    })
+                    .children(|mount| {
+                        let title = mount.text(self.title.clone()).class(classes.title).id();
+                        let message = self
+                            .message
+                            .clone()
+                            .map(|message| mount.text(message).class(classes.message).id());
+                        let content = self.content.as_ref().map(|content| {
+                            mount
+                                .element()
+                                .class(classes.content)
+                                .children(|mount| [content(mount)])
+                                .id()
+                        });
+                        let actions = mount
+                            .element()
+                            .class(classes.actions)
+                            .children(|_| cancel_button.into_iter().chain(default_button))
+                            .id();
+                        iter::once(title).chain(message).chain(content).chain([actions])
+                    })
+                    .id();
+                let focused_default = default_button.filter(|_| !self.is_default_destructive);
+                *first_focus = focused_default.or(cancel_button).or(Some(panel));
+                [panel]
             })
-            .child(title);
-        for part in message.into_iter().chain(content).chain([actions]) {
-            panel.child(part);
-        }
-        let panel = panel.id();
-        let focused_default = default_button.filter(|_| !self.is_default_destructive);
-        *first_focus = focused_default.or(cancel_button).or(Some(panel));
-        mount.element().class(classes.layer).child(panel).id()
+            .id()
     }
 
     /// The button that gives the answer.

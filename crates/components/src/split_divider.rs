@@ -43,13 +43,6 @@ impl SplitDivider {
     /// handle that shows under the pointer.
     pub(crate) fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let axis_class = self.axis.class();
-        let handle = mount.element().class(CLASSES.split_handle).class(axis_class).id();
-        let grip = mount
-            .element()
-            .class(CLASSES.split_grip)
-            .class(axis_class)
-            .child(handle)
-            .id();
         let value = self.clone();
         let number = mount.runtime().memo(move |runtime| value.number(runtime));
         let label = self.label.clone();
@@ -77,7 +70,14 @@ impl SplitDivider {
                     Propagation::Continue
                 }
             })
-            .child(grip)
+            .children(|mount| {
+                [mount
+                    .element()
+                    .class(CLASSES.split_grip)
+                    .class(axis_class)
+                    .children(|mount| [mount.element().class(CLASSES.split_handle).class(axis_class).id()])
+                    .id()]
+            })
             .id()
     }
 

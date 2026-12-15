@@ -76,7 +76,6 @@ impl FieldParts {
             mut on_key,
             mut on_edit,
         } = self;
-        let icon = (kind == FieldKind::Search).then(|| mount.kit_icon(KitIcon::Search).class(CLASSES.field_icon).id());
         let mut input = if kind == FieldKind::Area {
             mount.text_area(placeholder)
         } else {
@@ -128,13 +127,15 @@ impl FieldParts {
                 field.class(CLASSES.area);
             }
         }
-        field
+        let field = field
             .class_when(CLASSES.invalid, is_invalid)
-            .state(States::DISABLED, is_disabled);
-        if let Some(icon) = icon {
-            field.child(icon);
-        }
-        let field = field.child(input).id();
+            .state(States::DISABLED, is_disabled)
+            .children(|mount| {
+                let icon =
+                    (kind == FieldKind::Search).then(|| mount.kit_icon(KitIcon::Search).class(CLASSES.field_icon).id());
+                icon.into_iter().chain([input])
+            })
+            .id();
         FieldElements { field, input }
     }
 }

@@ -43,10 +43,11 @@ impl Switch {
             label,
             is_disabled,
         } = self;
-        let knob = mount.element().class(CLASSES.switch_knob).id();
-        let mut track = mount.element();
-        track.class(CLASSES.switch).child(knob);
-        let track = track.id();
+        let track = mount
+            .element()
+            .class(CLASSES.switch)
+            .children(|mount| [mount.element().class(CLASSES.switch_knob).id()])
+            .id();
         let flip_is_disabled = is_disabled.clone();
         CheckRow {
             role: AccessibleRole::Switch,

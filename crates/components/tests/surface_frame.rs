@@ -91,15 +91,17 @@ fn a_resting_pointer_hovers_the_box_the_last_frame_moved_under_it_in_the_next_fr
     let mut stage = Stage::new();
     let spacer_height = stage.runtime.signal(height(100.0));
     let column = stage.mount(move |mount| {
-        let spacer = mount.element().inline(spacer_height).id();
-        let moved = mount.element().inline(height(50.0)).id();
-        let mut column = mount.element();
-        column
+        mount
+            .element()
             .inline(Declaration::Display(Display::Flex))
             .inline(Declaration::FlexDirection(FlexDirection::Column))
-            .child(spacer)
-            .child(moved);
-        column.id()
+            .children(|mount| {
+                [
+                    mount.element().inline(spacer_height).id(),
+                    mount.element().inline(height(50.0)).id(),
+                ]
+            })
+            .id()
     });
     stage.frame();
     let moved = stage.children(column)[1];

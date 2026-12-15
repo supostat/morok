@@ -124,13 +124,16 @@ fn sidebar(selected: &'static str) -> impl FnOnce(&mut Mount<'_>) -> ElementId {
 /// A pane of the stand: a line of text with room around it.
 fn pane(text: &'static str) -> impl FnOnce(&mut Mount<'_>) -> ElementId {
     move |mount| {
-        let line = mount.text(text).id();
         let class = mount
             .tree()
             .style_sheet()
             .class_named("scaffold-pane")
             .expect("the stylesheet of the suite names the class of a pane");
-        mount.element().class(class).child(line).id()
+        mount
+            .element()
+            .class(class)
+            .children(|mount| [mount.text(text).id()])
+            .id()
     }
 }
 

@@ -60,10 +60,15 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let stroked = text_colored_icon(mount, stroked);
-            let badge = text_colored_icon(mount, badge);
-            built = Some(Built { stroked, badge });
-            mount.element().child(stroked).child(badge).id()
+            mount
+                .element()
+                .children(|mount| {
+                    let stroked = text_colored_icon(mount, stroked);
+                    let badge = text_colored_icon(mount, badge);
+                    built = Some(Built { stroked, badge });
+                    [stroked, badge]
+                })
+                .id()
         });
         raise_without_activating(EventSource::for_the_window(main_thread, CONTENT_SIZE).window());
         application.run_for(SETTLING);

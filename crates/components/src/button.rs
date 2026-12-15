@@ -69,7 +69,6 @@ impl Button {
             is_disabled,
             mut on_press,
         } = self;
-        let label_text = mount.text(label.clone()).id();
         let press_is_disabled = is_disabled.clone();
         let mut button = mount.element();
         button.class(CLASSES.button);
@@ -88,10 +87,10 @@ impl Button {
             .state(States::DISABLED, is_disabled)
             .focusable(Focusability::TabStop)
             .accessible_role(AccessibleRole::Button)
-            .accessible_name(label)
+            .accessible_name(label.clone())
             .accessible_actions(AccessibleActions::CLICK)
             .on_event(move |runtime, event| handle_activation(runtime, event, keys, &press_is_disabled, &mut on_press))
-            .child(label_text)
+            .children(|mount| [mount.text(label).id()])
             .id()
     }
 }

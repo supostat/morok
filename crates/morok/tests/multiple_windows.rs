@@ -117,12 +117,17 @@ impl Stage {
                     mount
                         .surface_root()
                         .menu_command("Inspector", "Refresh", REFRESH, |_| {});
-                    let line = mount.text("Inspector of quartz").id();
-                    let button = Button::new("Reveal")
-                        .on_press(move |runtime| runtime.update(presses, |presses| presses.push("inspector")))
-                        .mount(mount);
-                    inspect = Some(button);
-                    mount.element().child(line).child(button).id()
+                    mount
+                        .element()
+                        .children(|mount| {
+                            let line = mount.text("Inspector of quartz").id();
+                            let button = Button::new("Reveal")
+                                .on_press(move |runtime| runtime.update(presses, |presses| presses.push("inspector")))
+                                .mount(mount);
+                            inspect = Some(button);
+                            [line, button]
+                        })
+                        .id()
                 });
                 let inspect = inspect.expect("the window mounted its root component");
                 opened.borrow_mut().push((window, inspect));
@@ -141,16 +146,21 @@ impl Stage {
                 .menu_command("File", "New Window", NEW_WINDOW, move |_| {
                     deferring.defer(open_inspector.clone());
                 });
-            let line = mount.text("Files").id();
-            let reveal = Button::new("Reveal")
-                .on_press(move |runtime| runtime.update(presses, |presses| presses.push("files")))
-                .mount(mount);
-            let closing = application.clone();
-            let close_others = Button::new("Close")
-                .on_press(move |_| closing.defer(close_opened.clone()))
-                .mount(mount);
-            buttons = Some(FilesButtons { reveal, close_others });
-            mount.element().child(line).child(reveal).child(close_others).id()
+            mount
+                .element()
+                .children(|mount| {
+                    let line = mount.text("Files").id();
+                    let reveal = Button::new("Reveal")
+                        .on_press(move |runtime| runtime.update(presses, |presses| presses.push("files")))
+                        .mount(mount);
+                    let closing = application.clone();
+                    let close_others = Button::new("Close")
+                        .on_press(move |_| closing.defer(close_opened.clone()))
+                        .mount(mount);
+                    buttons = Some(FilesButtons { reveal, close_others });
+                    [line, reveal, close_others]
+                })
+                .id()
         });
         Self {
             main_thread,

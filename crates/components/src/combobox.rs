@@ -112,31 +112,34 @@ impl Combobox {
         });
         let toggled = dropdown.clone();
         let chevron_is_disabled = is_disabled.clone();
-        let chevron = mount
-            .kit_icon(KitIcon::Down)
-            .class(CLASSES.combobox_chevron)
-            .state(States::DISABLED, is_disabled)
-            .on_event(move |runtime, event| match event {
-                ElementEvent::Pointer(pointer) if matches!(pointer.kind, PointerEventKind::Clicked { .. }) => {
-                    if !chevron_is_disabled.get(runtime) {
-                        toggle(&toggled, shows_every_option, runtime);
-                    }
-                    Propagation::Stop
-                }
-                _ => Propagation::Continue,
-            })
-            .id();
         // The list is an overlay with an accessibility tree of its own: the field's tree
         // speaks its highlight.
         let spoken = spoken_highlight(mount.runtime(), &dropdown);
-        let voice = mount
-            .element()
-            .inline(Declaration::Position(Position::Absolute))
-            .accessible_role(AccessibleRole::Status)
-            .accessible_live(Live::Polite)
-            .accessible_name(spoken)
-            .id();
-        mount.build(field).child(chevron).child(voice);
+        mount.build(field).children(|mount| {
+            [
+                mount
+                    .kit_icon(KitIcon::Down)
+                    .class(CLASSES.combobox_chevron)
+                    .state(States::DISABLED, is_disabled)
+                    .on_event(move |runtime, event| match event {
+                        ElementEvent::Pointer(pointer) if matches!(pointer.kind, PointerEventKind::Clicked { .. }) => {
+                            if !chevron_is_disabled.get(runtime) {
+                                toggle(&toggled, shows_every_option, runtime);
+                            }
+                            Propagation::Stop
+                        }
+                        _ => Propagation::Continue,
+                    })
+                    .id(),
+                mount
+                    .element()
+                    .inline(Declaration::Position(Position::Absolute))
+                    .accessible_role(AccessibleRole::Status)
+                    .accessible_live(Live::Polite)
+                    .accessible_name(spoken)
+                    .id(),
+            ]
+        });
         dropdown.attach(mount, field, label);
         field
     }

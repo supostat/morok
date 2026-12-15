@@ -181,12 +181,6 @@ impl ElementBuilder<'_, '_> {
         self
     }
 
-    /// Makes `child` the last child of the element.
-    pub fn child(&mut self, child: ElementId) -> &mut Self {
-        self.mount.surface.tree.append_child(self.element, child);
-        self
-    }
-
     /// Children for good, in the order `build` gives them: a child is built inside `build`,
     /// under its parent, and one built before is given there by its ID when something outside
     /// needs the ID. `build` runs once, before `children` returns, so unlike the content of

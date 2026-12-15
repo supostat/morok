@@ -40,16 +40,22 @@ impl OptionList {
             Declaration::Height(pixels(f32::from(in_view) * ROW_HEIGHT))
         });
         let highlighted_row = runtime.memo(move |runtime| runtime.get(highlighted).unwrap_or(0));
-        let rows = VirtualRows::mount(mount, count.into(), ROW_HEIGHT, move |mount, row| {
-            mount_row(mount, &dropdown, row, count)
-        });
-        mount.build(rows.frame.view).inline(rows_in_view);
         mount
-            .build(rows.frame.viewport)
-            .accessible_role(AccessibleRole::ListBox)
-            .accessible_name(label);
-        rows.keep_in_view(mount, highlighted_row);
-        mount.element().class(CLASSES.options).child(rows.frame.view).id()
+            .element()
+            .class(CLASSES.options)
+            .children(|mount| {
+                let rows = VirtualRows::mount(mount, count.into(), ROW_HEIGHT, move |mount, row| {
+                    mount_row(mount, &dropdown, row, count)
+                });
+                mount.build(rows.frame.view).inline(rows_in_view);
+                mount
+                    .build(rows.frame.viewport)
+                    .accessible_role(AccessibleRole::ListBox)
+                    .accessible_name(label);
+                rows.keep_in_view(mount, highlighted_row);
+                [rows.frame.view]
+            })
+            .id()
     }
 }
 
@@ -74,10 +80,6 @@ fn mount_row(mount: &mut Mount<'_>, dropdown: &Dropdown, row: Memo<usize>, count
         size_of_set: Some(runtime.get(count)),
         ..AccessibleItem::default()
     });
-    let check_mark = match dropdown.chosen_mark {
-        ChosenMark::CheckMark => Some(mount.kit_icon(KitIcon::Check).class(CLASSES.option_mark).id()),
-        ChosenMark::NoMark => None,
-    };
     let name_text = mount.text("").class(CLASSES.option_name).id();
     let events = dropdown.clone();
     let mut option_row = mount.element();
@@ -111,10 +113,15 @@ fn mount_row(mount: &mut Mount<'_>, dropdown: &Dropdown, row: Memo<usize>, count
                 _ => Propagation::Continue,
             }
         });
-    if let Some(check_mark) = check_mark {
-        option_row.class(CLASSES.with_mark).child(check_mark);
+    match dropdown.chosen_mark {
+        ChosenMark::CheckMark => {
+            option_row
+                .class(CLASSES.with_mark)
+                .children(|mount| [mount.kit_icon(KitIcon::Check).class(CLASSES.option_mark).id()]);
+        }
+        ChosenMark::NoMark => {}
     }
-    let option_row = option_row.child(name_text).id();
+    let option_row = option_row.children(|_| [name_text]).id();
     mount.effect(move |runtime, tree| {
         let name = runtime.get(option).map_or("", |option| labels[option].as_str());
         tree.set_text(name_text, name);

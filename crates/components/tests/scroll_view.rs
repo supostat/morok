@@ -20,17 +20,16 @@ fn pixels(length: f32) -> LengthPercentageAuto {
 
 /// A column of eight rows 50 pixels high.
 fn rows(mount: &mut Mount<'_>) -> ElementId {
-    let rows: Vec<ElementId> = (0..8)
-        .map(|_| mount.element().inline(Declaration::Height(pixels(50.0))).id())
-        .collect();
-    let mut column = mount.element();
-    column
+    mount
+        .element()
         .inline(Declaration::Display(Display::Flex))
-        .inline(Declaration::FlexDirection(FlexDirection::Column));
-    for row in rows {
-        column.child(row);
-    }
-    column.id()
+        .inline(Declaration::FlexDirection(FlexDirection::Column))
+        .children(|mount| {
+            (0..8)
+                .map(|_| mount.element().inline(Declaration::Height(pixels(50.0))).id())
+                .collect::<Vec<_>>()
+        })
+        .id()
 }
 
 /// A view of 200 by 100 pixels over the rows.

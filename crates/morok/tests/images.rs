@@ -86,21 +86,26 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let red = Image::new(red.id(), "Red block").mount(mount);
-            let second = Image::new(second_picture, "Second block").mount(mount);
-            let broken = Image::new(unreadable.id(), "Broken picture").mount(mount);
             mount
-                .build(broken)
-                .inline(Declaration::Width(pixels(BROKEN_BOX.width)))
-                .inline(Declaration::Height(pixels(BROKEN_BOX.height)));
-            let green = Image::new(green.id(), "Green block").mount(mount);
-            built = Some(Built {
-                red,
-                second,
-                broken,
-                green,
-            });
-            mount.element().child(red).child(second).child(broken).child(green).id()
+                .element()
+                .children(|mount| {
+                    let red = Image::new(red.id(), "Red block").mount(mount);
+                    let second = Image::new(second_picture, "Second block").mount(mount);
+                    let broken = Image::new(unreadable.id(), "Broken picture").mount(mount);
+                    mount
+                        .build(broken)
+                        .inline(Declaration::Width(pixels(BROKEN_BOX.width)))
+                        .inline(Declaration::Height(pixels(BROKEN_BOX.height)));
+                    let green = Image::new(green.id(), "Green block").mount(mount);
+                    built = Some(Built {
+                        red,
+                        second,
+                        broken,
+                        green,
+                    });
+                    [red, second, broken, green]
+                })
+                .id()
         });
         Self {
             application,

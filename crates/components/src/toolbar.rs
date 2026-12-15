@@ -57,27 +57,9 @@ impl Toolbar {
     /// Builds the toolbar: a row of its parts.
     pub fn mount(self, mount: &mut Mount<'_>) -> ElementId {
         let Self { parts, label } = self;
-        let mut part_elements = Vec::with_capacity(parts.len());
-        let mut items = Vec::new();
-        for part in parts {
-            part_elements.push(match part {
-                ToolbarPart::Item(item) => {
-                    let item = item(mount);
-                    items.push(item);
-                    item
-                }
-                ToolbarPart::Title(title) => mount.text(title).class(CLASSES.toolbar_title).id(),
-                ToolbarPart::Spacer => mount.element().class(CLASSES.toolbar_spacer).id(),
-            });
-        }
         let asked_step = mount.runtime().signal(None);
-        mount.effect(move |runtime, tree| {
-            if let Some(step) = runtime.get(asked_step) {
-                move_focus(tree, &items, step);
-            }
-        });
-        let mut toolbar = mount.element();
-        toolbar
+        mount
+            .element()
             .class(CLASSES.toolbar)
             .accessible_role(AccessibleRole::Toolbar)
             .accessible_name(label)
@@ -90,11 +72,29 @@ impl Toolbar {
                     None => Propagation::Continue,
                 },
                 _ => Propagation::Continue,
-            });
-        for part in part_elements {
-            toolbar.child(part);
-        }
-        toolbar.id()
+            })
+            .children(|mount| {
+                let mut part_elements = Vec::with_capacity(parts.len());
+                let mut items = Vec::new();
+                for part in parts {
+                    part_elements.push(match part {
+                        ToolbarPart::Item(item) => {
+                            let item = item(mount);
+                            items.push(item);
+                            item
+                        }
+                        ToolbarPart::Title(title) => mount.text(title).class(CLASSES.toolbar_title).id(),
+                        ToolbarPart::Spacer => mount.element().class(CLASSES.toolbar_spacer).id(),
+                    });
+                }
+                mount.effect(move |runtime, tree| {
+                    if let Some(step) = runtime.get(asked_step) {
+                        move_focus(tree, &items, step);
+                    }
+                });
+                part_elements
+            })
+            .id()
     }
 }
 

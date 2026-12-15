@@ -65,7 +65,6 @@ impl IconButton {
             is_disabled,
             mut on_press,
         } = self;
-        let icon = mount.kit_icon(icon).class(CLASSES.icon_button_icon).id();
         let press_is_disabled = is_disabled.clone();
         let mut button = mount.element();
         button
@@ -93,7 +92,7 @@ impl IconButton {
                     },
                 )
             })
-            .child(icon)
+            .children(|mount| [mount.kit_icon(icon).class(CLASSES.icon_button_icon).id()])
             .id()
     }
 }

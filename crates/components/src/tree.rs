@@ -164,26 +164,7 @@ impl<ItemKey: Clone + PartialEq + 'static> TreeRows<ItemKey> {
                 ..AccessibleItem::default()
             })
         });
-        let chevron = mount
-            .kit_icon(KitIcon::Right)
-            .class(CLASSES.tree_chevron)
-            .class_when(CLASSES.expanded, is_open)
-            .class_when(CLASSES.leaf, is_leaf)
-            .on_event(move |runtime, event| match event {
-                ElementEvent::Pointer(pointer) if matches!(pointer.kind, PointerEventKind::Clicked { .. }) => {
-                    let toggle = read_item(runtime, shown, index, |item| {
-                        item.has_children.then(|| (item.key.clone(), !item.is_open))
-                    });
-                    if let Some((key, opens)) = toggle {
-                        open(runtime, expanded, &key, opens);
-                    }
-                    Propagation::Stop
-                }
-                _ => Propagation::Continue,
-            })
-            .id();
         let label_text = mount.text("").class(CLASSES.tree_label_text).id();
-        let label_room = mount.element().class(CLASSES.tree_label).child(label_text).id();
         let row = mount
             .element()
             .class(CLASSES.tree_row)
@@ -210,8 +191,35 @@ impl<ItemKey: Clone + PartialEq + 'static> TreeRows<ItemKey> {
                 runtime.set(keyboard_row, index);
                 Propagation::Stop
             })
-            .child(chevron)
-            .child(label_room)
+            .children(|mount| {
+                [
+                    mount
+                        .kit_icon(KitIcon::Right)
+                        .class(CLASSES.tree_chevron)
+                        .class_when(CLASSES.expanded, is_open)
+                        .class_when(CLASSES.leaf, is_leaf)
+                        .on_event(move |runtime, event| match event {
+                            ElementEvent::Pointer(pointer)
+                                if matches!(pointer.kind, PointerEventKind::Clicked { .. }) =>
+                            {
+                                let toggle = read_item(runtime, shown, index, |item| {
+                                    item.has_children.then(|| (item.key.clone(), !item.is_open))
+                                });
+                                if let Some((key, opens)) = toggle {
+                                    open(runtime, expanded, &key, opens);
+                                }
+                                Propagation::Stop
+                            }
+                            _ => Propagation::Continue,
+                        })
+                        .id(),
+                    mount
+                        .element()
+                        .class(CLASSES.tree_label)
+                        .children(|_| [label_text])
+                        .id(),
+                ]
+            })
             .id();
         mount.effect(move |runtime, tree| {
             read_item(runtime, shown, index, |item| {

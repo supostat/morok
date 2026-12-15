@@ -76,10 +76,8 @@ impl MenuPanel {
             .on_event(move |runtime, event| match event {
                 ElementEvent::Key(key) => keys.key_event(runtime, key),
                 _ => Propagation::Continue,
-            });
-        for line in &lines {
-            panel.child(*line);
-        }
+            })
+            .children(|_| lines.iter().copied());
         let panel = panel.id();
 
         let highlighted = navigation.highlighted;
@@ -107,23 +105,6 @@ fn mount_line(mount: &mut Mount<'_>, navigation: &MenuNavigation, position: usiz
     if matches!(item.kind, MenuItemKind::Separator) {
         return mount.element().class(CLASSES.menu_separator).id();
     }
-    let icon = item
-        .icon
-        .map(|icon| mount.kit_icon(icon).class(CLASSES.menu_item_icon).id());
-    let label = mount.text(item.label.clone()).id();
-    let note = item.note.as_ref().map(|note| {
-        let mut note = mount.text(note.clone());
-        note.class(CLASSES.menu_item_note);
-        if icon.is_some() {
-            note.class(CLASSES.past_icon);
-        }
-        note.id()
-    });
-    let trailing = match (&item.kind, item.shortcut) {
-        (MenuItemKind::Submenu { .. }, _) => Some(mount.kit_icon(KitIcon::Right).class(CLASSES.menu_item_chevron).id()),
-        (_, Some(chord)) => Some(mount.text(shortcut_label(chord)).class(CLASSES.menu_item_shortcut).id()),
-        (_, None) => None,
-    };
     let events = navigation.clone();
     let mut line = mount.element();
     line.class(CLASSES.menu_item);
@@ -138,11 +119,30 @@ fn mount_line(mount: &mut Mount<'_>, navigation: &MenuNavigation, position: usiz
         .accessible_role(AccessibleRole::MenuItem)
         .accessible_name(item.label.clone())
         .accessible_actions(AccessibleActions::CLICK)
-        .on_event(move |runtime, event| events.item_event(runtime, position, event));
-    for part in icon.into_iter().chain([label]).chain(trailing).chain(note) {
-        line.child(part);
-    }
-    line.id()
+        .on_event(move |runtime, event| events.item_event(runtime, position, event))
+        .children(|mount| {
+            let icon = item
+                .icon
+                .map(|icon| mount.kit_icon(icon).class(CLASSES.menu_item_icon).id());
+            let label = mount.text(item.label.clone()).id();
+            let note = item.note.as_ref().map(|note| {
+                let mut note = mount.text(note.clone());
+                note.class(CLASSES.menu_item_note);
+                if icon.is_some() {
+                    note.class(CLASSES.past_icon);
+                }
+                note.id()
+            });
+            let trailing = match (&item.kind, item.shortcut) {
+                (MenuItemKind::Submenu { .. }, _) => {
+                    Some(mount.kit_icon(KitIcon::Right).class(CLASSES.menu_item_chevron).id())
+                }
+                (_, Some(chord)) => Some(mount.text(shortcut_label(chord)).class(CLASSES.menu_item_shortcut).id()),
+                (_, None) => None,
+            };
+            icon.into_iter().chain([label]).chain(trailing).chain(note)
+        })
+        .id()
 }
 
 /// Keeps the submenu of the line at `position` open beside the line while the line holds it open.

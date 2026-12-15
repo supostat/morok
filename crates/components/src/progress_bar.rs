@@ -56,12 +56,6 @@ impl ProgressBar {
                 step: 1.0,
             })
         });
-        let mut fill = mount.element();
-        fill.class(CLASSES.progress_fill);
-        if let Some(fill_width) = fill_width {
-            fill.inline(fill_width);
-        }
-        let fill = fill.id();
         let mut bar = mount.element();
         bar.class(CLASSES.progress)
             .accessible_role(AccessibleRole::ProgressIndicator)
@@ -74,7 +68,15 @@ impl ProgressBar {
                 bar.class(CLASSES.indeterminate);
             }
         }
-        bar.child(fill).id()
+        bar.children(|mount| {
+            let mut fill = mount.element();
+            fill.class(CLASSES.progress_fill);
+            if let Some(fill_width) = fill_width {
+                fill.inline(fill_width);
+            }
+            [fill.id()]
+        })
+        .id()
     }
 }
 

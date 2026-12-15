@@ -15,21 +15,13 @@ pub(crate) struct ScrollFrame {
 impl ScrollFrame {
     /// Builds the frame around `content`.
     pub(crate) fn mount(mount: &mut Mount<'_>, content: ElementId) -> Self {
-        let viewport = mount.scroll().class(CLASSES.scroll_viewport).child(content).id();
+        let viewport = mount
+            .scroll()
+            .class(CLASSES.scroll_viewport)
+            .children(|_| [content])
+            .id();
         let vertical_thumb = mount.element().class(CLASSES.scroll_thumb).id();
-        let vertical_bar = mount
-            .element()
-            .class(CLASSES.scroll_bar)
-            .class(CLASSES.vertical)
-            .child(vertical_thumb)
-            .id();
         let horizontal_thumb = mount.element().class(CLASSES.scroll_thumb).id();
-        let horizontal_bar = mount
-            .element()
-            .class(CLASSES.scroll_bar)
-            .class(CLASSES.horizontal)
-            .child(horizontal_thumb)
-            .id();
         mount.tree().set_scroll_bars(
             viewport,
             ScrollBars {
@@ -41,9 +33,23 @@ impl ScrollFrame {
         let view = mount
             .element()
             .class(CLASSES.scroll_view)
-            .child(viewport)
-            .child(vertical_bar)
-            .child(horizontal_bar)
+            .children(|mount| {
+                [
+                    viewport,
+                    mount
+                        .element()
+                        .class(CLASSES.scroll_bar)
+                        .class(CLASSES.vertical)
+                        .children(|_| [vertical_thumb])
+                        .id(),
+                    mount
+                        .element()
+                        .class(CLASSES.scroll_bar)
+                        .class(CLASSES.horizontal)
+                        .children(|_| [horizontal_thumb])
+                        .id(),
+                ]
+            })
             .id();
         Self { view, viewport }
     }

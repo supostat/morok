@@ -106,7 +106,7 @@ impl List {
                         _ => Propagation::Continue,
                     }
                 })
-                .child(label_text)
+                .children(|_| [label_text])
                 .id();
             let label_of = Rc::clone(&label_of);
             let mut label = String::new();

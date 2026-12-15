@@ -133,9 +133,12 @@
   phase reads the files of the phase against the convention «One way». A phase that renames
   `child(a).child(b)` to `children(|_| [a, b])` where `a` and `b` serve nothing else passes every
   executable gate and fails that one.
-- **`child` goes.** `grep -L` over one file exits 0 when no line of the file matches and 1 when
-  one does (checked on this Mac on scratch files); `fn.child..mut` matches `fn child(&mut` and not
-  `fn children(&mut`. The calls of `child` that would be left fail to compile: the catalog, the
+- **`child` goes.** `awk /fn.child..mut/{exit(1)} <file>` exits 1 at the first line that matches
+  and 0 when none does: `/usr/bin/awk` gave 0 on the builder without `child` and 1 on the builder
+  of `ea3d6cb`. `grep -L` does not serve: the gate runs `/usr/bin/grep` (BSD 2.6.0), which exits
+  1 when it lists the file and 0 when a line matches — run 9ed24eaa escalated on it; the grep of
+  the agent's shell is ugrep, which exits the other way. `fn.child..mut` matches `fn child(&mut`
+  and not `fn children(&mut`. The calls of `child` that would be left fail to compile: the catalog, the
   tests and the stand under clippy `--all-targets`, the chapters as doctests, both inside
   `cargo xtask check`.
 - **No test opens the file manager.** `wire_main_path` lists every page in the sidebar
@@ -234,7 +237,7 @@ cargo xtask check
 
 **Done when (EXECUTABLE):**
 ```timeout=60s
-grep -L fn.child..mut crates/components/src/view/element_builder.rs
+awk /fn.child..mut/{exit(1)} crates/components/src/view/element_builder.rs
 ```
 - The builder has no `child` (exit 0 when the line is absent).
 ```timeout=900s

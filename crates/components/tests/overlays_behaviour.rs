@@ -33,17 +33,16 @@ fn pixels(length: f32) -> LengthPercentageAuto {
 
 /// A column of eight rows 50 pixels high.
 fn rows(mount: &mut Mount<'_>) -> ElementId {
-    let rows: Vec<ElementId> = (0..8)
-        .map(|_| mount.element().inline(Declaration::Height(pixels(50.0))).id())
-        .collect();
-    let mut column = mount.element();
-    column
+    mount
+        .element()
         .inline(Declaration::Display(Display::Flex))
-        .inline(Declaration::FlexDirection(FlexDirection::Column));
-    for row in rows {
-        column.child(row);
-    }
-    column.id()
+        .inline(Declaration::FlexDirection(FlexDirection::Column))
+        .children(|mount| {
+            (0..8)
+                .map(|_| mount.element().inline(Declaration::Height(pixels(50.0))).id())
+                .collect::<Vec<_>>()
+        })
+        .id()
 }
 
 /// A stage with a button that opens and closes what `attach` ties to it.
@@ -113,9 +112,15 @@ mod popover {
                 .title("Xcode cache")
                 .message("38.4 GB in DerivedData.")
                 .content(|mount| {
-                    let clean_up = Button::new("Clean up").primary().mount(mount);
-                    let later = Button::new("Later").mount(mount);
-                    mount.element().child(clean_up).child(later).id()
+                    mount
+                        .element()
+                        .children(|mount| {
+                            [
+                                Button::new("Clean up").primary().mount(mount),
+                                Button::new("Later").mount(mount),
+                            ]
+                        })
+                        .id()
                 })
                 .attach(mount, trigger);
         })

@@ -94,23 +94,25 @@ impl SplitView<WithFlexiblePane> {
             flexible,
         } = self;
         let WithFlexiblePane { content, panes_before } = flexible;
-        let mut parts = Vec::with_capacity(panes.len() * 2 + 1);
-        let mut panes = panes.into_iter();
-        for pane in panes.by_ref().take(panes_before) {
-            let (pane, divider) = mount_sized_pane(mount, axis, &label, pane, true);
-            parts.extend([pane, divider]);
-        }
-        parts.push(mount_flexible_pane(mount, content));
-        for pane in panes {
-            let (pane, divider) = mount_sized_pane(mount, axis, &label, pane, false);
-            parts.extend([divider, pane]);
-        }
-        let mut view = mount.element();
-        view.class(CLASSES.split).class(axis.class());
-        for part in parts {
-            view.child(part);
-        }
-        view.id()
+        mount
+            .element()
+            .class(CLASSES.split)
+            .class(axis.class())
+            .children(|mount| {
+                let mut parts = Vec::with_capacity(panes.len() * 2 + 1);
+                let mut panes = panes.into_iter();
+                for pane in panes.by_ref().take(panes_before) {
+                    let (pane, divider) = mount_sized_pane(mount, axis, &label, pane, true);
+                    parts.extend([pane, divider]);
+                }
+                parts.push(mount_flexible_pane(mount, content));
+                for pane in panes {
+                    let (pane, divider) = mount_sized_pane(mount, axis, &label, pane, false);
+                    parts.extend([divider, pane]);
+                }
+                parts
+            })
+            .id()
     }
 }
 
@@ -138,25 +140,23 @@ fn mount_sized_pane(
         is_collapsed,
         pane_lies_before,
     };
-    let content = content(mount);
     let as_long_as_asked = mount.runtime().memo(move |runtime| axis.length(runtime.get(length)));
     let mut pane = mount.element();
     pane.class(CLASSES.split_pane).inline(as_long_as_asked);
     if let Some(is_collapsed) = is_collapsed {
         pane.class_when(CLASSES.collapsed, is_collapsed);
     }
-    let pane = pane.child(content).id();
+    let pane = pane.children(|mount| [content(mount)]).id();
     (pane, divider.mount(mount))
 }
 
 /// Builds the box of the pane that takes the room the others leave, around its content.
 fn mount_flexible_pane(mount: &mut Mount<'_>, content: Box<dyn FnOnce(&mut Mount<'_>) -> ElementId>) -> ElementId {
-    let content = content(mount);
     mount
         .element()
         .class(CLASSES.split_pane)
         .class(CLASSES.flexible)
-        .child(content)
+        .children(|mount| [content(mount)])
         .id()
 }
 

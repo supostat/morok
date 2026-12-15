@@ -88,36 +88,37 @@ impl<Value: Clone + PartialEq + 'static> RadioGroup<Value, WithOptions> {
         } = self;
         let values = options.iter().map(|(value, _)| value.clone()).collect();
         let choice = SingleChoice::new(mount.runtime(), selected, values, is_disabled.clone());
-        let mut radios = Vec::with_capacity(options.len());
-        for (position, (_, option_label)) in options.into_iter().enumerate() {
-            let dot = mount.element().class(CLASSES.radio_dot).id();
-            let mut radio_box = mount.element();
-            radio_box.class(CLASSES.check_box).child(dot);
-            let radio_box = radio_box.id();
-            let is_chosen = choice.is_chosen(mount.runtime(), position);
-            let focusability = choice.focusability(mount.runtime(), position);
-            let radio = CheckRow {
-                role: AccessibleRole::RadioButton,
-                variant: Some(CLASSES.radio),
-                label: option_label,
-                is_checked: is_chosen.into(),
-                is_disabled: is_disabled.clone(),
-                focusability: focusability.into(),
-            }
-            .mount(mount, radio_box, choice.handler(position));
-            radios.push(radio);
-        }
-        choice.focus_follows_choice(mount, radios.clone());
-        let mut group = mount.element();
-        group
+        mount
+            .element()
             .class(CLASSES.radio_group)
-            .state(States::DISABLED, is_disabled)
+            .state(States::DISABLED, is_disabled.clone())
             .accessible_role(AccessibleRole::RadioGroup)
-            .accessible_name(label);
-        for radio in radios {
-            group.child(radio);
-        }
-        group.id()
+            .accessible_name(label)
+            .children(|mount| {
+                let mut radios = Vec::with_capacity(options.len());
+                for (position, (_, option_label)) in options.into_iter().enumerate() {
+                    let radio_box = mount
+                        .element()
+                        .class(CLASSES.check_box)
+                        .children(|mount| [mount.element().class(CLASSES.radio_dot).id()])
+                        .id();
+                    let is_chosen = choice.is_chosen(mount.runtime(), position);
+                    let focusability = choice.focusability(mount.runtime(), position);
+                    let radio = CheckRow {
+                        role: AccessibleRole::RadioButton,
+                        variant: Some(CLASSES.radio),
+                        label: option_label,
+                        is_checked: is_chosen.into(),
+                        is_disabled: is_disabled.clone(),
+                        focusability: focusability.into(),
+                    }
+                    .mount(mount, radio_box, choice.handler(position));
+                    radios.push(radio);
+                }
+                choice.focus_follows_choice(mount, radios.clone());
+                radios
+            })
+            .id()
     }
 }
 

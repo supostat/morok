@@ -86,36 +86,35 @@ impl<Value: Clone + PartialEq + 'static> Tabs<Value, WithOptions> {
         } = self;
         let values = choices.iter().map(|(value, _)| value.clone()).collect();
         let choice = SingleChoice::new(mount.runtime(), selected, values, is_disabled.clone());
-        let mut tab_elements = Vec::with_capacity(choices.len());
-        for (position, (_, tab_label)) in choices.into_iter().enumerate() {
-            let label_text = mount.text(tab_label.clone()).id();
-            let is_chosen = choice.is_chosen(mount.runtime(), position);
-            let focusability = choice.focusability(mount.runtime(), position);
-            let tab = mount
-                .element()
-                .class(CLASSES.tab)
-                .state(States::CHECKED, is_chosen)
-                .state(States::DISABLED, is_disabled.clone())
-                .focusable(focusability)
-                .accessible_role(AccessibleRole::Tab)
-                .accessible_name(tab_label)
-                .accessible_actions(AccessibleActions::CLICK)
-                .on_event(choice.handler(position))
-                .child(label_text)
-                .id();
-            tab_elements.push(tab);
-        }
-        choice.focus_follows_choice(mount, tab_elements.clone());
-        let mut strip = mount.element();
-        strip
+        mount
+            .element()
             .class(CLASSES.tabs)
-            .state(States::DISABLED, is_disabled)
+            .state(States::DISABLED, is_disabled.clone())
             .accessible_role(AccessibleRole::TabList)
-            .accessible_name(label);
-        for tab in tab_elements {
-            strip.child(tab);
-        }
-        strip.id()
+            .accessible_name(label)
+            .children(|mount| {
+                let mut tab_elements = Vec::with_capacity(choices.len());
+                for (position, (_, tab_label)) in choices.into_iter().enumerate() {
+                    let is_chosen = choice.is_chosen(mount.runtime(), position);
+                    let focusability = choice.focusability(mount.runtime(), position);
+                    let tab = mount
+                        .element()
+                        .class(CLASSES.tab)
+                        .state(States::CHECKED, is_chosen)
+                        .state(States::DISABLED, is_disabled.clone())
+                        .focusable(focusability)
+                        .accessible_role(AccessibleRole::Tab)
+                        .accessible_name(tab_label.clone())
+                        .accessible_actions(AccessibleActions::CLICK)
+                        .on_event(choice.handler(position))
+                        .children(|mount| [mount.text(tab_label).id()])
+                        .id();
+                    tab_elements.push(tab);
+                }
+                choice.focus_follows_choice(mount, tab_elements.clone());
+                tab_elements
+            })
+            .id()
     }
 }
 

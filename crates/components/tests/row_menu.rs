@@ -93,14 +93,20 @@ fn device_row(mount: &mut Mount<'_>, index: Memo<usize>, menu: &RowMenu, classes
     let runtime = mount.runtime();
     let name = runtime.memo(move |runtime| format!("Device {}", runtime.get(index)));
     let hides_door = runtime.memo(move |runtime| runtime.get(index) % 7 == 0);
-    let name = mount.text(name).class(classes.name).id();
-    let door = mount
+    mount
         .element()
-        .class(classes.door)
-        .class_when(classes.door_hidden, hides_door)
-        .id();
-    menu.door(mount, door, index).accessible_name("More");
-    mount.element().class(classes.row).child(name).child(door).id()
+        .class(classes.row)
+        .children(|mount| {
+            let name = mount.text(name).class(classes.name).id();
+            let door = mount
+                .element()
+                .class(classes.door)
+                .class_when(classes.door_hidden, hides_door)
+                .id();
+            menu.door(mount, door, index).accessible_name("More");
+            [name, door]
+        })
+        .id()
 }
 
 /// The name of a device alone: the slot names no door.
@@ -108,8 +114,11 @@ fn row_without_door(mount: &mut Mount<'_>, index: Memo<usize>, _: &RowMenu, clas
     let name = mount
         .runtime()
         .memo(move |runtime| format!("Device {}", runtime.get(index)));
-    let name = mount.text(name).class(classes.name).id();
-    mount.element().class(classes.row).child(name).id()
+    mount
+        .element()
+        .class(classes.row)
+        .children(|mount| [mount.text(name).class(classes.name).id()])
+        .id()
 }
 
 /// A thousand devices in a view six rows high, with one menu for their rows.

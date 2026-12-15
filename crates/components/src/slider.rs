@@ -76,9 +76,6 @@ impl Slider {
         let thumb_place =
             runtime.memo(move |runtime| Declaration::Inset(Side::Left, fraction_of_box(runtime.get(fraction))));
         let number = runtime.memo(move |runtime| scale.numeric_value(runtime.get(value)));
-        let rail = mount.element().class(CLASSES.slider_rail).id();
-        let fill = mount.element().class(CLASSES.slider_fill).inline(fill_width).id();
-        let thumb = mount.element().class(CLASSES.slider_thumb).inline(thumb_place).id();
         let move_is_disabled = is_disabled.clone();
         let mut is_dragged = false;
         mount
@@ -122,9 +119,13 @@ impl Slider {
                 }
                 Propagation::Stop
             })
-            .child(rail)
-            .child(fill)
-            .child(thumb)
+            .children(|mount| {
+                [
+                    mount.element().class(CLASSES.slider_rail).id(),
+                    mount.element().class(CLASSES.slider_fill).inline(fill_width).id(),
+                    mount.element().class(CLASSES.slider_thumb).inline(thumb_place).id(),
+                ]
+            })
             .id()
     }
 }

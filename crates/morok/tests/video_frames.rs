@@ -110,9 +110,14 @@ impl Stage {
         };
         let mut video = None;
         let window = application.open_window(&options, |mount| {
-            let shown = Video::new(stream.id(), "Generated clip").mount(mount);
-            video = Some(shown);
-            mount.element().child(shown).id()
+            mount
+                .element()
+                .children(|mount| {
+                    let shown = Video::new(stream.id(), "Generated clip").mount(mount);
+                    video = Some(shown);
+                    [shown]
+                })
+                .id()
         });
         Self {
             application,

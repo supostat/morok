@@ -37,7 +37,6 @@ impl CheckRow {
             focusability,
         } = self;
         mount.build(indicator).state(States::CHECKED, is_checked.clone());
-        let label_text = mount.text(label.clone()).id();
         let mut row = mount.element();
         row.class(CLASSES.check);
         if let Some(variant) = variant {
@@ -47,11 +46,10 @@ impl CheckRow {
             .state(States::DISABLED, is_disabled)
             .focusable(focusability)
             .accessible_role(role)
-            .accessible_name(label)
+            .accessible_name(label.clone())
             .accessible_actions(AccessibleActions::CLICK)
             .on_event(handler)
-            .child(indicator)
-            .child(label_text)
+            .children(|mount| [indicator, mount.text(label).id()])
             .id()
     }
 }

@@ -46,10 +46,11 @@ impl Checkbox {
             label,
             is_disabled,
         } = self;
-        let mark = mount.kit_icon(KitIcon::Check).class(CLASSES.check_mark).id();
-        let mut check_box = mount.element();
-        check_box.class(CLASSES.check_box).child(mark);
-        let check_box = check_box.id();
+        let check_box = mount
+            .element()
+            .class(CLASSES.check_box)
+            .children(|mount| [mount.kit_icon(KitIcon::Check).class(CLASSES.check_mark).id()])
+            .id();
         let toggle_is_disabled = is_disabled.clone();
         CheckRow {
             role: AccessibleRole::CheckBox,

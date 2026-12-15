@@ -1,3 +1,5 @@
+use std::iter;
+
 use morok_core::accesskit::Role as AccessibleRole;
 use morok_core::{ElementId, ElementTree, Offset, OverlaySide};
 
@@ -33,33 +35,32 @@ impl PopoverPanel {
                 .memo(move |runtime| runtime.get(side) == OverlaySide::Above)
                 .into(),
         };
-        let arrow = mount
+        mount
             .element()
-            .class(CLASSES.popover_arrow)
-            .class_when(CLASSES.above, is_above)
-            .bind(edge_shift.clone(), |tree, arrow, edge_shift| {
-                point_back_at_anchor(tree, arrow, *edge_shift);
-            })
-            .id();
-        let title = self
-            .title
-            .clone()
-            .map(|title| mount.text(title).class(CLASSES.popover_title).id());
-        let message = self
-            .message
-            .clone()
-            .map(|message| mount.text(message).class(CLASSES.popover_message).id());
-        let content = self.content.as_ref().map(|content| content(mount));
-        let mut panel = mount.element();
-        panel
             .class(CLASSES.popover)
             .accessible_role(AccessibleRole::Dialog)
             .accessible_name(self.label.clone())
-            .child(arrow);
-        for part in title.into_iter().chain(message).chain(content) {
-            panel.child(part);
-        }
-        panel.id()
+            .children(|mount| {
+                let arrow = mount
+                    .element()
+                    .class(CLASSES.popover_arrow)
+                    .class_when(CLASSES.above, is_above)
+                    .bind(edge_shift.clone(), |tree, arrow, edge_shift| {
+                        point_back_at_anchor(tree, arrow, *edge_shift);
+                    })
+                    .id();
+                let title = self
+                    .title
+                    .clone()
+                    .map(|title| mount.text(title).class(CLASSES.popover_title).id());
+                let message = self
+                    .message
+                    .clone()
+                    .map(|message| mount.text(message).class(CLASSES.popover_message).id());
+                let content = self.content.as_ref().map(|content| content(mount));
+                iter::once(arrow).chain(title).chain(message).chain(content)
+            })
+            .id()
     }
 }
 

@@ -36,14 +36,20 @@ fn file_row(mount: &mut Mount<'_>, index: Memo<usize>) -> ElementId {
     let runtime = mount.runtime();
     let name = runtime.memo(move |runtime| format!("File {}", runtime.get(index)));
     let note = runtime.memo(move |runtime| format!("{} KB", runtime.get(index) * 4));
-    let icon = mount
-        .icon(FILE_ICON)
-        .inline(Declaration::Width(pixels(ICON_SIDE)))
-        .inline(Declaration::Height(pixels(ICON_SIDE)))
-        .id();
-    let name = mount.text(name).id();
-    let note = mount.text(note).id();
-    mount.element().child(icon).child(name).child(note).id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                mount
+                    .icon(FILE_ICON)
+                    .inline(Declaration::Width(pixels(ICON_SIDE)))
+                    .inline(Declaration::Height(pixels(ICON_SIDE)))
+                    .id(),
+                mount.text(name).id(),
+                mount.text(note).id(),
+            ]
+        })
+        .id()
 }
 
 /// A list of a hundred thousand files in a view 300 pixels wide, inside an element that hears
@@ -71,15 +77,6 @@ impl Files {
         let open_row = stage.runtime.signal(None);
         let around = stage.mount(move |mount| {
             let menu = RowMenu::new(open_row, |_, _| vec![MenuCommand::new("Show in Finder").into()]);
-            let view = RowList::new(ROWS, ROW_HEIGHT, file_row)
-                .on_open(move |_, index| list_opened.borrow_mut().push(index))
-                .row_menu(menu)
-                .label("Files")
-                .mount(mount);
-            mount
-                .build(view)
-                .inline(Declaration::Width(pixels(300.0)))
-                .inline(Declaration::Height(pixels(rows_in_view as f32 * ROW_HEIGHT)));
             mount
                 .element()
                 .on_event(move |_, event| match event {
@@ -89,7 +86,18 @@ impl Files {
                     }
                     _ => Propagation::Continue,
                 })
-                .child(view)
+                .children(|mount| {
+                    let view = RowList::new(ROWS, ROW_HEIGHT, file_row)
+                        .on_open(move |_, index| list_opened.borrow_mut().push(index))
+                        .row_menu(menu)
+                        .label("Files")
+                        .mount(mount);
+                    mount
+                        .build(view)
+                        .inline(Declaration::Width(pixels(300.0)))
+                        .inline(Declaration::Height(pixels(rows_in_view as f32 * ROW_HEIGHT)));
+                    [view]
+                })
                 .id()
         });
         stage.frame();

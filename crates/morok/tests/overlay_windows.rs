@@ -177,45 +177,45 @@ impl Stage {
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
-            let opener = Button::new("Open")
-                .on_press(move |runtime| runtime.update(is_open, |is_open| *is_open = !*is_open))
-                .mount(mount);
-            Popover::new(is_open)
-                .label("Clean up")
-                .content(move |mount| {
-                    Button::new("Clean up")
-                        .on_press(move |runtime| runtime.update(cleanups, |cleanups| *cleanups += 1))
-                        .mount(mount)
-                })
-                .attach(mount, opener);
-            let elsewhere = Button::new("Elsewhere").mount(mount);
-            let select = Select::new(sorting)
-                .option(0, "By name")
-                .option(1, "By size")
-                .option(2, "By kind")
-                .label("Sort order")
-                .mount(mount);
-            let files = Button::new("Files").mount(mount);
-            let command = |label: &'static str, name: &'static str| {
-                MenuCommand::new(label).on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
-            };
-            let menu_area = ContextMenu::new(vec![
-                command("Reveal", "reveal").into(),
-                command("Rename", "rename").into(),
-            ])
-            .mount(mount, files);
-            built = Some(Built {
-                opener,
-                elsewhere,
-                select,
-                menu_area,
-            });
             mount
                 .element()
-                .child(opener)
-                .child(elsewhere)
-                .child(select)
-                .child(menu_area)
+                .children(|mount| {
+                    let opener = Button::new("Open")
+                        .on_press(move |runtime| runtime.update(is_open, |is_open| *is_open = !*is_open))
+                        .mount(mount);
+                    Popover::new(is_open)
+                        .label("Clean up")
+                        .content(move |mount| {
+                            Button::new("Clean up")
+                                .on_press(move |runtime| runtime.update(cleanups, |cleanups| *cleanups += 1))
+                                .mount(mount)
+                        })
+                        .attach(mount, opener);
+                    let elsewhere = Button::new("Elsewhere").mount(mount);
+                    let select = Select::new(sorting)
+                        .option(0, "By name")
+                        .option(1, "By size")
+                        .option(2, "By kind")
+                        .label("Sort order")
+                        .mount(mount);
+                    let files = Button::new("Files").mount(mount);
+                    let command = |label: &'static str, name: &'static str| {
+                        MenuCommand::new(label)
+                            .on_choose(move |runtime| runtime.update(chosen, |chosen| chosen.push(name)))
+                    };
+                    let menu_area = ContextMenu::new(vec![
+                        command("Reveal", "reveal").into(),
+                        command("Rename", "rename").into(),
+                    ])
+                    .mount(mount, files);
+                    built = Some(Built {
+                        opener,
+                        elsewhere,
+                        select,
+                        menu_area,
+                    });
+                    [opener, elsewhere, select, menu_area]
+                })
                 .id()
         });
         Self {
