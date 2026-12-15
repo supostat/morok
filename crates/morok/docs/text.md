@@ -71,44 +71,42 @@ use morok::style::{Declaration, Display, FontStyle, TextDecoration, UserSelect};
 /// link counts how often it was opened.
 fn hint(mount: &mut Mount<'_>, opened: Signal<u32>) -> ElementId {
     let inline = || Declaration::Display(Display::Inline);
-    let start = mount.text("Read ").inline(inline()).id();
-    let guide = mount
-        .text("the guide")
-        .inline(inline())
-        .inline(Declaration::FontStyle(FontStyle::Italic))
-        .id();
-    let middle = mount.text(" first, or ").inline(inline()).id();
-    let link_words = mount.text("open it").inline(inline()).id();
-    let link = mount
-        .element()
-        .inline(inline())
-        .inline(Declaration::TextDecoration(TextDecoration::Underline))
-        .accessible_role(Role::Link)
-        .accessible_name("open it")
-        .accessible_actions(AccessibleActions::CLICK)
-        .on_event(move |runtime, event| {
-            let is_click = match event {
-                ElementEvent::Pointer(pointer) => matches!(pointer.kind, PointerEventKind::Clicked { .. }),
-                ElementEvent::Accessibility(action) => *action == AccessibilityAction::Click,
-                _ => false,
-            };
-            if !is_click {
-                return Propagation::Continue;
-            }
-            runtime.update(opened, |opened| *opened += 1);
-            Propagation::Stop
-        })
-        .child(link_words)
-        .id();
-    let end = mount.text(".").inline(inline()).id();
     mount
         .element()
         .inline(Declaration::UserSelect(UserSelect::Text))
-        .child(start)
-        .child(guide)
-        .child(middle)
-        .child(link)
-        .child(end)
+        .children(|mount| {
+            [
+                mount.text("Read ").inline(inline()).id(),
+                mount
+                    .text("the guide")
+                    .inline(inline())
+                    .inline(Declaration::FontStyle(FontStyle::Italic))
+                    .id(),
+                mount.text(" first, or ").inline(inline()).id(),
+                mount
+                    .element()
+                    .inline(inline())
+                    .inline(Declaration::TextDecoration(TextDecoration::Underline))
+                    .accessible_role(Role::Link)
+                    .accessible_name("open it")
+                    .accessible_actions(AccessibleActions::CLICK)
+                    .on_event(move |runtime, event| {
+                        let is_click = match event {
+                            ElementEvent::Pointer(pointer) => matches!(pointer.kind, PointerEventKind::Clicked { .. }),
+                            ElementEvent::Accessibility(action) => *action == AccessibilityAction::Click,
+                            _ => false,
+                        };
+                        if !is_click {
+                            return Propagation::Continue;
+                        }
+                        runtime.update(opened, |opened| *opened += 1);
+                        Propagation::Stop
+                    })
+                    .children(|mount| [mount.text("open it").inline(inline()).id()])
+                    .id(),
+                mount.text(".").inline(inline()).id(),
+            ]
+        })
         .id()
 }
 ```

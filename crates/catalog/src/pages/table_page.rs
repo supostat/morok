@@ -38,24 +38,28 @@ pub(crate) fn mount(mount: &mut Mount<'_>) -> ElementId {
     ]);
     let selected = mount.runtime().signal(vec![3]);
     let sort = mount.runtime().signal(None);
-    let table = Table::new(
-        TABLE_ROWS,
-        columns,
-        |_, row, column, text| {
-            match column {
-                DocumentColumn::Name => write!(text, "Document {}", row + 1),
-                DocumentColumn::Size => write!(text, "{}.{} MB", row % 900 + 1, row % 10),
-                DocumentColumn::Modified => write!(text, "Nov {}, {:02}:{:02}", row % 30 + 1, row % 24, row % 60),
-                DocumentColumn::Kind => write!(text, "{}", KINDS[row % KINDS.len()]),
-            }
-            .expect(WRITTEN);
-        },
-        selected,
-        sort,
-    )
-    .selection(RowSelection::Multiple)
-    .label("Documents")
-    .mount(mount);
-    let section = filled_section(mount, "A MILLION ROWS", table);
-    filled_page(mount, "Table", &[section])
+    filled_page(mount, "Table", |mount| {
+        [filled_section(mount, "A MILLION ROWS", |mount| {
+            Table::new(
+                TABLE_ROWS,
+                columns,
+                |_, row, column, text| {
+                    match column {
+                        DocumentColumn::Name => write!(text, "Document {}", row + 1),
+                        DocumentColumn::Size => write!(text, "{}.{} MB", row % 900 + 1, row % 10),
+                        DocumentColumn::Modified => {
+                            write!(text, "Nov {}, {:02}:{:02}", row % 30 + 1, row % 24, row % 60)
+                        }
+                        DocumentColumn::Kind => write!(text, "{}", KINDS[row % KINDS.len()]),
+                    }
+                    .expect(WRITTEN);
+                },
+                selected,
+                sort,
+            )
+            .selection(RowSelection::Multiple)
+            .label("Documents")
+            .mount(mount)
+        })]
+    })
 }

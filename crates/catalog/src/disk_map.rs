@@ -76,79 +76,82 @@ impl DiskMap {
         let view = mount.runtime().signal(self.view);
         let volume = mount.runtime().memo(move |runtime| runtime.get(place).volume());
 
-        let toolbar = Toolbar::new()
-            .title("DOMOVOI")
-            .spacer()
-            .item(move |mount| {
-                let [first_view, other_views @ ..] = ChartView::ALL;
-                let mut views = SegmentedControl::new(view).segment(first_view, first_view.title());
-                for shown in other_views {
-                    views = views.segment(shown, shown.title());
-                }
-                views.label("Chart").mount(mount)
-            })
-            .item(move |mount| {
-                Button::new("Clean up 66.2 GB")
-                    .primary()
-                    .on_press(move |runtime| runtime.set(is_asking_to_clean, true))
-                    .mount(mount)
-            })
-            .label("Disk map")
-            .mount(mount);
-        let sidebar = Sidebar::new(place)
-            .heading("VOLUMES")
-            .item(
-                SidebarItem::new(Place::Macintosh, Volume::Macintosh.name())
-                    .icon(KitIcon::Disk)
-                    .detail(Volume::Macintosh.capacity()),
-            )
-            .item(
-                SidebarItem::new(Place::Archive, Volume::Archive.name())
-                    .icon(KitIcon::Disk)
-                    .detail(Volume::Archive.capacity()),
-            )
-            .heading("RECOMMENDATIONS")
-            .item(
-                SidebarItem::new(Place::BuildCaches, "Build caches")
-                    .icon(KitIcon::Bolt)
-                    .detail("60 GB"),
-            )
-            .item(
-                SidebarItem::new(Place::Duplicates, "Duplicates")
-                    .icon(KitIcon::Copy)
-                    .detail("6 GB"),
-            )
-            .label("Volumes")
-            .mount(mount);
-        let chart = chart(mount, volume, view);
-        let details = details(mount, volume);
-        let body = mount
-            .element()
-            .class(CLASSES.disk_map_body)
-            .child(sidebar)
-            .child(chart)
-            .child(details)
-            .id();
-        let status_bar = StatusBar::new()
-            .text(status)
-            .spacer()
-            .text("model loaded · unloads in 5 min")
-            .label("Status")
-            .mount(mount);
-        let dialog = Dialog::new(is_asking_to_clean, "Clean up 66.2 GB?")
-            .message("Build caches and duplicates are removed. Xcode rebuilds its caches when it needs them.")
-            .default_action("Clean Up", move |runtime| {
-                runtime.set(status, String::from("Cleaned up 66.2 GB"));
-            })
-            .cancel_action("Cancel", |_| {})
-            .mount(mount);
         mount
             .element()
             .class(CLASSES.disk_map)
-            .child(toolbar)
-            .child(body)
-            .child(status_bar)
-            .child(dialog)
+            .children(|mount| {
+                [
+                    Toolbar::new()
+                        .title("DOMOVOI")
+                        .spacer()
+                        .item(move |mount| {
+                            let [first_view, other_views @ ..] = ChartView::ALL;
+                            let mut views = SegmentedControl::new(view).segment(first_view, first_view.title());
+                            for shown in other_views {
+                                views = views.segment(shown, shown.title());
+                            }
+                            views.label("Chart").mount(mount)
+                        })
+                        .item(move |mount| {
+                            Button::new("Clean up 66.2 GB")
+                                .primary()
+                                .on_press(move |runtime| runtime.set(is_asking_to_clean, true))
+                                .mount(mount)
+                        })
+                        .label("Disk map")
+                        .mount(mount),
+                    mount
+                        .element()
+                        .class(CLASSES.disk_map_body)
+                        .children(|mount| {
+                            [
+                                Sidebar::new(place)
+                                    .heading("VOLUMES")
+                                    .item(
+                                        SidebarItem::new(Place::Macintosh, Volume::Macintosh.name())
+                                            .icon(KitIcon::Disk)
+                                            .detail(Volume::Macintosh.capacity()),
+                                    )
+                                    .item(
+                                        SidebarItem::new(Place::Archive, Volume::Archive.name())
+                                            .icon(KitIcon::Disk)
+                                            .detail(Volume::Archive.capacity()),
+                                    )
+                                    .heading("RECOMMENDATIONS")
+                                    .item(
+                                        SidebarItem::new(Place::BuildCaches, "Build caches")
+                                            .icon(KitIcon::Bolt)
+                                            .detail("60 GB"),
+                                    )
+                                    .item(
+                                        SidebarItem::new(Place::Duplicates, "Duplicates")
+                                            .icon(KitIcon::Copy)
+                                            .detail("6 GB"),
+                                    )
+                                    .label("Volumes")
+                                    .mount(mount),
+                                chart(mount, volume, view),
+                                details(mount, volume),
+                            ]
+                        })
+                        .id(),
+                    StatusBar::new()
+                        .text(status)
+                        .spacer()
+                        .text("model loaded · unloads in 5 min")
+                        .label("Status")
+                        .mount(mount),
+                    Dialog::new(is_asking_to_clean, "Clean up 66.2 GB?")
+                        .message(
+                            "Build caches and duplicates are removed. Xcode rebuilds its caches when it needs them.",
+                        )
+                        .default_action("Clean Up", move |runtime| {
+                            runtime.set(status, String::from("Cleaned up 66.2 GB"));
+                        })
+                        .cancel_action("Cancel", |_| {})
+                        .mount(mount),
+                ]
+            })
             .id()
     }
 }
@@ -163,16 +166,17 @@ fn chart(mount: &mut Mount<'_>, volume: Memo<Volume>, view: Signal<ChartView>) -
     let is_sunburst = mount
         .runtime()
         .memo(move |runtime| runtime.get(view) == ChartView::Sunburst);
-    let canvas = mount
-        .canvas(shown)
-        .class(CLASSES.disk_map_canvas)
-        .accessible_role(Role::Image)
-        .accessible_name(description)
-        .id();
     mount
         .element()
         .class(CLASSES.disk_map_chart)
-        .child(canvas)
+        .children(|mount| {
+            [mount
+                .canvas(shown)
+                .class(CLASSES.disk_map_canvas)
+                .accessible_role(Role::Image)
+                .accessible_name(description)
+                .id()]
+        })
         .show(is_sunburst, move |mount| total(mount, volume))
         .id()
 }
@@ -183,13 +187,15 @@ fn total(mount: &mut Mount<'_>, volume: Memo<Volume>) -> ElementId {
     let capacity = mount
         .runtime()
         .memo(move |runtime| format!("used of {}", runtime.get(volume).capacity()));
-    let used = mount.text(used).class(CLASSES.disk_map_used).id();
-    let capacity = mount.text(capacity).class(CLASSES.disk_map_capacity).id();
     mount
         .element()
         .class(CLASSES.disk_map_total)
-        .child(used)
-        .child(capacity)
+        .children(|mount| {
+            [
+                mount.text(used).class(CLASSES.disk_map_used).id(),
+                mount.text(capacity).class(CLASSES.disk_map_capacity).id(),
+            ]
+        })
         .id()
 }
 
@@ -200,20 +206,19 @@ fn details(mount: &mut Mount<'_>, volume: Memo<Volume>) -> ElementId {
     let size = runtime.memo(move |runtime| runtime.get(volume).picked_folder().size.to_owned());
     let share = runtime.memo(move |runtime| runtime.get(volume).picked_folder().share);
     let note = runtime.memo(move |runtime| runtime.get(volume).picked_folder().note.to_owned());
-    let label = mount.text("SELECTED").class(CLASSES.disk_map_label).id();
-    let path = mount.text(path).class(CLASSES.disk_map_path).id();
-    let size = mount.text(size).class(CLASSES.disk_map_detail).id();
-    let share = ProgressBar::determinate(share)
-        .label("Share of the used space")
-        .mount(mount);
-    let note = mount.text(note).class(CLASSES.disk_map_note).id();
     mount
         .element()
         .class(CLASSES.disk_map_details)
-        .child(label)
-        .child(path)
-        .child(size)
-        .child(share)
-        .child(note)
+        .children(|mount| {
+            [
+                mount.text("SELECTED").class(CLASSES.disk_map_label).id(),
+                mount.text(path).class(CLASSES.disk_map_path).id(),
+                mount.text(size).class(CLASSES.disk_map_detail).id(),
+                ProgressBar::determinate(share)
+                    .label("Share of the used space")
+                    .mount(mount),
+                mount.text(note).class(CLASSES.disk_map_note).id(),
+            ]
+        })
         .id()
 }

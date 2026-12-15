@@ -19,21 +19,32 @@ pub(crate) fn mount(mount: &mut Mount<'_>) -> ElementId {
         .runtime()
         .memo(move |runtime| format!("name: \"{}\"", runtime.get(name)));
 
-    let name_field = TextField::new(name).placeholder("Name").label("Name").mount(mount);
-    let typed = readout(mount, typed);
-    let host_field = TextField::new(host).label("Host").mount(mount);
-    let port_field = TextField::new(port).label("Port").invalid(true).mount(mount);
-    let locked_field = TextField::new(locked).label("User").disabled(true).mount(mount);
-    let fields = column(mount, &[name_field, typed, host_field, port_field, locked_field]);
-    let search = SearchField::new(query)
-        .placeholder("Search")
-        .label("Search")
-        .mount(mount);
-    let searches = column(mount, &[search]);
-    let notes_area = TextArea::new(notes).placeholder("Notes").label("Notes").mount(mount);
-    let areas = column(mount, &[notes_area]);
-    let fields_section = section(mount, "TEXT FIELD", fields);
-    let search_section = section(mount, "SEARCH FIELD", searches);
-    let area_section = section(mount, "TEXT AREA", areas);
-    page(mount, "Text fields", &[fields_section, search_section, area_section])
+    page(mount, "Text fields", |mount| {
+        [
+            section(mount, "TEXT FIELD", |mount| {
+                column(mount, |mount| {
+                    [
+                        TextField::new(name).placeholder("Name").label("Name").mount(mount),
+                        readout(mount, typed),
+                        TextField::new(host).label("Host").mount(mount),
+                        TextField::new(port).label("Port").invalid(true).mount(mount),
+                        TextField::new(locked).label("User").disabled(true).mount(mount),
+                    ]
+                })
+            }),
+            section(mount, "SEARCH FIELD", |mount| {
+                column(mount, |mount| {
+                    [SearchField::new(query)
+                        .placeholder("Search")
+                        .label("Search")
+                        .mount(mount)]
+                })
+            }),
+            section(mount, "TEXT AREA", |mount| {
+                column(mount, |mount| {
+                    [TextArea::new(notes).placeholder("Notes").label("Notes").mount(mount)]
+                })
+            }),
+        ]
+    })
 }

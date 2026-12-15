@@ -28,48 +28,58 @@ pub(crate) fn mount(mount: &mut Mount<'_>) -> ElementId {
     let tree_selected = mount.runtime().signal(Some("crates"));
     let panel = mount.runtime().signal(Panel::General);
 
-    let single = List::new(
-        LIST_ROWS,
-        |row, label| write!(label, "Document {}", row + 1).expect(WRITTEN),
-        one_selected,
-    )
-    .label("Documents")
-    .mount(mount);
-    let multiple = List::new(
-        LIST_ROWS,
-        |row, label| write!(label, "Photo {}", row + 1).expect(WRITTEN),
-        several_selected,
-    )
-    .selection(RowSelection::Multiple)
-    .label("Photos")
-    .mount(mount);
-    let tree = Tree::new(folders(), expanded, tree_selected)
-        .label("Projects")
-        .mount(mount);
-    let lists = row(mount, &[single, multiple, tree]);
-    let tabs = Tabs::new(panel)
-        .tab(Panel::General, "General")
-        .tab(Panel::Sharing, "Sharing")
-        .tab(Panel::History, "History")
-        .label("Inspector")
-        .mount(mount);
     let panels = [
         (Panel::General, "Kind: folder · 12 items · 6.4 MB"),
         (Panel::Sharing, "Shared with nobody"),
         (Panel::History, "Created on Nov 3, modified today"),
     ]
     .map(|(shown, text)| (mount.runtime().memo(move |runtime| runtime.get(panel) == shown), text));
-    let mut tabbed = mount.element();
-    tabbed.class(CLASSES.page_tabbed).child(tabs);
-    for (is_shown, text) in panels {
-        tabbed.show(is_shown, move |mount| {
-            mount.text(text).class(CLASSES.page_tab_panel).id()
-        });
-    }
-    let tabbed = tabbed.id();
-    let lists_section = section(mount, "LIST AND TREE", lists);
-    let tabs_section = section(mount, "TABS", tabbed);
-    page(mount, "Collections", &[lists_section, tabs_section])
+
+    page(mount, "Collections", |mount| {
+        [
+            section(mount, "LIST AND TREE", |mount| {
+                row(mount, |mount| {
+                    [
+                        List::new(
+                            LIST_ROWS,
+                            |row, label| write!(label, "Document {}", row + 1).expect(WRITTEN),
+                            one_selected,
+                        )
+                        .label("Documents")
+                        .mount(mount),
+                        List::new(
+                            LIST_ROWS,
+                            |row, label| write!(label, "Photo {}", row + 1).expect(WRITTEN),
+                            several_selected,
+                        )
+                        .selection(RowSelection::Multiple)
+                        .label("Photos")
+                        .mount(mount),
+                        Tree::new(folders(), expanded, tree_selected)
+                            .label("Projects")
+                            .mount(mount),
+                    ]
+                })
+            }),
+            section(mount, "TABS", |mount| {
+                let mut tabbed = mount.element();
+                tabbed.class(CLASSES.page_tabbed).children(|mount| {
+                    [Tabs::new(panel)
+                        .tab(Panel::General, "General")
+                        .tab(Panel::Sharing, "Sharing")
+                        .tab(Panel::History, "History")
+                        .label("Inspector")
+                        .mount(mount)]
+                });
+                for (is_shown, text) in panels {
+                    tabbed.show(is_shown, move |mount| {
+                        mount.text(text).class(CLASSES.page_tab_panel).id()
+                    });
+                }
+                tabbed.id()
+            }),
+        ]
+    })
 }
 
 fn folder(key: &'static str, label: &str, children: Vec<TreeItem<&'static str>>) -> TreeItem<&'static str> {

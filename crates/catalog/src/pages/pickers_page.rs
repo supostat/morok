@@ -23,41 +23,47 @@ pub(crate) fn mount(mount: &mut Mount<'_>) -> ElementId {
         .runtime()
         .memo(move |runtime| format!("volume: {:?}, host: \"{}\"", runtime.get(volume), runtime.get(host)));
 
-    let select = Select::new(volume)
-        .option(Volume::Macintosh, "Macintosh HD")
-        .option(Volume::Archive, "Archive")
-        .option(Volume::TimeMachine, "Time Machine")
-        .label("Volume")
-        .mount(mount);
-    let locked = Select::new(locked_volume)
-        .option(Volume::Macintosh, "Macintosh HD")
-        .option(Volume::Archive, "Archive")
-        .label("Locked volume")
-        .disabled(true)
-        .mount(mount);
-    let selects = column(mount, &[select, locked]);
-    let combobox = Combobox::new(host)
-        .option("quartz.local")
-        .option("quartz-backup.local")
-        .option("domovoi.local")
-        .option("mneme.local")
-        .placeholder("Host")
-        .label("Host")
-        .mount(mount);
-    let invalid = Combobox::new(unknown_host)
-        .option("quartz.local")
-        .placeholder("Host")
-        .label("Host that is not known")
-        .invalid(true)
-        .mount(mount);
-    let comboboxes = column(mount, &[combobox, invalid]);
-    let picked = readout(mount, picked);
-    let select_section = section(mount, "SELECT", selects);
-    let combobox_section = section(mount, "COMBOBOX", comboboxes);
-    let picked_section = section(mount, "PICKED", picked);
-    page(
-        mount,
-        "Select and combobox",
-        &[select_section, combobox_section, picked_section],
-    )
+    page(mount, "Select and combobox", |mount| {
+        [
+            section(mount, "SELECT", |mount| {
+                column(mount, |mount| {
+                    [
+                        Select::new(volume)
+                            .option(Volume::Macintosh, "Macintosh HD")
+                            .option(Volume::Archive, "Archive")
+                            .option(Volume::TimeMachine, "Time Machine")
+                            .label("Volume")
+                            .mount(mount),
+                        Select::new(locked_volume)
+                            .option(Volume::Macintosh, "Macintosh HD")
+                            .option(Volume::Archive, "Archive")
+                            .label("Locked volume")
+                            .disabled(true)
+                            .mount(mount),
+                    ]
+                })
+            }),
+            section(mount, "COMBOBOX", |mount| {
+                column(mount, |mount| {
+                    [
+                        Combobox::new(host)
+                            .option("quartz.local")
+                            .option("quartz-backup.local")
+                            .option("domovoi.local")
+                            .option("mneme.local")
+                            .placeholder("Host")
+                            .label("Host")
+                            .mount(mount),
+                        Combobox::new(unknown_host)
+                            .option("quartz.local")
+                            .placeholder("Host")
+                            .label("Host that is not known")
+                            .invalid(true)
+                            .mount(mount),
+                    ]
+                })
+            }),
+            section(mount, "PICKED", |mount| readout(mount, picked)),
+        ]
+    })
 }

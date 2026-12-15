@@ -75,12 +75,17 @@ struct Thread {
 pub(crate) fn mount(mount: &mut Mount<'_>, work: &PageWork) -> ElementId {
     let thread_pane_width = mount.runtime().signal(THREAD_PANE_WIDTH);
     let work = work.clone();
-    let split_view = SplitView::new()
-        .pane(SplitPane::sized(thread_pane_width, THREAD_PANE_LIMITS, threads_pane))
-        .flexible(move |mount| feed_pane(mount, &work))
-        .label("Chat")
-        .mount(mount);
-    mount.element().class(CLASSES.chat).child(split_view).id()
+    mount
+        .element()
+        .class(CLASSES.chat)
+        .children(|mount| {
+            [SplitView::new()
+                .pane(SplitPane::sized(thread_pane_width, THREAD_PANE_LIMITS, threads_pane))
+                .flexible(move |mount| feed_pane(mount, &work))
+                .label("Chat")
+                .mount(mount)]
+        })
+        .id()
 }
 
 /// The threads, the newest first, under the button that starts one.
@@ -88,23 +93,29 @@ fn threads_pane(mount: &mut Mount<'_>) -> ElementId {
     let threads = mount
         .runtime()
         .signal((1..=THREADS).map(|number| Thread { number }).collect::<Vec<_>>());
-    let new_thread = Button::new("New thread")
-        .on_press(move |runtime| {
-            runtime.update(threads, |threads| {
-                let number = threads.len() + 1;
-                threads.insert(0, Thread { number });
-            });
-        })
-        .mount(mount);
-    let list = RowStack::new(
-        threads,
-        |thread: &Thread| thread.number,
-        THREAD_ESTIMATE,
-        |mount, thread| thread_row(mount, *thread),
+    pane(
+        mount,
+        |mount| {
+            Button::new("New thread")
+                .on_press(move |runtime| {
+                    runtime.update(threads, |threads| {
+                        let number = threads.len() + 1;
+                        threads.insert(0, Thread { number });
+                    });
+                })
+                .mount(mount)
+        },
+        |mount| {
+            RowStack::new(
+                threads,
+                |thread: &Thread| thread.number,
+                THREAD_ESTIMATE,
+                |mount, thread| thread_row(mount, *thread),
+            )
+            .label("Threads")
+            .mount(mount)
+        },
     )
-    .label("Threads")
-    .mount(mount);
-    pane(mount, new_thread, list)
 }
 
 /// The messages of the open thread under the button that scrolls to «Message 1000».
@@ -119,26 +130,48 @@ fn feed_pane(mount: &mut Mount<'_>, work: &PageWork) -> ElementId {
             text: MessageText::Streamed(answer),
         }))
         .collect::<Vec<_>>();
-    let scroll_to_asked = Button::new(format!("Message {ASKED_MESSAGE}"))
-        .on_press(move |runtime| runtime.set(asked, Some(ASKED_MESSAGE)))
-        .mount(mount);
-    let feed = RowStack::new(
-        messages,
-        |message: &Message| message.number,
-        MESSAGE_ESTIMATE,
-        message_row,
+    pane(
+        mount,
+        |mount| {
+            Button::new(format!("Message {ASKED_MESSAGE}"))
+                .on_press(move |runtime| runtime.set(asked, Some(ASKED_MESSAGE)))
+                .mount(mount)
+        },
+        |mount| {
+            RowStack::new(
+                messages,
+                |message: &Message| message.number,
+                MESSAGE_ESTIMATE,
+                message_row,
+            )
+            .follows_end()
+            .scroll_to(asked)
+            .label("Messages")
+            .mount(mount)
+        },
     )
-    .follows_end()
-    .scroll_to(asked)
-    .label("Messages")
-    .mount(mount);
-    pane(mount, scroll_to_asked, feed)
 }
 
-/// A pane of the chat: a bar with its button over its list.
-fn pane(mount: &mut Mount<'_>, button: ElementId, list: ElementId) -> ElementId {
-    let bar = mount.element().class(CLASSES.chat_bar).child(button).id();
-    mount.element().class(CLASSES.chat_pane).child(bar).child(list).id()
+/// A pane of the chat: a bar with the button `button` builds over the list `list` builds.
+fn pane(
+    mount: &mut Mount<'_>,
+    button: impl FnOnce(&mut Mount<'_>) -> ElementId,
+    list: impl FnOnce(&mut Mount<'_>) -> ElementId,
+) -> ElementId {
+    mount
+        .element()
+        .class(CLASSES.chat_pane)
+        .children(|mount| {
+            [
+                mount
+                    .element()
+                    .class(CLASSES.chat_bar)
+                    .children(|mount| [button(mount)])
+                    .id(),
+                list(mount),
+            ]
+        })
+        .id()
 }
 
 /// A message that runs to a line or two, or, one in ten, to as many as three hundred.
@@ -158,37 +191,45 @@ fn written_message(number: usize) -> Message {
 
 /// A message: who wrote it over what it says.
 fn message_row(mount: &mut Mount<'_>, message: &Message) -> ElementId {
-    let author = mount
-        .text(format!("Message {}", message.number))
-        .class(CLASSES.message_author)
-        .id();
-    let text = match message.text {
-        MessageText::Written { words } => mount.text(written_words(message.number, words)),
-        MessageText::Streamed(answer) => mount.text(answer),
-    }
-    .class(CLASSES.message_text)
-    .id();
-    mount.element().class(CLASSES.message).child(author).child(text).id()
+    mount
+        .element()
+        .class(CLASSES.message)
+        .children(|mount| {
+            [
+                mount
+                    .text(format!("Message {}", message.number))
+                    .class(CLASSES.message_author)
+                    .id(),
+                match message.text {
+                    MessageText::Written { words } => mount.text(written_words(message.number, words)),
+                    MessageText::Streamed(answer) => mount.text(answer),
+                }
+                .class(CLASSES.message_text)
+                .id(),
+            ]
+        })
+        .id()
 }
 
 /// A thread: its title, over the start of its last message for every other thread.
 fn thread_row(mount: &mut Mount<'_>, thread: Thread) -> ElementId {
-    let title = mount
-        .text(format!("Thread {}", thread.number))
-        .class(CLASSES.thread_title)
-        .id();
-    if thread.number.is_multiple_of(2) {
-        return mount.element().class(CLASSES.thread_row).child(title).id();
-    }
-    let preview = mount
-        .text(written_words(thread.number, PREVIEW_WORDS))
-        .class(CLASSES.thread_preview)
-        .id();
+    let shows_preview = !thread.number.is_multiple_of(2);
     mount
         .element()
         .class(CLASSES.thread_row)
-        .child(title)
-        .child(preview)
+        .children(|mount| {
+            let title = mount
+                .text(format!("Thread {}", thread.number))
+                .class(CLASSES.thread_title)
+                .id();
+            let preview = shows_preview.then(|| {
+                mount
+                    .text(written_words(thread.number, PREVIEW_WORDS))
+                    .class(CLASSES.thread_preview)
+                    .id()
+            });
+            iter::once(title).chain(preview)
+        })
         .id()
 }
 

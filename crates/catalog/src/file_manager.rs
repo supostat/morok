@@ -80,34 +80,7 @@ impl FileManager {
             FilePane::new(mount, PaneSide::Right, &ARCHIVE, filter),
         ];
 
-        let toolbar = Toolbar::new()
-            .item(move |mount| {
-                IconButton::new(KitIcon::Sidebar, "Fold the second pane")
-                    .toggled(is_second_pane_folded)
-                    .mount(mount)
-            })
-            .title("Quartz Commander")
-            .spacer()
-            .item(move |mount| {
-                SearchField::new(filter)
-                    .placeholder("Filter")
-                    .label("Filter")
-                    .mount(mount)
-            })
-            .label("Files")
-            .mount(mount);
         let [left, right] = panes;
-        let split_view = SplitView::new()
-            .flexible(move |mount| left.mount(mount, active))
-            .pane(
-                SplitPane::sized(second_pane_width, SECOND_PANE_LIMITS, move |mount| {
-                    right.mount(mount, active)
-                })
-                .collapsible(is_second_pane_folded),
-            )
-            .label("Panes")
-            .mount(mount);
-        let body = mount.element().class(CLASSES.file_manager_body).child(split_view).id();
         let selection = mount
             .runtime()
             .memo(move |runtime| selection_summary(runtime, &panes, active));
@@ -120,22 +93,55 @@ impl FileManager {
                 runtime.set(last_command, Some(said));
             }
         };
-        let status_bar = StatusBar::new()
-            .text(selection)
-            .command(function_key(5), "Copy", command(Command::Copy))
-            .command(function_key(6), "Move", command(Command::Move))
-            .command(function_key(7), "Folder", command(Command::NewFolder))
-            .command(function_key(8), "Delete", command(Command::Delete))
-            .spacer()
-            .text(status)
-            .label("Status")
-            .mount(mount);
         mount
             .element()
             .class(CLASSES.file_manager)
-            .child(toolbar)
-            .child(body)
-            .child(status_bar)
+            .children(|mount| {
+                [
+                    Toolbar::new()
+                        .item(move |mount| {
+                            IconButton::new(KitIcon::Sidebar, "Fold the second pane")
+                                .toggled(is_second_pane_folded)
+                                .mount(mount)
+                        })
+                        .title("Quartz Commander")
+                        .spacer()
+                        .item(move |mount| {
+                            SearchField::new(filter)
+                                .placeholder("Filter")
+                                .label("Filter")
+                                .mount(mount)
+                        })
+                        .label("Files")
+                        .mount(mount),
+                    mount
+                        .element()
+                        .class(CLASSES.file_manager_body)
+                        .children(|mount| {
+                            [SplitView::new()
+                                .flexible(move |mount| left.mount(mount, active))
+                                .pane(
+                                    SplitPane::sized(second_pane_width, SECOND_PANE_LIMITS, move |mount| {
+                                        right.mount(mount, active)
+                                    })
+                                    .collapsible(is_second_pane_folded),
+                                )
+                                .label("Panes")
+                                .mount(mount)]
+                        })
+                        .id(),
+                    StatusBar::new()
+                        .text(selection)
+                        .command(function_key(5), "Copy", command(Command::Copy))
+                        .command(function_key(6), "Move", command(Command::Move))
+                        .command(function_key(7), "Folder", command(Command::NewFolder))
+                        .command(function_key(8), "Delete", command(Command::Delete))
+                        .spacer()
+                        .text(status)
+                        .label("Status")
+                        .mount(mount),
+                ]
+            })
             .id()
     }
 }

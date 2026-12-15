@@ -43,54 +43,60 @@ pub(crate) fn mount(mount: &mut Mount<'_>, catalog: &Catalog, first_page: Page) 
         });
 
     let opening = catalog.link();
-    let toolbar = Toolbar::new()
-        .title("MOROK catalog")
-        .spacer()
-        .item(move |mount| {
-            SegmentedControl::new(appearance)
-                .segment(Appearance::System, "Auto")
-                .segment(Appearance::Light, "Light")
-                .segment(Appearance::Dark, "Dark")
-                .label("Appearance")
-                .mount(mount)
-        })
-        .item(move |mount| {
-            SegmentedControl::new(token_set)
-                .segment(TokenSet::Base, TokenSet::Base.title())
-                .segment(TokenSet::Ember, TokenSet::Ember.title())
-                .label("Tokens")
-                .mount(mount)
-        })
-        .item(move |mount| {
-            IconButton::new(KitIcon::Plus, "New window")
-                .on_press(move |runtime| opening.open_window_later(runtime.get(page)))
-                .mount(mount)
-        })
-        .label("Catalog")
-        .mount(mount);
-    let split_view = SplitView::new()
-        .pane(SplitPane::sized(sidebar_width, SIDEBAR_LIMITS, move |mount| {
-            pages_sidebar(mount, page)
-        }))
-        .flexible(move |mount| page_room(mount, page, &gallery, &work))
-        .label("Catalog")
-        .mount(mount);
-    let body = mount.element().class(CLASSES.catalog_body).child(split_view).id();
     let shown = mount
         .runtime()
         .memo(move |runtime| runtime.get(page).components().to_owned());
-    let status_bar = StatusBar::new()
-        .text(shown)
-        .spacer()
-        .text("⌘N — new window")
-        .label("Status")
-        .mount(mount);
     mount
         .element()
         .class(CLASSES.catalog_window)
-        .child(toolbar)
-        .child(body)
-        .child(status_bar)
+        .children(|mount| {
+            [
+                Toolbar::new()
+                    .title("MOROK catalog")
+                    .spacer()
+                    .item(move |mount| {
+                        SegmentedControl::new(appearance)
+                            .segment(Appearance::System, "Auto")
+                            .segment(Appearance::Light, "Light")
+                            .segment(Appearance::Dark, "Dark")
+                            .label("Appearance")
+                            .mount(mount)
+                    })
+                    .item(move |mount| {
+                        SegmentedControl::new(token_set)
+                            .segment(TokenSet::Base, TokenSet::Base.title())
+                            .segment(TokenSet::Ember, TokenSet::Ember.title())
+                            .label("Tokens")
+                            .mount(mount)
+                    })
+                    .item(move |mount| {
+                        IconButton::new(KitIcon::Plus, "New window")
+                            .on_press(move |runtime| opening.open_window_later(runtime.get(page)))
+                            .mount(mount)
+                    })
+                    .label("Catalog")
+                    .mount(mount),
+                mount
+                    .element()
+                    .class(CLASSES.catalog_body)
+                    .children(|mount| {
+                        [SplitView::new()
+                            .pane(SplitPane::sized(sidebar_width, SIDEBAR_LIMITS, move |mount| {
+                                pages_sidebar(mount, page)
+                            }))
+                            .flexible(move |mount| page_room(mount, page, &gallery, &work))
+                            .label("Catalog")
+                            .mount(mount)]
+                    })
+                    .id(),
+                StatusBar::new()
+                    .text(shown)
+                    .spacer()
+                    .text("⌘N — new window")
+                    .label("Status")
+                    .mount(mount),
+            ]
+        })
         .id()
 }
 

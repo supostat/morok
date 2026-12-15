@@ -90,23 +90,28 @@ pub(crate) fn mount(mount: &mut Mount<'_>, work: &PageWork) -> ElementId {
         commands(runtime, devices, row, unlinking, is_asking)
     });
     let doors = menu.clone();
-    let list = RowList::new(count, ROW_HEIGHT, move |mount, index| {
-        device_row(mount, devices, open_row, &doors, index)
-    })
-    .on_open(move |runtime, row| runtime.set(open_row, Some(row)))
-    .row_menu(menu)
-    .label("Devices")
-    .mount(mount);
-    let devices_section = filled_section(mount, "MY DEVICES", list);
-    let log = visibility_log(mount, changes);
-    let log_section = section(mount, "WHAT THE USER SEES", log);
-    let page = filled_page(mount, "Devices", &[devices_section, log_section]);
-    let dialog = unlink_dialog(mount, devices, unlinking, is_asking);
     mount
         .element()
         .class(CLASSES.page_layers)
-        .child(page)
-        .child(dialog)
+        .children(|mount| {
+            [
+                filled_page(mount, "Devices", |mount| {
+                    [
+                        filled_section(mount, "MY DEVICES", |mount| {
+                            RowList::new(count, ROW_HEIGHT, move |mount, index| {
+                                device_row(mount, devices, open_row, &doors, index)
+                            })
+                            .on_open(move |runtime, row| runtime.set(open_row, Some(row)))
+                            .row_menu(menu)
+                            .label("Devices")
+                            .mount(mount)
+                        }),
+                        section(mount, "WHAT THE USER SEES", |mount| visibility_log(mount, changes)),
+                    ]
+                }),
+                unlink_dialog(mount, devices, unlinking, is_asking),
+            ]
+        })
         .id()
 }
 
@@ -170,26 +175,40 @@ fn device_row(
     let is_current = runtime.memo(move |runtime| runtime.get(device).state == DeviceState::Current);
     let shows_menu = runtime.memo(move |runtime| runtime.get(open_row) == Some(runtime.get(index)));
 
-    let glyph = mount.kit_icon(KitIcon::Disk).class(CLASSES.device_glyph).id();
-    let name = mount.text(name).class(CLASSES.device_name).id();
-    let note = mount.text(note).class(CLASSES.device_note).id();
-    let texts = mount.element().class(CLASSES.device_texts).child(name).child(note).id();
-    let ellipsis = mount.text("…").id();
-    let door = mount
-        .element()
-        .class(CLASSES.device_door)
-        .class_when(CLASSES.door_hidden, is_current)
-        .child(ellipsis)
-        .id();
-    menu.door(mount, door, index).accessible_name("More");
     mount
         .element()
         .class(CLASSES.device_row)
         .class_when(CLASSES.menu_shown, shows_menu)
-        .child(glyph)
-        .child(texts)
-        .child(door)
+        .children(|mount| {
+            [
+                mount.kit_icon(KitIcon::Disk).class(CLASSES.device_glyph).id(),
+                mount
+                    .element()
+                    .class(CLASSES.device_texts)
+                    .children(|mount| {
+                        [
+                            mount.text(name).class(CLASSES.device_name).id(),
+                            mount.text(note).class(CLASSES.device_note).id(),
+                        ]
+                    })
+                    .id(),
+                device_door(mount, menu, index, is_current),
+            ]
+        })
         .id()
+}
+
+/// The door of the commands of a device: an ellipsis the menu of the row opens from, hidden
+/// while `is_hidden` holds.
+fn device_door(mount: &mut Mount<'_>, menu: &RowMenu, index: Memo<usize>, is_hidden: Memo<bool>) -> ElementId {
+    let door = mount
+        .element()
+        .class(CLASSES.device_door)
+        .class_when(CLASSES.door_hidden, is_hidden)
+        .children(|mount| [mount.text("…").id()])
+        .id();
+    menu.door(mount, door, index).accessible_name("More");
+    door
 }
 
 /// The question unlinking asks: «Cancel» is its main answer, and «Unlink» takes the device off

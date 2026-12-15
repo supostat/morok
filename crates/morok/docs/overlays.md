@@ -47,42 +47,47 @@ fn document_actions(mount: &mut Mount<'_>) -> ElementId {
     let is_info_open = mount.runtime().signal(false);
     let chosen = mount.runtime().signal(String::new());
 
-    let more = toggle(mount, "More", is_menu_open);
-    Menu::new(
-        is_menu_open,
-        vec![
-            MenuCommand::new("Duplicate")
-                .on_choose(move |runtime| runtime.set(chosen, String::from("duplicate")))
-                .into(),
-            MenuItem::submenu(
-                "Export",
-                vec![MenuCommand::new("PDF").into(), MenuCommand::new("Plain text").into()],
-            ),
-            MenuItem::separator(),
-            MenuCommand::new("Move to Trash")
-                .destructive()
-                .note("Items in the Trash are deleted after 30 days.")
-                .on_choose(move |runtime| runtime.set(chosen, String::from("trash")))
-                .into(),
-        ],
-    )
-    .label("Document actions")
-    .align_end()
-    .attach(mount, more);
+    mount
+        .element()
+        .children(|mount| {
+            let more = toggle(mount, "More", is_menu_open);
+            Menu::new(
+                is_menu_open,
+                vec![
+                    MenuCommand::new("Duplicate")
+                        .on_choose(move |runtime| runtime.set(chosen, String::from("duplicate")))
+                        .into(),
+                    MenuItem::submenu(
+                        "Export",
+                        vec![MenuCommand::new("PDF").into(), MenuCommand::new("Plain text").into()],
+                    ),
+                    MenuItem::separator(),
+                    MenuCommand::new("Move to Trash")
+                        .destructive()
+                        .note("Items in the Trash are deleted after 30 days.")
+                        .on_choose(move |runtime| runtime.set(chosen, String::from("trash")))
+                        .into(),
+                ],
+            )
+            .label("Document actions")
+            .align_end()
+            .attach(mount, more);
 
-    let info = toggle(mount, "Info", is_info_open);
-    Popover::new(is_info_open)
-        .title("Notes.txt")
-        .message("12 KB, changed today.")
-        .content(move |mount| {
-            Button::new("Done")
-                .on_press(move |runtime| runtime.set(is_info_open, false))
-                .mount(mount)
+            let info = toggle(mount, "Info", is_info_open);
+            Popover::new(is_info_open)
+                .title("Notes.txt")
+                .message("12 KB, changed today.")
+                .content(move |mount| {
+                    Button::new("Done")
+                        .on_press(move |runtime| runtime.set(is_info_open, false))
+                        .mount(mount)
+                })
+                .label("Document info")
+                .attach(mount, info);
+
+            [more, info]
         })
-        .label("Document info")
-        .attach(mount, info);
-
-    mount.element().child(more).child(info).id()
+        .id()
 }
 ```
 
@@ -145,25 +150,31 @@ fn trash(mount: &mut Mount<'_>) -> ElementId {
     let is_asking = mount.runtime().signal(false);
     let toasts = mount.runtime().signal(Vec::new());
 
-    let empty = Button::new("Empty Trash…")
-        .on_press(move |runtime| runtime.set(is_asking, true))
-        .mount(mount);
-    let dialog = Dialog::new(is_asking, "Empty the Trash?")
-        .message("This cannot be undone.")
-        .cancel_action("Cancel", |_| {})
-        .default_action("Empty", move |runtime| {
-            runtime.update(toasts, |toasts| {
-                toasts.push(Toast {
-                    id: 1,
-                    title: String::from("Trash emptied"),
-                    detail: None,
-                    tone: ToastTone::Success,
-                });
-            });
+    mount
+        .element()
+        .children(|mount| {
+            [
+                Button::new("Empty Trash…")
+                    .on_press(move |runtime| runtime.set(is_asking, true))
+                    .mount(mount),
+                Dialog::new(is_asking, "Empty the Trash?")
+                    .message("This cannot be undone.")
+                    .cancel_action("Cancel", |_| {})
+                    .default_action("Empty", move |runtime| {
+                        runtime.update(toasts, |toasts| {
+                            toasts.push(Toast {
+                                id: 1,
+                                title: String::from("Trash emptied"),
+                                detail: None,
+                                tone: ToastTone::Success,
+                            });
+                        });
+                    })
+                    .mount(mount),
+                ToastStack::new(toasts).mount(mount),
+            ]
         })
-        .mount(mount);
-    let toast_stack = ToastStack::new(toasts).mount(mount);
-    mount.element().child(empty).child(dialog).child(toast_stack).id()
+        .id()
 }
 ```
 

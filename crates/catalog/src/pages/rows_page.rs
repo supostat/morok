@@ -67,18 +67,22 @@ pub(crate) fn mount(mount: &mut Mount<'_>, gallery: &Gallery, work: &PageWork) -
         Some(index) => runtime.with(tracks, |tracks| format!("Opened {}", tracks[index].title)),
         None => String::from("Nothing opened yet"),
     });
-    let readouts = [readout(mount, read), readout(mount, clock), readout(mount, last_opened)];
-    let status = row(mount, &readouts);
-
     let icon = gallery.track_icon();
-    let list = RowList::new(count, ROW_HEIGHT, move |mount, index| {
-        track_row(mount, icon, tracks, index)
+    filled_page(mount, "Rows", |mount| {
+        [
+            row(mount, |mount| {
+                [readout(mount, read), readout(mount, clock), readout(mount, last_opened)]
+            }),
+            filled_section(mount, "TEN THOUSAND TRACKS", |mount| {
+                RowList::new(count, ROW_HEIGHT, move |mount, index| {
+                    track_row(mount, icon, tracks, index)
+                })
+                .on_open(move |runtime, index| runtime.set(opened, Some(index)))
+                .label("Tracks")
+                .mount(mount)
+            }),
+        ]
     })
-    .on_open(move |runtime, index| runtime.set(opened, Some(index)))
-    .label("Tracks")
-    .mount(mount);
-    let section = filled_section(mount, "TEN THOUSAND TRACKS", list);
-    filled_page(mount, "Rows", &[status, section])
 }
 
 /// The plate of a track: its glyph, and its title over a note on its length and format.
@@ -91,11 +95,25 @@ fn track_row(mount: &mut Mount<'_>, icon: IconId, tracks: Signal<Vec<Track>>, in
         let index = runtime.get(index);
         runtime.with(tracks, |tracks| tracks[index].note.clone())
     });
-    let glyph = mount.icon(icon).class(CLASSES.track_glyph).id();
-    let title = mount.text(title).class(CLASSES.track_title).id();
-    let note = mount.text(note).class(CLASSES.track_note).id();
-    let texts = mount.element().class(CLASSES.track_texts).child(title).child(note).id();
-    mount.element().class(CLASSES.track_row).child(glyph).child(texts).id()
+    mount
+        .element()
+        .class(CLASSES.track_row)
+        .children(|mount| {
+            [
+                mount.icon(icon).class(CLASSES.track_glyph).id(),
+                mount
+                    .element()
+                    .class(CLASSES.track_texts)
+                    .children(|mount| {
+                        [
+                            mount.text(title).class(CLASSES.track_title).id(),
+                            mount.text(note).class(CLASSES.track_note).id(),
+                        ]
+                    })
+                    .id(),
+            ]
+        })
+        .id()
 }
 
 /// Reads the tracks on a thread of their own into `tracks`, a batch at a time.

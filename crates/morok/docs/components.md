@@ -6,7 +6,8 @@ The components of the kit are in `morok::components`. Every one is built the sam
 2. Methods chained after it, each taking the component by value, give it the rest: `label`,
    `placeholder`, `disabled`, `on_press`.
 3. `mount(mount)` builds its elements and returns the outermost as an `ElementId`, which the
-   application puts into the tree like any element of its own.
+   application gives its parent among the children `children` builds, like any element of its
+   own.
 
 ```rust
 use morok::components::view::Mount;
@@ -17,13 +18,19 @@ fn sign_in(mount: &mut Mount<'_>) -> ElementId {
     let name = mount.runtime().signal(String::new());
     let is_nameless = mount.runtime().memo(move |runtime| runtime.get(name).is_empty());
 
-    let field = TextField::new(name).placeholder("Name").label("Name").mount(mount);
-    let button = Button::new("Sign in")
-        .primary()
-        .disabled(is_nameless)
-        .on_press(move |runtime| runtime.set(name, String::new()))
-        .mount(mount);
-    mount.element().child(field).child(button).id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                TextField::new(name).placeholder("Name").label("Name").mount(mount),
+                Button::new("Sign in")
+                    .primary()
+                    .disabled(is_nameless)
+                    .on_press(move |runtime| runtime.set(name, String::new()))
+                    .mount(mount),
+            ]
+        })
+        .id()
 }
 ```
 
@@ -93,14 +100,20 @@ fn export_settings(mount: &mut Mount<'_>) -> ElementId {
     let scale = mount.runtime().signal(1.0);
     let keeps_metadata = mount.runtime().signal(true);
 
-    let quality = RadioGroup::new(quality)
-        .option(Quality::Draft, "Draft")
-        .option(Quality::Final, "Final")
-        .label("Quality")
-        .mount(mount);
-    let scale = Slider::new(scale).range(0.5..=4.0, 0.5).label("Scale").mount(mount);
-    let metadata = Switch::new(keeps_metadata, "Keep metadata").mount(mount);
-    mount.element().child(quality).child(scale).child(metadata).id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                RadioGroup::new(quality)
+                    .option(Quality::Draft, "Draft")
+                    .option(Quality::Final, "Final")
+                    .label("Quality")
+                    .mount(mount),
+                Slider::new(scale).range(0.5..=4.0, 0.5).label("Scale").mount(mount),
+                Switch::new(keeps_metadata, "Keep metadata").mount(mount),
+            ]
+        })
+        .id()
 }
 ```
 
@@ -182,8 +195,7 @@ use morok::reactive::Memo;
 
 fn file_row(mount: &mut Mount<'_>, row: Memo<usize>) -> ElementId {
     let name = mount.runtime().memo(move |runtime| format!("File {}", runtime.get(row) + 1));
-    let name = mount.text(name).id();
-    mount.element().child(name).id()
+    mount.element().children(|mount| [mount.text(name).id()]).id()
 }
 
 fn files(mount: &mut Mount<'_>) -> ElementId {
@@ -230,10 +242,14 @@ use morok::reactive::{Memo, Signal};
 
 fn device_row(mount: &mut Mount<'_>, row: Memo<usize>, menu: &RowMenu) -> ElementId {
     let name = mount.runtime().memo(move |runtime| format!("Device {}", runtime.get(row) + 1));
-    let name = mount.text(name).id();
-    let door = mount.text("…").id();
-    menu.door(mount, door, row).accessible_name("More");
-    mount.element().child(name).child(door).id()
+    mount
+        .element()
+        .children(|mount| {
+            let door = mount.text("…").id();
+            menu.door(mount, door, row).accessible_name("More");
+            [mount.text(name).id(), door]
+        })
+        .id()
 }
 
 fn devices(mount: &mut Mount<'_>, open_row: Signal<Option<usize>>) -> ElementId {
@@ -291,8 +307,7 @@ struct Message {
 }
 
 fn message_row(mount: &mut Mount<'_>, message: &Message) -> ElementId {
-    let text = mount.text(message.text).id();
-    mount.element().child(text).id()
+    mount.element().children(|mount| [mount.text(message.text).id()]).id()
 }
 
 fn chat(mount: &mut Mount<'_>, messages: Signal<Vec<Message>>, shown: Signal<Option<u64>>) -> ElementId {
@@ -350,20 +365,26 @@ use morok::core::ElementId;
 
 fn workbench(mount: &mut Mount<'_>) -> ElementId {
     let sidebar_width = mount.runtime().signal(220.0);
-    let toolbar = Toolbar::new()
-        .title("Workbench")
-        .spacer()
-        .item(|mount| IconButton::new(KitIcon::Plus, "New document").mount(mount))
-        .label("Workbench")
-        .mount(mount);
-    let panes = SplitView::new()
-        .pane(SplitPane::sized(sidebar_width, 160.0..=320.0, |mount| {
-            mount.text("Places").id()
-        }))
-        .flexible(|mount| mount.text("The document").id())
-        .label("Workbench")
-        .mount(mount);
-    mount.element().child(toolbar).child(panes).id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                Toolbar::new()
+                    .title("Workbench")
+                    .spacer()
+                    .item(|mount| IconButton::new(KitIcon::Plus, "New document").mount(mount))
+                    .label("Workbench")
+                    .mount(mount),
+                SplitView::new()
+                    .pane(SplitPane::sized(sidebar_width, 160.0..=320.0, |mount| {
+                        mount.text("Places").id()
+                    }))
+                    .flexible(|mount| mount.text("The document").id())
+                    .label("Workbench")
+                    .mount(mount),
+            ]
+        })
+        .id()
 }
 ```
 

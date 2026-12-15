@@ -94,10 +94,16 @@ fn agreement(mount: &mut Mount<'_>) -> ElementId {
         .runtime()
         .memo(move |runtime| !(runtime.get(has_read) && runtime.get(has_agreed)));
 
-    let read = Checkbox::new(has_read, "I have read the terms").mount(mount);
-    let agreed = Checkbox::new(has_agreed, "I agree").mount(mount);
-    let go_on = Button::new("Continue").primary().disabled(cannot_go_on).mount(mount);
-    mount.element().child(read).child(agreed).child(go_on).id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                Checkbox::new(has_read, "I have read the terms").mount(mount),
+                Checkbox::new(has_agreed, "I agree").mount(mount),
+                Button::new("Continue").primary().disabled(cannot_go_on).mount(mount),
+            ]
+        })
+        .id()
 }
 ```
 
@@ -153,17 +159,21 @@ fn notes(mount: &mut Mount<'_>) -> ElementId {
         })
     });
 
-    let field = SearchField::new(query)
-        .placeholder("Search")
-        .label("Search the notes")
-        .mount(mount);
-    let clear = Button::new("Clear")
-        .on_press(move |runtime| runtime.set(query, String::new()))
-        .mount(mount);
-    let mut column = mount.element();
-    column.child(field).child(clear);
-    column.for_each(shown, |note| note.clone(), |mount, note| mount.text(note.as_str()).id());
-    column.id()
+    mount
+        .element()
+        .children(|mount| {
+            [
+                SearchField::new(query)
+                    .placeholder("Search")
+                    .label("Search the notes")
+                    .mount(mount),
+                Button::new("Clear")
+                    .on_press(move |runtime| runtime.set(query, String::new()))
+                    .mount(mount),
+            ]
+        })
+        .for_each(shown, |note| note.clone(), |mount, note| mount.text(note.as_str()).id())
+        .id()
 }
 ```
 

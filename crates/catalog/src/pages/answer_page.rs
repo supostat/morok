@@ -127,49 +127,39 @@ pub(crate) fn mount(mount: &mut Mount<'_>, work: &PageWork) -> ElementId {
     let status = mount.runtime().signal(String::from(NO_LINK_PRESSED));
     let streamed = mount.runtime().signal(String::new());
     start_streaming(mount, work, streamed);
-    let status_line = mount.text(status).class(CLASSES.answer_status).id();
-    let text = ScrollView::new(move |mount| answer_text(mount, status, streamed))
-        .label("Answer")
-        .mount(mount);
     mount
         .element()
         .class(CLASSES.answer)
-        .child(status_line)
-        .child(text)
+        .children(|mount| {
+            [
+                mount.text(status).class(CLASSES.answer_status).id(),
+                ScrollView::new(move |mount| answer_text(mount, status, streamed))
+                    .label("Answer")
+                    .mount(mount),
+            ]
+        })
         .id()
 }
 
 fn answer_text(mount: &mut Mount<'_>, status: Signal<String>, streamed: Signal<String>) -> ElementId {
-    let heading = mount.text(HEADING).class(CLASSES.answer_heading).id();
-    let inline_paragraph = paragraph(mount, &INLINE_PARAGRAPH, status);
-    let link_paragraph = paragraph(mount, &LINK_PARAGRAPH, status);
-    let code = mount.text(CODE_BLOCK).id();
-    let code_block = holding(mount, CLASSES.answer_code_block, &[code]);
-    let quote_words = spans(mount, &QUOTE, status);
-    let quote = holding(mount, CLASSES.answer_quote, &quote_words);
-    let list = list(mount, &LIST, status);
-    let table = table(mount);
-    let streamed_words = mount.text(streamed).class(CLASSES.answer_streamed).id();
-    let last_paragraph = holding(mount, CLASSES.answer_paragraph, &[streamed_words]);
-    holding(
-        mount,
-        CLASSES.answer_text,
-        &[
-            heading,
-            inline_paragraph,
-            link_paragraph,
-            code_block,
-            quote,
-            list,
-            table,
-            last_paragraph,
-        ],
-    )
+    holding(mount, CLASSES.answer_text, |mount| {
+        [
+            mount.text(HEADING).class(CLASSES.answer_heading).id(),
+            paragraph(mount, &INLINE_PARAGRAPH, status),
+            paragraph(mount, &LINK_PARAGRAPH, status),
+            holding(mount, CLASSES.answer_code_block, |mount| [mount.text(CODE_BLOCK).id()]),
+            holding(mount, CLASSES.answer_quote, |mount| spans(mount, &QUOTE, status)),
+            list(mount, &LIST, status),
+            table(mount),
+            holding(mount, CLASSES.answer_paragraph, |mount| {
+                [mount.text(streamed).class(CLASSES.answer_streamed).id()]
+            }),
+        ]
+    })
 }
 
 fn paragraph(mount: &mut Mount<'_>, words: &[Span], status: Signal<String>) -> ElementId {
-    let spans = spans(mount, words, status);
-    holding(mount, CLASSES.answer_paragraph, &spans)
+    holding(mount, CLASSES.answer_paragraph, |mount| spans(mount, words, status))
 }
 
 /// The inline elements of `words`, in order.
@@ -180,10 +170,9 @@ fn spans(mount: &mut Mount<'_>, words: &[Span], status: Signal<String>) -> Vec<E
             Span::Plain(words) => mount.text(words).class(CLASSES.answer_words).id(),
             Span::Strong(words) => mount.text(words).class(CLASSES.answer_strong).id(),
             Span::Emphasis(words) => mount.text(words).class(CLASSES.answer_emphasis).id(),
-            Span::Code(words) => {
-                let text = mount.text(words).class(CLASSES.answer_words).id();
-                holding(mount, CLASSES.answer_code, &[text])
-            }
+            Span::Code(words) => holding(mount, CLASSES.answer_code, |mount| {
+                [mount.text(words).class(CLASSES.answer_words).id()]
+            }),
             Span::Link(words) => link(mount, words, status),
         })
         .collect()
@@ -191,7 +180,6 @@ fn spans(mount: &mut Mount<'_>, words: &[Span], status: Signal<String>) -> Vec<E
 
 /// A link: a press on it, or the click of an assistive technology, names it on the status line.
 fn link(mount: &mut Mount<'_>, words: &'static str, status: Signal<String>) -> ElementId {
-    let text = mount.text(words).class(CLASSES.answer_words).id();
     mount
         .element()
         .class(CLASSES.answer_link)
@@ -205,7 +193,7 @@ fn link(mount: &mut Mount<'_>, words: &'static str, status: Signal<String>) -> E
             runtime.set(status, format!("Opened {words}"));
             Propagation::Stop
         })
-        .child(text)
+        .children(|mount| [mount.text(words).class(CLASSES.answer_words).id()])
         .id()
 }
 
@@ -221,52 +209,57 @@ fn opens_link(event: &ElementEvent<'_>) -> bool {
 
 /// A list of items, each its words and then the list it holds, if it holds one.
 fn list(mount: &mut Mount<'_>, items: &[Item], status: Signal<String>) -> ElementId {
-    let items: Vec<ElementId> = items
-        .iter()
-        .map(|item| {
-            let mut children = spans(mount, item.words, status);
-            if !item.items.is_empty() {
-                let nested = item
-                    .items
-                    .iter()
-                    .copied()
-                    .map(|words| Item { words, items: &[] })
-                    .collect::<Vec<_>>();
-                children.push(list(mount, &nested, status));
-            }
-            holding(mount, CLASSES.answer_item, &children)
-        })
-        .collect();
-    holding(mount, CLASSES.answer_list, &items)
+    holding(mount, CLASSES.answer_list, |mount| {
+        items
+            .iter()
+            .map(|item| {
+                holding(mount, CLASSES.answer_item, |mount| {
+                    let mut children = spans(mount, item.words, status);
+                    if !item.items.is_empty() {
+                        let nested = item
+                            .items
+                            .iter()
+                            .copied()
+                            .map(|words| Item { words, items: &[] })
+                            .collect::<Vec<_>>();
+                        children.push(list(mount, &nested, status));
+                    }
+                    children
+                })
+            })
+            .collect::<Vec<_>>()
+    })
 }
 
 /// The table on a grid: a cell for every word of [`TABLE`], row by row.
 fn table(mount: &mut Mount<'_>) -> ElementId {
-    let cells: Vec<ElementId> = TABLE
-        .iter()
-        .enumerate()
-        .flat_map(|(row, cells)| cells.iter().map(move |cell| (row == 0, *cell)))
-        .map(|(is_head, words)| {
-            let text = mount.text(words).id();
-            let class = if is_head {
-                CLASSES.answer_head
-            } else {
-                CLASSES.answer_cell
-            };
-            holding(mount, class, &[text])
-        })
-        .collect();
-    holding(mount, CLASSES.answer_table, &cells)
+    holding(mount, CLASSES.answer_table, |mount| {
+        TABLE
+            .iter()
+            .enumerate()
+            .flat_map(|(row, cells)| cells.iter().map(move |cell| (row == 0, *cell)))
+            .map(|(is_head, words)| {
+                let class = if is_head {
+                    CLASSES.answer_head
+                } else {
+                    CLASSES.answer_cell
+                };
+                holding(mount, class, |mount| [mount.text(words).id()])
+            })
+            .collect::<Vec<_>>()
+    })
 }
 
-/// An element of `class` that holds `children`, in order.
-fn holding(mount: &mut Mount<'_>, class: Class, children: &[ElementId]) -> ElementId {
-    let mut element = mount.element();
-    element.class(class);
-    for child in children {
-        element.child(*child);
-    }
-    element.id()
+/// An element of `class` that holds what `children` builds, in order.
+fn holding<Children>(
+    mount: &mut Mount<'_>,
+    class: Class,
+    children: impl FnOnce(&mut Mount<'_>) -> Children,
+) -> ElementId
+where
+    Children: IntoIterator<Item = ElementId>,
+{
+    mount.element().class(class).children(children).id()
 }
 
 /// Grows `streamed` into [`STREAMED_ANSWER`] a word at a time, until it is whole or the page

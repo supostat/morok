@@ -40,49 +40,51 @@ struct DroppedPicture {
 /// onto it from any window of the catalog or an image file dropped on it from Finder, and gives
 /// the file back when the picture of a file is dragged out of it.
 pub(crate) fn mount(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
-    let meadow_fits = fitted_pictures(mount, gallery, GalleryPicture::Meadow);
-    let dunes_fits = fitted_pictures(mount, gallery, GalleryPicture::Dunes);
-    let natural = picture_cell(
-        mount,
-        &[CLASSES.page_picture],
-        gallery,
-        GalleryPicture::Meadow,
-        "natural size",
-    );
-    let unreadable = picture_cell(
-        mount,
-        &[CLASSES.page_picture, CLASSES.boxed],
-        gallery,
-        GalleryPicture::Unreadable,
-        "unreadable bytes",
-    );
-    let states = row(mount, &[natural, unreadable]);
-    let swatch = picture_cell(
-        mount,
-        &[CLASSES.page_picture],
-        gallery,
-        GalleryPicture::Swatch,
-        "computed pixels",
-    );
-    let clip = clip_player(mount, gallery);
-    let computed = row(mount, &[swatch, clip]);
-    let zone = drop_zone(mount, gallery.clone());
-    let png_section = section(mount, "OBJECT-FIT · PNG", meadow_fits);
-    let jpeg_section = section(mount, "OBJECT-FIT · JPEG", dunes_fits);
-    let states_section = section(mount, "NATURAL SIZE AND UNREADABLE", states);
-    let computed_section = section(mount, "PIXELS AND VIDEO", computed);
-    let drop_section = section(mount, "DRAG AND DROP", zone);
-    page(
-        mount,
-        "Images",
-        &[
-            png_section,
-            jpeg_section,
-            states_section,
-            computed_section,
-            drop_section,
-        ],
-    )
+    page(mount, "Images", |mount| {
+        [
+            section(mount, "OBJECT-FIT · PNG", |mount| {
+                fitted_pictures(mount, gallery, GalleryPicture::Meadow)
+            }),
+            section(mount, "OBJECT-FIT · JPEG", |mount| {
+                fitted_pictures(mount, gallery, GalleryPicture::Dunes)
+            }),
+            section(mount, "NATURAL SIZE AND UNREADABLE", |mount| {
+                row(mount, |mount| {
+                    [
+                        picture_cell(
+                            mount,
+                            &[CLASSES.page_picture],
+                            gallery,
+                            GalleryPicture::Meadow,
+                            "natural size",
+                        ),
+                        picture_cell(
+                            mount,
+                            &[CLASSES.page_picture, CLASSES.boxed],
+                            gallery,
+                            GalleryPicture::Unreadable,
+                            "unreadable bytes",
+                        ),
+                    ]
+                })
+            }),
+            section(mount, "PIXELS AND VIDEO", |mount| {
+                row(mount, |mount| {
+                    [
+                        picture_cell(
+                            mount,
+                            &[CLASSES.page_picture],
+                            gallery,
+                            GalleryPicture::Swatch,
+                            "computed pixels",
+                        ),
+                        clip_player(mount, gallery),
+                    ]
+                })
+            }),
+            section(mount, "DRAG AND DROP", |mount| drop_zone(mount, gallery.clone())),
+        ]
+    })
 }
 
 /// A clip the page plays from the moment it shows, in a frame, with a button under it that
@@ -95,8 +97,7 @@ fn clip_player(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
     let clip = gallery
         .add_clip()
         .expect("a page plays a clip only in a window of a catalog that lives");
-    let video = Video::new(clip.video(), "Generated clip").mount(mount);
-    let frame = mount.element().class(CLASSES.page_picture).child(video).id();
+    let video = clip.video();
     let is_playing = mount.runtime().signal(true);
     mount
         .runtime()
@@ -105,32 +106,37 @@ fn clip_player(mount: &mut Mount<'_>, gallery: &Gallery) -> ElementId {
         let label = if runtime.get(is_playing) { "Pause" } else { "Play" };
         label.to_owned()
     });
-    let button = Button::new(label)
-        .on_press(move |runtime| runtime.update(is_playing, |is_playing| *is_playing = !*is_playing))
-        .mount(mount);
     mount
         .element()
         .class(CLASSES.page_picture_cell)
-        .child(frame)
-        .child(button)
+        .children(|mount| {
+            [
+                mount
+                    .element()
+                    .class(CLASSES.page_picture)
+                    .children(|mount| [Video::new(video, "Generated clip").mount(mount)])
+                    .id(),
+                Button::new(label)
+                    .on_press(move |runtime| runtime.update(is_playing, |is_playing| *is_playing = !*is_playing))
+                    .mount(mount),
+            ]
+        })
         .id()
 }
 
 /// The picture in a box under every fit, each with the name of its fit under it.
 fn fitted_pictures(mount: &mut Mount<'_>, gallery: &Gallery, picture: GalleryPicture) -> ElementId {
-    let cells: Vec<ElementId> = FITS
-        .iter()
-        .map(|(fit_name, fit)| {
+    row(mount, |mount| {
+        FITS.map(|(fit_name, fit)| {
             picture_cell(
                 mount,
-                &[CLASSES.page_picture, CLASSES.boxed, *fit],
+                &[CLASSES.page_picture, CLASSES.boxed, fit],
                 gallery,
                 picture,
                 fit_name,
             )
         })
-        .collect();
-    row(mount, &cells)
+    })
 }
 
 /// A picture in a frame of the classes, with a caption under it. The pointer drags the
@@ -142,26 +148,27 @@ fn picture_cell(
     picture: GalleryPicture,
     caption: &str,
 ) -> ElementId {
-    let image = Image::new(gallery.image(picture), picture.label()).mount(mount);
-    let mut frame = mount.element();
-    for class in frame_classes {
-        frame.class(*class);
-    }
-    let frame = frame
-        .drag_source(move |_| {
-            Some(DragStart {
-                payload: picture.payload(),
-                reach: DragReach::Surface,
-            })
-        })
-        .child(image)
-        .id();
-    let caption = mount.text(caption).class(CLASSES.page_picture_caption).id();
     mount
         .element()
         .class(CLASSES.page_picture_cell)
-        .child(frame)
-        .child(caption)
+        .children(|mount| {
+            let mut frame = mount.element();
+            for class in frame_classes {
+                frame.class(*class);
+            }
+            [
+                frame
+                    .drag_source(move |_| {
+                        Some(DragStart {
+                            payload: picture.payload(),
+                            reach: DragReach::Surface,
+                        })
+                    })
+                    .children(|mount| [Image::new(gallery.image(picture), picture.label()).mount(mount)])
+                    .id(),
+                mount.text(caption).class(CLASSES.page_picture_caption).id(),
+            ]
+        })
         .id()
 }
 
@@ -173,47 +180,50 @@ fn drop_zone(mount: &mut Mount<'_>, gallery: Gallery) -> ElementId {
     let is_empty = mount
         .runtime()
         .memo(move |runtime| runtime.with(dropped, Vec::is_empty));
-    let zone = mount
-        .element()
-        .class(CLASSES.page_drop_zone)
-        .drop_target(&[
-            PayloadType::Files,
-            PayloadType::Custom(String::from(GalleryPicture::DRAGGED_TYPE)),
-        ])
-        .drag_source(move |runtime| {
-            let file = runtime.with(dropped, |dropped| {
-                dropped.first().and_then(|picture| picture.file.clone())
-            })?;
-            Some(DragStart {
-                payload: Payload {
-                    files: vec![file],
-                    ..Payload::default()
-                },
-                reach: DragReach::System,
-            })
-        })
-        .on_event(move |runtime, event| {
-            if let ElementEvent::Drag(drag) = event
-                && drag.kind == DragEventKind::Dropped
-            {
-                take_drop(runtime, &gallery, drag.payload, dropped, said);
-            }
-            Propagation::Continue
-        })
-        .show(is_empty, |mount| {
+    column(mount, |mount| {
+        [
             mount
-                .text("Drop a picture or an image file here")
-                .class(CLASSES.page_drop_hint)
-                .id()
-        })
-        .for_each(
-            dropped,
-            |dropped| dropped.picture.id(),
-            |mount, dropped| Image::new(dropped.picture.id(), dropped.label.clone()).mount(mount),
-        )
-        .id();
-    let said = readout(mount, said);
-    column(mount, &[zone, said])
+                .element()
+                .class(CLASSES.page_drop_zone)
+                .drop_target(&[
+                    PayloadType::Files,
+                    PayloadType::Custom(String::from(GalleryPicture::DRAGGED_TYPE)),
+                ])
+                .drag_source(move |runtime| {
+                    let file = runtime.with(dropped, |dropped| {
+                        dropped.first().and_then(|picture| picture.file.clone())
+                    })?;
+                    Some(DragStart {
+                        payload: Payload {
+                            files: vec![file],
+                            ..Payload::default()
+                        },
+                        reach: DragReach::System,
+                    })
+                })
+                .on_event(move |runtime, event| {
+                    if let ElementEvent::Drag(drag) = event
+                        && drag.kind == DragEventKind::Dropped
+                    {
+                        take_drop(runtime, &gallery, drag.payload, dropped, said);
+                    }
+                    Propagation::Continue
+                })
+                .show(is_empty, |mount| {
+                    mount
+                        .text("Drop a picture or an image file here")
+                        .class(CLASSES.page_drop_hint)
+                        .id()
+                })
+                .for_each(
+                    dropped,
+                    |dropped| dropped.picture.id(),
+                    |mount, dropped| Image::new(dropped.picture.id(), dropped.label.clone()).mount(mount),
+                )
+                .id(),
+            readout(mount, said),
+        ]
+    })
 }
 
 /// Shows what a drop on the zone carries: a picture of the catalog as the gallery holds it, an
