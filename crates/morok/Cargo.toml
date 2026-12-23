@@ -23,10 +23,13 @@ morok-css.workspace = true
 objc2.workspace = true
 objc2-app-kit = { workspace = true, features = [
   "NSApplication",
+  "NSButton",
   "NSColor",
+  "NSControl",
   "NSDragging",
   "NSEvent",
   "NSGraphicsContext",
+  "NSImage",
   "NSMenu",
   "NSMenuItem",
   "NSPasteboard",
@@ -99,6 +102,10 @@ harness = false
 
 [[test]]
 name = "title_bar"
+harness = false
+
+[[test]]
+name = "status_item"
 harness = false
 
 [[test]]

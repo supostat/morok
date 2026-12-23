@@ -28,8 +28,8 @@ pub use morok_core as core;
 pub use morok_platform::{
     Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, Display,
     FontError, FrameImage, FrameStatistics, MainSender, PanelLevel, PanelOptions, PanelSpaces, Picture, RendererError,
-    RingSector, Timer, TitleBar, UnsupportedFrame, VideoFrame, VideoSource, WindowOptions, WindowVisibility,
-    register_font_file as register_font,
+    RingSector, StatusItem, Timer, TitleBar, UnsupportedFrame, VideoFrame, VideoSource, WindowOptions,
+    WindowVisibility, register_font_file as register_font,
 };
 pub use morok_reactive as reactive;
 pub use morok_style as style;

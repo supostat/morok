@@ -7,12 +7,12 @@ use objc2::rc::Retained;
 use objc2_app_kit::NSImage;
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
-    CGBitmapContextCreate, CGBitmapContextCreateImage, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo,
-    kCGColorSpaceSRGB,
+    CGBitmapContextCreate, CGColorSpace, CGContext, CGImage, CGImageAlphaInfo, kCGColorSpaceSRGB,
 };
 use objc2_foundation::NSSize;
 
 use crate::frame_image::FrameImage;
+use crate::premultiplied_image::premultiplied_image;
 use crate::render::offscreen_target::OffscreenTarget;
 use crate::render::pixel_rect::PixelRect;
 use crate::render::renderer::Renderer;
@@ -55,22 +55,7 @@ impl DragPicture {
             let start = (row * surface.width + shown.x) * BYTES_PER_PIXEL;
             pixels.extend_from_slice(&surface.pixels[start..start + row_length]);
         }
-        // SAFETY: the name is a constant of Core Graphics.
-        let color_space = CGColorSpace::with_name(Some(unsafe { kCGColorSpaceSRGB }));
-        // SAFETY: the buffer holds `height` rows of `width` pixels of red, green, blue and
-        // alpha, premultiplied, and outlives the context.
-        let context = unsafe {
-            CGBitmapContextCreate(
-                pixels.as_mut_ptr().cast::<c_void>(),
-                shown.width,
-                shown.height,
-                BITS_PER_CHANNEL,
-                row_length,
-                color_space.as_deref(),
-                CGImageAlphaInfo::PremultipliedLast.0,
-            )
-        }?;
-        let bitmap = CGBitmapContextCreateImage(Some(&context))?;
+        let bitmap = premultiplied_image(&mut pixels, shown.width, shown.height)?;
         let scale = f64::from(geometry.scale);
         let size = NSSize::new(shown.width as f64 / scale, shown.height as f64 / scale);
         Some(Self {

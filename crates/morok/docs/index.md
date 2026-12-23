@@ -21,6 +21,7 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `PanelOptions` | How a panel opens: the size of its surface, its top left corner on the desktop, its level and its desktops. | — | `crates/platform/src/panel_options.rs` |
 | `PanelLevel` | How high a panel stands: over the windows of every application, or over floating panels too. | — | `crates/platform/src/panel_level.rs` |
 | `PanelSpaces` | Whether a panel shows on every desktop or on the one it opened on. | — | `crates/platform/src/panel_spaces.rs` |
+| `StatusItem` | An item of the application in the menu bar of the system: a template icon, a title beside it, and a handler or a menu of the system for the click; it tells where it lies, so that a panel opens under it. | — | `crates/platform/src/status_item.rs` |
 | `Display` | A display of the Mac as `Application::displays` finds it: its frame and visible part on the desktop, its scale, whether the pointer is on it. | — | `crates/platform/src/display.rs` |
 | `Appearance` | Whether the application follows the system or shows itself light or dark. | `crates/catalog/src/catalog_window.rs` | `crates/platform/src/appearance.rs` |
 | `ApplicationError` | Why `Application::new` could not start: the renderer could not be created, or the style sheet does not hold the classes of the kit where the components look for them. | `crates/catalog/src/catalog.rs` | `crates/morok/src/application_error.rs` |

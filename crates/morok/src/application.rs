@@ -7,7 +7,7 @@ use morok_components::view::{Mount, Surfaces};
 use morok_core::{ElementId, FrameScheduler, IconId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
     Appearance, AtlasStatistics, BgraPixels, CanvasPainter, Display, MainSender, PanelOptions, PasteboardClipboard,
-    Picture, RendererError, SurfaceSettings, Timer, VideoSource, WindowOptions,
+    Picture, RendererError, StatusItem, SurfaceSettings, Timer, VideoSource, WindowOptions,
 };
 use morok_reactive::Runtime;
 use morok_style::Theme;
@@ -242,6 +242,14 @@ impl Application {
     /// title at once, and every bar after it; a second call takes the place of the first.
     pub fn set_quit_title(&self, title: &str) {
         self.platform.set_quit_title(title);
+    }
+
+    /// Shows an item of the application in the menu bar of the system: `icon`, an icon the
+    /// application took with [`add_icon`](Self::add_icon), drawn by the system in the colour of
+    /// the bar, and `title` beside it. The item stays in the bar until the value returned is
+    /// dropped; [`StatusItem::frame`] tells where a panel opened under it goes.
+    pub fn show_status_item(&self, icon: IconId, title: &str) -> StatusItem {
+        StatusItem::show(&self.platform, icon, title)
     }
 
     /// Takes an icon of the application as SVG, for [`Mount::icon`] to show in any window.

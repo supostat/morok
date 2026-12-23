@@ -248,6 +248,11 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
   applications in full screen. It shows only what its surface draws, takes the keyboard, and
   tells the application when it loses it. The kit gives the displays; the application places the
   panel. An overlay stays a child window of the window of its anchor.
+- The status item (`Application::show_status_item`) — an `NSStatusItem` of variable length whose
+  button shows a kit icon as a template image and a title as plain text. The system draws the
+  icon in the colour of the bar; a click runs a handler or shows a menu of the system built from
+  `NativeMenuItem` lines. Its frame is the place of the button along the bar over the band of the
+  menu bar of its display, so a panel the application opens there lies under the item.
 - `ToastStack`, `Dialog` and `Sheet` stay inside the window: toasts stack in the bottom right
   corner of its surface, a dialog and a sheet stand over a scrim that covers it.
 - `ContextMenu`: `native` mode (`NSMenu`, the default) or `custom` (a Metal window).

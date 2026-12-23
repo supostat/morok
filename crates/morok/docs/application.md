@@ -242,6 +242,83 @@ A handler of a component opens a panel through [`defer`](#defer-what-a-handler-c
 as it opens a window. The window test `crates/morok/tests/panel_windows.rs` opens two panels, types
 into the first, moves and resizes it, and drops the second while it has the keyboard.
 
+## The status item
+
+`Application::show_status_item` puts an item of the application into the menu bar of the system:
+an icon the application took with `add_icon`, then a title beside it, such as the time a timer
+counts. It returns a `StatusItem` that stays in the bar until it is dropped.
+
+- The system draws the icon in the colour of the bar, light or dark, and pressed: the kit hands
+  it over as a template of 18 points, and only its alpha counts.
+- `StatusItem::set_icon` and `StatusItem::set_title` change what the item shows; an empty title
+  leaves the icon alone.
+- `StatusItem::on_click` names what runs once the user clicked the item, on a later turn of the
+  run loop.
+- `StatusItem::set_menu` gives the item a menu of the system built from lines of
+  `morok::core::NativeMenuItem`: a click shows it in place of running `on_click`, and
+  `StatusItem::on_menu_command` names what runs with the `id` of the line chosen. `None` takes
+  the menu away.
+- `StatusItem::frame` tells where the item lies, in points of the desktop as `Display` measures
+  them: along the bar where its button lies, and down to the bottom of the menu bar of its
+  display. A panel whose top left corner is the bottom left corner of the frame opens under the
+  item, below the menu bar.
+
+The application decides what a click opens. An item with a timer that opens a panel under itself
+on a click, and closes it on the next; the handler holds the item by a `Weak` link, since the
+item holds the handler:
+
+```rust,no_run
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use morok::components::Button;
+use morok::core::{IconId, Point, Size};
+use morok::{Application, Panel, PanelLevel, PanelOptions, PanelSpaces, StatusItem};
+
+const TIMER_PANEL_SIZE: Size = Size {
+    width: 280.0,
+    height: 120.0,
+};
+
+fn show_timer(application: &Application, icon: IconId) -> Rc<StatusItem> {
+    let item = Rc::new(application.show_status_item(icon, "25:00"));
+    let shown: Rc<RefCell<Option<Panel>>> = Rc::default();
+    let opening = application.clone();
+    let placed_under = Rc::downgrade(&item);
+    item.on_click(move || {
+        if shown.borrow_mut().take().is_some() {
+            return;
+        }
+        let Some(item) = placed_under.upgrade() else {
+            return;
+        };
+        let frame = item.frame();
+        let options = PanelOptions {
+            content_size: TIMER_PANEL_SIZE,
+            top_left: Point {
+                x: frame.x,
+                y: frame.y + frame.height,
+            },
+            level: PanelLevel::Floating,
+            spaces: PanelSpaces::EveryDesktop,
+        };
+        let panel = opening.open_panel(&options, |mount| Button::new("Stop the timer").mount(mount));
+        *shown.borrow_mut() = Some(panel);
+    });
+    item
+}
+```
+
+In the runs of the window test on macOS 26.1, while an application in full screen was in front,
+the system kept the window of the button above the top of the screen and off the active desktop;
+on a desktop without one it was not checked. So `frame` takes from that window only the place
+along the bar, and the band from the display. The window test
+`crates/morok/tests/status_item.rs` finds that window among the windows of the application and
+the button in it: it reads the template icon and the title, sends the action of the button as a
+click does, checks `set_icon`, `set_title` and the frame, and sees the button go once the item is
+dropped. How the icon looks in a light and in a dark bar, and the menu a click shows, a person
+accepts on the page `Presence` of the catalog.
+
 ## The lock of the screen
 
 `Application::is_screen_locked` tells whether the screen of the session the application runs in
