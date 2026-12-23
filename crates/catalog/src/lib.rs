@@ -1,9 +1,11 @@
 //! The catalog of the morok UI kit: an application that shows every family of the components
 //! of the kit on a page of its own, in both color schemes and under two sets of token values,
-//! and five screens of real applications built from them — a two-pane file manager, a disk
+//! and six screens of real applications built from them — a two-pane file manager, a disk
 //! map that draws a sunburst on a canvas, the devices of an account with a menu of commands for
-//! each, the feed of a chat an answer streams into beside its threads, and a chat answer of
-//! paragraphs, links, code, a quote, a list and a table that may be selected and copied. It is
+//! each, the feed of a chat an answer streams into beside its threads, a chat answer of
+//! paragraphs, links, code, a quote, a list and a table that may be selected and copied, and
+//! the presence of the application on the Mac: panels over the windows of every application,
+//! the menu bar alone with a status item, and a window under its title bar. It is
 //! built on the published crates of the kit alone, with stylesheets and tokens of its own
 //! compiled by its build script.
 
@@ -32,6 +34,7 @@ mod page_work;
 mod pages;
 mod pane_side;
 mod picked_folder;
+mod presence;
 pub mod styles;
 mod stylesheets;
 mod sunburst;
@@ -63,6 +66,7 @@ pub use pages::feed_page::{ASKED_MESSAGE, MESSAGES, THREADS};
 pub use pages::rows_page::TRACKS;
 pub use pages::table_page::TABLE_ROWS;
 pub use picked_folder::PickedFolder;
+pub use presence::{ITEM_PANEL_SIZE, SEARCH_PANEL_SIZE, UNDER_TITLE_WINDOW_TITLE};
 pub use stylesheets::{EMBER_TOKENS_STYLESHEET, STYLESHEETS, TOKENS_STYLESHEET};
 pub use sunburst::Sunburst;
 pub use sunburst_sector::SunburstSector;

@@ -1,6 +1,6 @@
 [package]
 name = "morok-catalog"
-description = "The catalog of the morok UI kit: every component family on a page of its own, and five screens built from them"
+description = "The catalog of the morok UI kit: every component family on a page of its own, and six screens built from them"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,13 +25,17 @@ objc2.workspace = true
 objc2-app-kit = { workspace = true, features = [
   "NSAccessibilityConstants",
   "NSApplication",
+  "NSButton",
+  "NSControl",
   "NSEvent",
   "NSGraphicsContext",
+  "NSImage",
   "NSMenu",
   "NSMenuItem",
   "NSPasteboard",
   "NSPasteboardItem",
   "NSResponder",
+  "NSRunningApplication",
   "NSScreen",
   "NSView",
   "NSWindow",
@@ -79,4 +83,8 @@ harness = false
 
 [[test]]
 name = "wire_rich_text"
+harness = false
+
+[[test]]
+name = "wire_presence"
 harness = false

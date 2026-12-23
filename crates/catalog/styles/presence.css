@@ -1,0 +1,23 @@
+/* The page Presence opens what lies beyond the windows of the catalog: panels over the windows
+   of every application, and a window that runs its content under its title bar. */
+
+/* A panel shows only what its surface draws: its outermost element gives it its background,
+   its border and its corners. */
+.presence-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--color-line-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+/* The title bar lies over the top of the window, so the page starts below its band. */
+.presence-under-title-bar {
+  height: 100%;
+  padding-top: var(--space-12);
+  background-color: var(--color-surface);
+}

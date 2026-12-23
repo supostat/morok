@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use morok::components::view::Mount;
 use morok::reactive::Signal;
-use morok::{MainSender, Runtime, Timer};
+use morok::{Application, MainSender, Runtime, Timer};
 
 use crate::catalog::CatalogLink;
+use crate::presence::Presence;
 use crate::visibility_change::VisibilityChange;
 
 /// What a page starts beside its components: threads that hand their results to the main
@@ -44,6 +45,12 @@ impl PageWork {
     /// has closed.
     pub(crate) fn visibility_changes(&self) -> Option<Signal<Vec<VisibilityChange>>> {
         self.catalog.visibility_changes()
+    }
+
+    /// Changes what the page Presence shows beyond the windows of the catalog once the event
+    /// the application is handling is over; nothing once the catalog has closed.
+    pub(crate) fn change_presence(&self, change: impl FnOnce(&Presence, &Application, &CatalogLink) + 'static) {
+        self.catalog.change_presence(change);
     }
 
     /// Runs `work` on the signals every `interval` until the timer returned is dropped. None

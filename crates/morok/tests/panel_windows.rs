@@ -26,7 +26,9 @@ const INDICATOR_SIZE: Size = Size {
     width: 320.0,
     height: 80.0,
 };
-const INDICATOR_TOP_LEFT: Point = Point { x: 260.0, y: 320.0 };
+/// A corner between whole points, where the indicator is asked to open.
+const INDICATOR_TOP_LEFT: Point = Point { x: 260.4, y: 320.6 };
+const INDICATOR_OPENED_AT: Point = Point { x: 260.0, y: 321.0 };
 const MOVED_TOP_LEFT: Point = Point { x: 240.0, y: 180.0 };
 const SMALLER_SIZE: Size = Size {
     width: 360.0,
@@ -100,6 +102,13 @@ fn main() -> ExitCode {
         );
         return expectations.report("panel windows");
     };
+    check_where_it_opened(
+        &indicator,
+        INDICATOR_OPENED_AT,
+        INDICATOR_SIZE,
+        main_thread,
+        &mut expectations,
+    );
     check_the_focus_passing(&application, &search, &indicator, &mut expectations);
     check_moving_and_resizing(&application, &search, main_thread, &mut expectations);
     check_dropping_the_key_panel(&application, indicator, &mut expectations);

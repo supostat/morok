@@ -2,6 +2,7 @@ use std::cell::{Cell, Ref, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
+use morok::components::KitIcon;
 use morok::core::Size;
 use morok::reactive::Signal;
 use morok::{
@@ -15,6 +16,7 @@ use crate::gallery::Gallery;
 use crate::gradient_source::GradientSource;
 use crate::page::Page;
 use crate::page_work::PageWork;
+use crate::presence::Presence;
 use crate::styles::STYLE_SHEET;
 use crate::token_set::TokenSet;
 use crate::tokens::{DARK, LIGHT};
@@ -142,6 +144,24 @@ impl CatalogLink {
         }
     }
 
+    /// Changes what the page Presence shows beyond the windows of the catalog once the event the
+    /// application is handling is over; nothing once the catalog has closed.
+    pub(crate) fn change_presence(&self, change: impl FnOnce(&Presence, &Application, &Self) + 'static) {
+        let link = self.clone();
+        self.defer(move |application| {
+            if let Some(shared) = link.shared.upgrade() {
+                change(&shared.presence, application, &link);
+            }
+        });
+    }
+
+    /// Runs `act` on what the page Presence shows at once; nothing once the catalog has closed.
+    pub(crate) fn with_presence(&self, act: impl FnOnce(&Presence)) {
+        if let Some(shared) = self.shared.upgrade() {
+            act(&shared.presence);
+        }
+    }
+
     /// Runs `work` with the application of the catalog once the event the application is
     /// handling is over; nothing runs once the catalog has closed.
     fn defer(&self, work: impl FnOnce(&Application) + 'static) {
@@ -164,6 +184,7 @@ struct Shared {
     token_set: Signal<TokenSet>,
     /// What the user saw change of the windows and of the screen since the launch, oldest first.
     visibility_changes: Signal<Vec<VisibilityChange>>,
+    presence: Presence,
 }
 
 impl Catalog {
@@ -183,6 +204,9 @@ impl Catalog {
                 runtime.signal(Vec::new()),
             )
         });
+        let status_icon = application
+            .add_icon(KitIcon::Flag.svg())
+            .expect("the icons of the kit are SVG");
         let shared = Rc::new_cyclic(|shared| {
             let dropping = CatalogLink { shared: shared.clone() };
             let playing = CatalogLink { shared: shared.clone() };
@@ -200,6 +224,7 @@ impl Catalog {
                 appearance,
                 token_set,
                 visibility_changes,
+                presence: Presence::new(status_icon),
             }
         });
         let catalog = Self { shared };

@@ -68,7 +68,8 @@ impl<Content> Panel<Content> {
         self.view.scale()
     }
 
-    /// Moves the panel so that its top left corner lies at `top_left`, in points of the desktop.
+    /// Moves the panel so that its top left corner lies at `top_left`, in points of the desktop,
+    /// at the nearest whole point.
     pub fn move_to(&self, top_left: Point) {
         self.place(top_left, self.native.frame().size);
     }
@@ -123,10 +124,12 @@ impl<Content> Drop for Panel<Content> {
     }
 }
 
+/// `AppKit` widened a panel whose corner lay between whole points by a point, so the corner
+/// goes to the nearest whole point and the surface keeps its size.
 fn desktop_rect(top_left: Point, size: NSSize) -> Rect {
     Rect {
-        x: top_left.x,
-        y: top_left.y,
+        x: top_left.x.round(),
+        y: top_left.y.round(),
         width: size.width as f32,
         height: size.height as f32,
     }

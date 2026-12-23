@@ -9,7 +9,7 @@ use crate::gallery::Gallery;
 use crate::page_work::PageWork;
 use crate::pages::{
     answer_page, buttons_page, collections_page, controls_page, devices_page, feed_page, icons_page, images_page,
-    overlays_page, pickers_page, rows_page, scaffolding_page, table_page, text_fields_page,
+    overlays_page, pickers_page, presence_page, rows_page, scaffolding_page, table_page, text_fields_page,
 };
 use crate::volume::Volume;
 
@@ -32,6 +32,7 @@ pub enum Page {
     Devices,
     Feed,
     Answer,
+    Presence,
 }
 
 impl Page {
@@ -50,12 +51,13 @@ impl Page {
         Self::Scaffolding,
     ];
     /// The screens built of the components.
-    pub const SCREENS: [Self; 5] = [
+    pub const SCREENS: [Self; 6] = [
         Self::FileManager,
         Self::DiskMap,
         Self::Devices,
         Self::Feed,
         Self::Answer,
+        Self::Presence,
     ];
 
     pub fn title(self) -> &'static str {
@@ -76,6 +78,7 @@ impl Page {
             Self::Devices => "Devices",
             Self::Feed => "Feed",
             Self::Answer => "Answer",
+            Self::Presence => "Presence",
         }
     }
 
@@ -100,6 +103,7 @@ impl Page {
             }
             Self::Feed => "RowStack of threads beside a RowStack of messages an answer streams into",
             Self::Answer => "paragraphs of inline elements with links, a selection that copies, a paragraph that grows",
+            Self::Presence => "Panel · StatusItem · DockPresence · a window under its title bar",
         }
     }
 
@@ -121,6 +125,7 @@ impl Page {
             Self::Devices => KitIcon::Home,
             Self::Feed => KitIcon::Mic,
             Self::Answer => KitIcon::Eye,
+            Self::Presence => KitIcon::Flag,
         }
     }
 
@@ -153,6 +158,12 @@ impl Page {
             Self::Devices => devices_page::mount(mount, work),
             Self::Feed => feed_page::mount(mount, work),
             Self::Answer => answer_page::mount(mount, work),
+            Self::Presence => {
+                let work = work.clone();
+                ScrollView::new(move |mount| presence_page::mount(mount, &work))
+                    .label(self.title())
+                    .mount(mount)
+            }
         }
     }
 }

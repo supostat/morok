@@ -181,8 +181,8 @@ puts it: a search field, a palette of commands, a note taken in passing, an indi
 `Panel` that is on screen until it is dropped: nothing else closes it, and it is never minimised.
 
 - `PanelOptions::top_left` is a point of the desktop, measured from the top left corner of the
-  main display with `y` growing downwards; `content_size` is the size of its surface in CSS
-  pixels, taken in whole points.
+  main display with `y` growing downwards, and the panel opens at the nearest whole point;
+  `content_size` is the size of its surface in CSS pixels, taken in whole points.
 - `PanelLevel::Floating` stands over the windows of every application; `AboveFloating` over
   floating panels too, for an indicator that must stay in sight.
 - `PanelSpaces::EveryDesktop` keeps the panel on every desktop; `CurrentDesktop` on the one it
@@ -241,6 +241,12 @@ fn show_search(application: &Application, search: &Rc<RefCell<Option<Panel>>>, q
 A handler of a component opens a panel through [`defer`](#defer-what-a-handler-cannot-do-at-once),
 as it opens a window. The window test `crates/morok/tests/panel_windows.rs` opens two panels, types
 into the first, moves and resizes it, and drops the second while it has the keyboard.
+
+The page Presence of the catalog opens such a search panel, leaves the Dock for the status item
+and the panel it opens under itself, and opens a window under its title bar:
+`crates/catalog/src/pages/presence_page.rs`, with what it opens in
+`crates/catalog/src/presence.rs`. The window test `crates/catalog/tests/wire_presence.rs` takes
+every one of these steps.
 
 ## The status item
 

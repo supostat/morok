@@ -10,6 +10,7 @@ pub(crate) mod icons_page;
 pub(crate) mod images_page;
 pub(crate) mod overlays_page;
 pub(crate) mod pickers_page;
+pub(crate) mod presence_page;
 pub(crate) mod rows_page;
 pub(crate) mod scaffolding_page;
 pub(crate) mod table_page;
