@@ -16,6 +16,11 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `Runtime` | The signal graph of an application: `morok::reactive::Runtime` whose effects act on the surfaces. | — | `crates/morok/src/lib.rs` |
 | `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
 | `WindowVisibility` | What the user sees of an open window: shown, minimised into the Dock, or hidden with the application. | — | `crates/platform/src/window_visibility.rs` |
+| `Panel` | A window without a frame over the windows of every application, at a point of the desktop, on screen for as long as the value lives; it takes the keyboard without making the application active. | — | `crates/morok/src/panel.rs` |
+| `PanelOptions` | How a panel opens: the size of its surface, its top left corner on the desktop, its level and its desktops. | — | `crates/platform/src/panel_options.rs` |
+| `PanelLevel` | How high a panel stands: over the windows of every application, or over floating panels too. | — | `crates/platform/src/panel_level.rs` |
+| `PanelSpaces` | Whether a panel shows on every desktop or on the one it opened on. | — | `crates/platform/src/panel_spaces.rs` |
+| `Display` | A display of the Mac as `Application::displays` finds it: its frame and visible part on the desktop, its scale, whether the pointer is on it. | — | `crates/platform/src/display.rs` |
 | `Appearance` | Whether the application follows the system or shows itself light or dark. | `crates/catalog/src/catalog_window.rs` | `crates/platform/src/appearance.rs` |
 | `ApplicationError` | Why `Application::new` could not start: the renderer could not be created, or the style sheet does not hold the classes of the kit where the components look for them. | `crates/catalog/src/catalog.rs` | `crates/morok/src/application_error.rs` |
 | `RendererError` | Why the renderer could not do what it was asked: create the GPU resources of an application, or read the SVG of an icon. | `crates/catalog/src/gallery.rs` | `crates/platform/src/renderer_error.rs` |

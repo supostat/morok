@@ -242,6 +242,12 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
 - Overlays from etalons (`Popover`, `Tooltip`, `Menu`, `Select`, `Combobox`) — a separate
   borderless window with its own Metal layer, positioned relative to its anchor, able to extend past
   the main window and the screen edge (flipping sides).
+- Panels (`Application::open_panel`) — an `NSPanel` without a frame that does not activate the
+  application (`Borderless | NonactivatingPanel`), placed by the application at a point of the
+  desktop over the windows of every application, on every desktop or on one, and over
+  applications in full screen. It shows only what its surface draws, takes the keyboard, and
+  tells the application when it loses it. The kit gives the displays; the application places the
+  panel. An overlay stays a child window of the window of its anchor.
 - `ToastStack`, `Dialog` and `Sheet` stay inside the window: toasts stack in the bottom right
   corner of its surface, a dialog and a sheet stand over a scrim that covers it.
 - `ContextMenu`: `native` mode (`NSMenu`, the default) or `custom` (a Metal window).

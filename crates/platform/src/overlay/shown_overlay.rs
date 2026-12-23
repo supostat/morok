@@ -4,12 +4,12 @@ use morok_core::{PlacedOverlay, Point, Rect, Size};
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2_app_kit::{NSWindow, NSWindowOrderingMode};
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_foundation::{NSPoint, NSRect};
 
 use crate::overlay::overlay_id::OverlayId;
 use crate::overlay::overlay_panel::OverlayPanel;
 use crate::overlay::overlay_request::OverlayRequest;
-use crate::overlay::screen_space::{ScreenSpace, snapped_to_pixels};
+use crate::overlay::screen_space::{ScreenSpace, snapped_to_pixels, window_size};
 use crate::surface_settings::SurfaceSettings;
 use crate::surface_view::SurfaceView;
 
@@ -126,9 +126,4 @@ impl Drop for ShownOverlay {
             parent_window.makeKeyWindow();
         }
     }
-}
-
-/// The size of the window of a surface: whole points, so that the surface has whole pixels.
-fn window_size(surface: Size) -> NSSize {
-    NSSize::new(f64::from(surface.width.ceil()), f64::from(surface.height.ceil()))
 }

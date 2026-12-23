@@ -139,6 +139,75 @@ fn is_in_sight(window: &Window) -> bool {
 The window test `crates/morok/tests/window_visibility.rs` minimises a window, hides and shows the
 application, and closes a window by the button of its frame.
 
+## Panels
+
+A panel is a window without a frame over the windows of every application, where the application
+puts it: a search field, a palette of commands, a note taken in passing, an indicator.
+`Application::open_panel` opens one on a component, as `open_window` opens a window, and returns a
+`Panel` that is on screen until it is dropped: nothing else closes it, and it is never minimised.
+
+- `PanelOptions::top_left` is a point of the desktop, measured from the top left corner of the
+  main display with `y` growing downwards; `content_size` is the size of its surface in CSS
+  pixels, taken in whole points.
+- `PanelLevel::Floating` stands over the windows of every application; `AboveFloating` over
+  floating panels too, for an indicator that must stay in sight.
+- `PanelSpaces::EveryDesktop` keeps the panel on every desktop; `CurrentDesktop` on the one it
+  opened on. Either way it shows over an application in full screen and is left out when the
+  user cycles through the windows from the keyboard.
+- The panel takes the keyboard at once and leaves the application as active or inactive as it
+  was: the application the user works in keeps the front and the menu bar while they type into
+  the panel.
+- It shows only what its surface draws: no background, frame or shadow of the system. The
+  outermost element gives it its background and its corners.
+- `Panel::on_focus_lost` names what runs once another panel or window, or another application,
+  took the keyboard: on a later turn of the run loop, where the handler may drop the panel.
+  Dropping the panel does not run it.
+- `Panel::move_to`, `Panel::set_content_size`, `Panel::viewport` and `Panel::with_tree` reach the
+  panel from outside; a new size keeps its top left corner where it is.
+
+The kit tells where the displays are, and the application decides where its panel goes.
+`Application::displays` gives every `Display`, the main one first: its `frame`, the `visible` part
+the menu bar and the Dock leave, its `scale`, and whether it `has_pointer`. A search panel that
+opens near the top of the display the user works on, and closes once they turn elsewhere:
+
+```rust,no_run
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use morok::components::TextField;
+use morok::core::{Point, Size};
+use morok::reactive::Signal;
+use morok::{Application, Panel, PanelLevel, PanelOptions, PanelSpaces};
+
+const SEARCH_SIZE: Size = Size {
+    width: 560.0,
+    height: 64.0,
+};
+
+fn show_search(application: &Application, search: &Rc<RefCell<Option<Panel>>>, query: Signal<String>) {
+    let Some(display) = application.displays().into_iter().find(|display| display.has_pointer) else {
+        return;
+    };
+    let options = PanelOptions {
+        content_size: SEARCH_SIZE,
+        top_left: Point {
+            x: display.visible.x + (display.visible.width - SEARCH_SIZE.width) / 2.0,
+            y: display.visible.y + display.visible.height / 5.0,
+        },
+        level: PanelLevel::Floating,
+        spaces: PanelSpaces::EveryDesktop,
+    };
+    let panel = application.open_panel(&options, |mount| TextField::new(query).placeholder("Search").mount(mount));
+    let closing = Rc::clone(search);
+    panel.on_focus_lost(move || drop(closing.borrow_mut().take()));
+    *search.borrow_mut() = Some(panel);
+}
+```
+
+A handler of a component opens a panel through [`defer`](#defer-what-a-handler-cannot-do-at-once),
+as it opens a window. The window test `crates/morok/tests/panel_windows.rs` opens two panels, types
+into the first, moves and resizes it, and drops the second while it has the keyboard.
+
 ## The lock of the screen
 
 `Application::is_screen_locked` tells whether the screen of the session the application runs in

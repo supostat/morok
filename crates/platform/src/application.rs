@@ -10,6 +10,7 @@ use objc2_foundation::{NSDate, NSRunLoop};
 
 use crate::appearance::{Appearance, color_scheme_of};
 use crate::application_delegate::ApplicationDelegate;
+use crate::display::Display;
 use crate::main_queue;
 use crate::main_sender::MainSender;
 use crate::menu_bar;
@@ -77,6 +78,12 @@ impl Application {
     /// title at once.
     pub fn set_quit_title(&self, title: &str) {
         menu_bar::set_quit_title(title, self.main_thread);
+    }
+
+    /// Every display of the Mac as it is now, the main one first: where the application places
+    /// its panels.
+    pub fn displays(&self) -> Vec<Display> {
+        Display::all(self.main_thread)
     }
 
     /// The renderer every window of the application draws with.

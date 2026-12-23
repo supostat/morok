@@ -1,9 +1,9 @@
-use morok_core::{Point, Rect};
+use morok_core::{Point, Rect, Size};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSScreen, NSView, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-/// The coordinates overlays are placed in: points of the desktop measured from the top left
+/// The coordinates overlays and panels are placed in: points of the desktop measured from the top left
 /// corner of the main display, `y` growing downwards as on a surface. `AppKit` measures the
 /// desktop from the bottom left corner of that display, upwards.
 #[derive(Clone, Copy, Debug)]
@@ -47,7 +47,8 @@ impl ScreenSpace {
         )
     }
 
-    fn of_desktop_rect(self, rect: NSRect) -> Rect {
+    /// A rectangle `AppKit` places a window at, as it lies on the desktop.
+    pub(crate) fn of_desktop_rect(self, rect: NSRect) -> Rect {
         Rect {
             x: rect.origin.x as f32,
             y: (self.main_display_height - rect.origin.y - rect.size.height) as f32,
@@ -63,4 +64,9 @@ pub(crate) fn snapped_to_pixels(point: Point, scale: f32) -> Point {
         x: (point.x * scale).round() / scale,
         y: (point.y * scale).round() / scale,
     }
+}
+
+/// The size of the window of a surface: whole points, so that the surface has whole pixels.
+pub(crate) fn window_size(surface: Size) -> NSSize {
+    NSSize::new(f64::from(surface.width.ceil()), f64::from(surface.height.ceil()))
 }

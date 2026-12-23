@@ -1,4 +1,5 @@
 mod dragging;
+mod focus_lost;
 mod key_routing;
 mod text_input;
 mod window_visibility;
@@ -63,6 +64,7 @@ use key_routing::KeyRouting;
 const FRAMES_IN_FLIGHT: usize = 3;
 
 type VisibilityHandler = Rc<dyn Fn(WindowVisibility)>;
+type FocusLostHandler = Rc<dyn Fn()>;
 
 pub(crate) struct SurfaceState {
     layer: Retained<CAMetalLayer>,
@@ -113,6 +115,8 @@ pub(crate) struct SurfaceState {
     visibility: Cell<WindowVisibility>,
     /// What runs once the user sees the window otherwise.
     visibility_handler: RefCell<Option<VisibilityHandler>>,
+    /// What runs once the window stopped being the key window.
+    focus_lost_handler: RefCell<Option<FocusLostHandler>>,
 }
 
 define_class!(
@@ -525,6 +529,7 @@ impl SurfaceView {
             closed_handler: RefCell::new(None),
             visibility: Cell::new(WindowVisibility::Shown),
             visibility_handler: RefCell::new(None),
+            focus_lost_handler: RefCell::new(None),
             overlays: RefCell::new(Vec::new()),
             overlay_requests: RefCell::new(Vec::new()),
         };
@@ -846,6 +851,8 @@ impl SurfaceView {
             if is_key {
                 // The frame that follows shows the menus of the content in the menu bar.
                 self.frame_loop().request_frame();
+            } else {
+                self.focus_lost();
             }
         }
     }

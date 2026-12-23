@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use morok_components::styles::STYLE_SHEET as KIT_STYLE_SHEET;
 use morok_components::view::{Mount, Surfaces};
-use morok_core::{ElementId, IconId, ImageId, ImageStatus, VideoId};
+use morok_core::{ElementId, FrameScheduler, IconId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
-    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, MainSender, PasteboardClipboard, Picture, RendererError,
-    Timer, VideoSource, WindowOptions,
+    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, Display, MainSender, PanelOptions, PasteboardClipboard,
+    Picture, RendererError, SurfaceSettings, Timer, VideoSource, WindowOptions,
 };
 use morok_reactive::Runtime;
 use morok_style::Theme;
@@ -15,6 +15,7 @@ use morok_style::Theme;
 use crate::application_error::ApplicationError;
 use crate::application_state::ApplicationState;
 use crate::hosted_surface::HostedSurface;
+use crate::panel::Panel;
 use crate::shared_canvas_painter::SharedCanvasPainter;
 use crate::styles::Styles;
 use crate::video_sources::VideoSources;
@@ -76,23 +77,7 @@ impl Application {
     /// window through [`defer`](Self::defer).
     pub fn open_window(&self, options: &WindowOptions, root: impl FnOnce(&mut Mount<'_>) -> ElementId) -> Window {
         let platform = morok_platform::Window::open(&self.platform, options, |frame_scheduler, settings| {
-            let state = &mut *self.state.borrow_mut();
-            let theme = state.styles.theme(settings.color_scheme).clone();
-            let surface = state
-                .surfaces
-                .open(&mut state.runtime, state.styles.style_sheet.clone(), theme);
-            let tree = state.surfaces.surface_mut(surface).tree_mut();
-            tree.set_reduced_motion(settings.reduces_motion);
-            tree.set_frame_scheduler(frame_scheduler);
-            tree.set_clipboard(Box::new(PasteboardClipboard::general()));
-            let tree_root = tree.root();
-            state.surfaces.mount(&mut state.runtime, surface, tree_root, root);
-            HostedSurface::new(
-                Rc::clone(&self.state),
-                Rc::clone(&self.video_sources),
-                surface,
-                Duration::ZERO,
-            )
+            self.host_surface(frame_scheduler, settings, root)
         });
         platform.set_canvas_painter(Box::new(self.canvas_painter.clone()));
         let surface = platform.update(|content| content.surface);
@@ -102,6 +87,60 @@ impl Application {
             application: Rc::clone(&self.platform),
             canvas_painter: self.canvas_painter.clone(),
         }
+    }
+
+    /// Opens a panel on a new surface at a point of the desktop and mounts `root` on it, as
+    /// [`open_window`](Self::open_window) does for a window: a window without a frame over the
+    /// windows of every application, which shows only what its surface draws. It takes the
+    /// keyboard and leaves the application as active or inactive as it was, and closes when the
+    /// value returned is dropped. [`displays`](Self::displays) tells where the application may
+    /// place it.
+    ///
+    /// # Panics
+    ///
+    /// When called while the application tells a handler of an event: a handler opens a
+    /// panel through [`defer`](Self::defer).
+    pub fn open_panel(&self, options: &PanelOptions, root: impl FnOnce(&mut Mount<'_>) -> ElementId) -> Panel {
+        let platform = morok_platform::Panel::open(&self.platform, options, |frame_scheduler, settings| {
+            self.host_surface(frame_scheduler, settings, root)
+        });
+        platform.set_canvas_painter(Box::new(self.canvas_painter.clone()));
+        let surface = platform.update(|content| content.surface);
+        Panel { platform, surface }
+    }
+
+    /// Every display of the Mac as it is now, the main one first, in points of the desktop:
+    /// from the top left corner of the main display, `y` growing downwards.
+    pub fn displays(&self) -> Vec<Display> {
+        self.platform.displays()
+    }
+
+    /// A new surface with `root` mounted on it, for a window of the system to show: it follows
+    /// the settings of the system it opens under, asks for its frames through
+    /// `frame_scheduler`, and copies to and pastes from the clipboard of the system.
+    fn host_surface(
+        &self,
+        frame_scheduler: Box<dyn FrameScheduler>,
+        settings: SurfaceSettings,
+        root: impl FnOnce(&mut Mount<'_>) -> ElementId,
+    ) -> HostedSurface {
+        let state = &mut *self.state.borrow_mut();
+        let theme = state.styles.theme(settings.color_scheme).clone();
+        let surface = state
+            .surfaces
+            .open(&mut state.runtime, state.styles.style_sheet.clone(), theme);
+        let tree = state.surfaces.surface_mut(surface).tree_mut();
+        tree.set_reduced_motion(settings.reduces_motion);
+        tree.set_frame_scheduler(frame_scheduler);
+        tree.set_clipboard(Box::new(PasteboardClipboard::general()));
+        let tree_root = tree.root();
+        state.surfaces.mount(&mut state.runtime, surface, tree_root, root);
+        HostedSurface::new(
+            Rc::clone(&self.state),
+            Rc::clone(&self.video_sources),
+            surface,
+            Duration::ZERO,
+        )
     }
 
     /// Names who draws the canvases of every window of the application, the windows open now

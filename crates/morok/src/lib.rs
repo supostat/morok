@@ -14,6 +14,7 @@ mod application_error;
 mod application_state;
 pub mod guide;
 mod hosted_surface;
+mod panel;
 mod shared_canvas_painter;
 mod styles;
 mod video_sources;
@@ -25,12 +26,14 @@ pub use application_error::ApplicationError;
 pub use morok_components as components;
 pub use morok_core as core;
 pub use morok_platform::{
-    Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, FontError,
-    FrameImage, FrameStatistics, MainSender, Picture, RendererError, RingSector, Timer, UnsupportedFrame, VideoFrame,
-    VideoSource, WindowOptions, WindowVisibility, register_font_file as register_font,
+    Appearance, AtlasStatistics, AtlasUsage, BgraPixels, CanvasEncoder, CanvasPainter, CanvasRegion, Display,
+    FontError, FrameImage, FrameStatistics, MainSender, PanelLevel, PanelOptions, PanelSpaces, Picture, RendererError,
+    RingSector, Timer, UnsupportedFrame, VideoFrame, VideoSource, WindowOptions, WindowVisibility,
+    register_font_file as register_font,
 };
 pub use morok_reactive as reactive;
 pub use morok_style as style;
+pub use panel::Panel;
 pub use styles::Styles;
 pub use video_stream::VideoStream;
 pub use window::Window;

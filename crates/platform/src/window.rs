@@ -15,6 +15,7 @@ use crate::application::Application;
 use crate::canvas::canvas_painter::CanvasPainter;
 use crate::frame_image::FrameImage;
 use crate::frame_statistics::FrameStatistics;
+use crate::hosted_view::hosted_view;
 use crate::surface_content::SurfaceContent;
 use crate::surface_settings::SurfaceSettings;
 use crate::surface_view::SurfaceView;
@@ -39,18 +40,8 @@ impl<Content: SurfaceContent + 'static> Window<Content> {
         build_content: impl FnOnce(Box<dyn FrameScheduler>, SurfaceSettings) -> Content,
     ) -> Self {
         let main_thread = application.main_thread();
-        let settings = application.surface_settings();
         let content_rect = NSRect::new(NSPoint::ZERO, ns_size(options.content_size));
-        let view = SurfaceView::new(
-            main_thread,
-            application.renderer(),
-            content_rect,
-            settings,
-            None,
-            !options.blur_behind,
-        );
-        let content = Rc::new(RefCell::new(build_content(view.frame_scheduler(), settings)));
-        view.set_content(Rc::clone(&content) as Rc<RefCell<dyn SurfaceContent>>);
+        let (view, content) = hosted_view(application, content_rect, !options.blur_behind, build_content);
 
         let style = NSWindowStyleMask::Titled
             | NSWindowStyleMask::Closable
