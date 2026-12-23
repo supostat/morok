@@ -14,8 +14,9 @@ Beside the names of the table the crate holds the module `guide`: this guide.
 | `Window` | A window on screen for as long as the value lives. | `crates/catalog/src/catalog.rs` | `crates/morok/src/window.rs` |
 | `Styles` | The style tables an application is built with: its style sheet and the values of its tokens under each color scheme. | `crates/catalog/src/catalog.rs` | `crates/morok/src/styles.rs` |
 | `Runtime` | The signal graph of an application: `morok::reactive::Runtime` whose effects act on the surfaces. | — | `crates/morok/src/lib.rs` |
-| `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
+| `WindowOptions` | How a window opens: its title, the size of its content, whether it blurs what is behind it, where its title bar lies. | `crates/catalog/src/catalog.rs` | `crates/platform/src/window_options.rs` |
 | `WindowVisibility` | What the user sees of an open window: shown, minimised into the Dock, or hidden with the application. | — | `crates/platform/src/window_visibility.rs` |
+| `TitleBar` | Where the title bar of a window lies: above the surface, or over its top with the surface under it. | — | `crates/platform/src/title_bar.rs` |
 | `Panel` | A window without a frame over the windows of every application, at a point of the desktop, on screen for as long as the value lives; it takes the keyboard without making the application active. | — | `crates/morok/src/panel.rs` |
 | `PanelOptions` | How a panel opens: the size of its surface, its top left corner on the desktop, its level and its desktops. | — | `crates/platform/src/panel_options.rs` |
 | `PanelLevel` | How high a panel stands: over the windows of every application, or over floating panels too. | — | `crates/platform/src/panel_level.rs` |

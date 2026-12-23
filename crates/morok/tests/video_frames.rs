@@ -8,8 +8,8 @@ use std::time::Duration;
 use morok::components::Video;
 use morok::core::{ElementId, Rect, Size};
 use morok::{
-    Application, BgraPixels, FrameImage, FrameStatistics, Styles, VideoFrame, VideoSource, VideoStream, Window,
-    WindowOptions,
+    Application, BgraPixels, FrameImage, FrameStatistics, Styles, TitleBar, VideoFrame, VideoSource, VideoStream,
+    Window, WindowOptions,
 };
 use support::Expectations;
 
@@ -107,6 +107,7 @@ impl Stage {
             title: String::from("morok: video frames"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut video = None;
         let window = application.open_window(&options, |mount| {

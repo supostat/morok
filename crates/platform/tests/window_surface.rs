@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use morok_core::Size;
-use morok_platform::{Appearance, Application, Window, WindowOptions};
+use morok_platform::{Appearance, Application, TitleBar, Window, WindowOptions};
 use morok_style::ColorScheme;
 use support::{Expectations, WindowScene, run_main_loop};
 
@@ -129,6 +129,7 @@ fn main() -> ExitCode {
         title: String::from("morok: window surface"),
         content_size: OPENED,
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let mut opened_in = None;
     let window = Window::open(&application, &options, |frame_scheduler, settings| {

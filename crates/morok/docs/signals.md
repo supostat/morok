@@ -197,7 +197,7 @@ application.
 
 ```rust,no_run
 use morok::core::Size;
-use morok::{Application, ApplicationError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, TitleBar, WindowOptions};
 
 fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
@@ -209,6 +209,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 120.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, move |mount| mount.text(status).id());
 

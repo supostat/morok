@@ -16,7 +16,7 @@ window on a component and runs the event loop:
 ```rust,no_run
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, ApplicationError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, TitleBar, WindowOptions};
 
 fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
@@ -27,6 +27,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 320.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, |mount| Button::new("Press me").mount(mount));
     application.run();
@@ -139,6 +140,39 @@ fn is_in_sight(window: &Window) -> bool {
 The window test `crates/morok/tests/window_visibility.rs` minimises a window, hides and shows the
 application, and closes a window by the button of its frame.
 
+## A title bar over the content
+
+`WindowOptions::title_bar` says where the title bar of a window lies. `TitleBar::Standard` puts it
+above the surface, with the title of the window in it. `TitleBar::UnderContent` lays it over the
+top of the surface, transparent, without the title and without the line under it: the surface
+takes the whole window, so `content_size` is the size of the window, and the buttons of the
+window stay where the system puts them.
+
+```rust,no_run
+use morok::core::Size;
+use morok::{TitleBar, WindowOptions};
+
+fn main_window_options() -> WindowOptions {
+    WindowOptions {
+        title: String::from("Notes"),
+        content_size: Size {
+            width: 960.0,
+            height: 640.0,
+        },
+        blur_behind: true,
+        title_bar: TitleBar::UnderContent,
+    }
+}
+```
+
+- `Window::title_bar_height` is the height of the band at the top of the surface that the title
+  bar covers, in CSS pixels, and 0 under `Standard`. The application keeps its controls out of
+  the band: the buttons of the window lie over it.
+- A click in the band: in the window test `crates/morok/tests/title_bar.rs` a click in the middle
+  of a band 32 pixels high reached the surface at the point it was given, and the window stayed
+  where it was. The test gives the window the event itself, as every window test of the kit
+  does; whether a press of the user there moves the window instead was not checked.
+
 ## Panels
 
 A panel is a window without a frame over the windows of every application, where the application
@@ -249,7 +283,7 @@ use std::rc::Rc;
 
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, ApplicationError, Styles, Window, WindowOptions};
+use morok::{Application, ApplicationError, Styles, Window, TitleBar, WindowOptions};
 
 fn open_main_window(application: &Application) -> Window {
     let options = WindowOptions {
@@ -259,6 +293,7 @@ fn open_main_window(application: &Application) -> Window {
             height: 560.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let window = application.open_window(&options, |mount| Button::new("Open").mount(mount));
     window.set_content_min_size(Size {
@@ -312,7 +347,7 @@ use std::rc::Rc;
 
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, ApplicationError, Styles, Window, WindowOptions};
+use morok::{Application, ApplicationError, Styles, Window, TitleBar, WindowOptions};
 
 fn options(title: &str) -> WindowOptions {
     WindowOptions {
@@ -322,6 +357,7 @@ fn options(title: &str) -> WindowOptions {
             height: 240.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     }
 }
 

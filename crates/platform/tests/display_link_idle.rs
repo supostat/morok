@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use morok_core::Size;
-use morok_platform::{Application, FrameStatistics, Window, WindowOptions};
+use morok_platform::{Application, FrameStatistics, TitleBar, Window, WindowOptions};
 use morok_style::States;
 use support::{Expectations, WindowScene, run_main_loop};
 
@@ -35,6 +35,7 @@ fn main() -> ExitCode {
             height: 300.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let mut button = None;
     let window = Window::open(&application, &options, |frame_scheduler, settings| {

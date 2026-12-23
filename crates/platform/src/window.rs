@@ -6,8 +6,9 @@ use morok_core::{FrameScheduler, Size};
 use objc2::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSBackingStoreType, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
-    NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowStyleMask,
+    NSAutoresizingMaskOptions, NSBackingStoreType, NSTitlebarSeparatorStyle, NSVisualEffectBlendingMode,
+    NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindow, NSWindowStyleMask,
+    NSWindowTitleVisibility,
 };
 use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
 
@@ -19,6 +20,7 @@ use crate::hosted_view::hosted_view;
 use crate::surface_content::SurfaceContent;
 use crate::surface_settings::SurfaceSettings;
 use crate::surface_view::SurfaceView;
+use crate::title_bar::TitleBar;
 use crate::window_options::WindowOptions;
 use crate::window_visibility::WindowVisibility;
 
@@ -43,10 +45,7 @@ impl<Content: SurfaceContent + 'static> Window<Content> {
         let content_rect = NSRect::new(NSPoint::ZERO, ns_size(options.content_size));
         let (view, content) = hosted_view(application, content_rect, !options.blur_behind, build_content);
 
-        let style = NSWindowStyleMask::Titled
-            | NSWindowStyleMask::Closable
-            | NSWindowStyleMask::Miniaturizable
-            | NSWindowStyleMask::Resizable;
+        let style = style_mask(options.title_bar);
         // SAFETY: the window is created on the main thread, and it is not released when closed:
         // this value owns it.
         let native = unsafe {
@@ -61,6 +60,9 @@ impl<Content: SurfaceContent + 'static> Window<Content> {
             native
         };
         native.setTitle(&NSString::from_str(&options.title));
+        if options.title_bar == TitleBar::UnderContent {
+            clear_the_title_bar_of(&native);
+        }
         if options.blur_behind {
             native.setContentView(Some(&blurred_backdrop_under(&view, content_rect)));
         } else {
@@ -120,6 +122,14 @@ impl<Content> Window<Content> {
         self.view.set_closed_handler(Box::new(handler));
     }
 
+    /// The height of the band at the top of the surface that the title bar covers, in CSS
+    /// pixels: 0 under [`TitleBar::Standard`], where the title bar lies above the surface.
+    pub fn title_bar_height(&self) -> f32 {
+        let surface_height = self.view.frame().size.height;
+        let uncovered_height = self.native.contentLayoutRect().size.height;
+        (surface_height - uncovered_height) as f32
+    }
+
     /// Resizes the window so that its surface takes `content_size` CSS pixels.
     pub fn set_content_size(&self, content_size: Size) {
         self.native.setContentSize(ns_size(content_size));
@@ -168,6 +178,24 @@ impl<Content> Drop for Window<Content> {
         self.view.close();
         self.native.close();
     }
+}
+
+fn style_mask(title_bar: TitleBar) -> NSWindowStyleMask {
+    let standard = NSWindowStyleMask::Titled
+        | NSWindowStyleMask::Closable
+        | NSWindowStyleMask::Miniaturizable
+        | NSWindowStyleMask::Resizable;
+    match title_bar {
+        TitleBar::Standard => standard,
+        TitleBar::UnderContent => standard | NSWindowStyleMask::FullSizeContentView,
+    }
+}
+
+/// Leaves of the title bar only the buttons of the window, over the surface.
+fn clear_the_title_bar_of(native: &NSWindow) {
+    native.setTitlebarAppearsTransparent(true);
+    native.setTitleVisibility(NSWindowTitleVisibility::Hidden);
+    native.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
 }
 
 /// A view of the system that shows what lies behind the window, blurred, with `view` over

@@ -10,7 +10,9 @@ use morok_core::{
     ElementTree, FrameScheduler, KeyEvent, OverlayAlignment, OverlayInput, OverlayPlacement, OverlaySide,
     PlacedOverlay, Point, PointerInput, Rect, ScrollInput, Size,
 };
-use morok_platform::{Application, OverlayId, OverlayRequest, SurfaceContent, SurfaceSettings, Window, WindowOptions};
+use morok_platform::{
+    Application, OverlayId, OverlayRequest, SurfaceContent, SurfaceSettings, TitleBar, Window, WindowOptions,
+};
 use morok_style::ColorScheme;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -400,6 +402,7 @@ fn main() -> ExitCode {
         title: String::from("morok: overlay placement"),
         content_size: WINDOW,
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let window = Window::open(&application, &options, |frame_scheduler, settings| {
         let mut scene = WindowScene::new(PAGE, frame_scheduler, settings);

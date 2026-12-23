@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use morok_core::{ElementId, Focusability, Role, Size};
-use morok_platform::{Application, FrameStatistics, Window, WindowOptions};
+use morok_platform::{Application, FrameStatistics, TitleBar, Window, WindowOptions};
 use support::{Expectations, WindowScene, run_main_loop};
 
 const PAGE: &str = "@keyframes pulse { from { opacity: 0.2; } to { opacity: 1; } }\n\
@@ -91,6 +91,7 @@ impl Stage {
                 height: 120.0,
             },
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut elements = None;
         let window = Window::open(application, &options, |frame_scheduler, settings| {

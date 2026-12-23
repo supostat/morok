@@ -8,7 +8,7 @@ use std::time::Duration;
 use morok::components::Button;
 use morok::core::{ElementId, Key, KeyChord, Modifiers, Point, Size};
 use morok::reactive::Signal;
-use morok::{Application, Styles, Window, WindowOptions};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions};
 use objc2::rc::Retained;
 use objc2::{MainThreadMarker, MainThreadOnly};
 use objc2_app_kit::{
@@ -96,6 +96,7 @@ fn options(title: &str, blur_behind: bool) -> WindowOptions {
         title: String::from(title),
         content_size: CONTENT_SIZE,
         blur_behind,
+        title_bar: TitleBar::Standard,
     }
 }
 
@@ -217,6 +218,7 @@ impl Stage {
             title: String::from(title),
             content_size: OVER_EDGE_SIZE,
             blur_behind,
+            title_bar: TitleBar::Standard,
         };
         self.application.open_window(&options, |mount| mount.element().id())
     }

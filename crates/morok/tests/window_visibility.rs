@@ -8,7 +8,7 @@ use std::time::Duration;
 use morok::WindowVisibility::{Hidden, Miniaturized, Shown};
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, Styles, Window, WindowOptions, WindowVisibility};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions, WindowVisibility};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -330,6 +330,7 @@ fn open_window(application: &Application, title: &str) -> Window {
         title: title.to_owned(),
         content_size: CONTENT_SIZE,
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     application.open_window(&options, |mount| Button::new("Nothing").mount(mount))
 }

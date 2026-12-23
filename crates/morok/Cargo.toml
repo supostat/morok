@@ -98,6 +98,10 @@ name = "panel_windows"
 harness = false
 
 [[test]]
+name = "title_bar"
+harness = false
+
+[[test]]
 name = "video_frames"
 harness = false
 

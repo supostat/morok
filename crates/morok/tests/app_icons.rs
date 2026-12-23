@@ -8,7 +8,7 @@ use morok::components::tokens::TOKENS;
 use morok::components::view::Mount;
 use morok::core::{ElementId, IconId, Size};
 use morok::style::{Color, ColorValue, Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
-use morok::{Appearance, Application, FrameImage, RendererError, Styles, Window, WindowOptions};
+use morok::{Appearance, Application, FrameImage, RendererError, Styles, TitleBar, Window, WindowOptions};
 use objc2::MainThreadMarker;
 use support::{EventSource, Expectations, raise_without_activating};
 
@@ -57,6 +57,7 @@ impl Stage {
             title: String::from("morok: icons of the application"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {

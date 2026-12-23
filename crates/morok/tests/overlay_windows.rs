@@ -8,7 +8,7 @@ use std::time::Duration;
 use morok::components::{Button, ContextMenu, MenuCommand, Popover, Select};
 use morok::core::{ElementId, Point, Rect, Size};
 use morok::reactive::Signal;
-use morok::{Application, Styles, Window, WindowOptions};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -174,6 +174,7 @@ impl Stage {
             title: String::from("morok: overlay windows"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {

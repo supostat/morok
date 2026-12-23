@@ -8,7 +8,7 @@ use morok_core::{
     AccessibilityAction, AccessibleActions, DragEvent, DragOutcome, DragStart, ElementId, ElementTree, Focusability,
     InputHandler, KeyEvent, PointerEvent, PointerInput, Propagation, Rect, ScrollInput, ShortcutId, Size,
 };
-use morok_platform::{Application, SurfaceContent, Window, WindowOptions};
+use morok_platform::{Application, SurfaceContent, TitleBar, Window, WindowOptions};
 use morok_style::ColorScheme;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -185,6 +185,7 @@ impl Stage {
             title: String::from("morok: accessibility adapter"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut buttons = None;
         let window = Window::open(application, &options, |frame_scheduler, settings| {

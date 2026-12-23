@@ -12,7 +12,7 @@ use morok::core::{
     Size,
 };
 use morok::reactive::Signal;
-use morok::{Application, Styles, Window, WindowOptions};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -171,6 +171,7 @@ impl Stage {
             title: String::from("morok: drag windows"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
@@ -358,6 +359,7 @@ impl Stage {
             title: String::from("morok: drag windows, the second"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut element = None;
         let second = self.application.open_window(&options, |mount| {

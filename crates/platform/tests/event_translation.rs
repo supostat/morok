@@ -10,7 +10,7 @@ use morok_core::{
     KeyChord, KeyEvent, KeyPhase, Modifiers, Point, PointerButton, PointerEvent, PointerEventKind, PointerInput,
     PointerInputKind, Propagation, ScrollInput, ShortcutId, ShortcutScope, Size,
 };
-use morok_platform::{Application, SurfaceContent, Window, WindowOptions};
+use morok_platform::{Application, SurfaceContent, TitleBar, Window, WindowOptions};
 use morok_style::{ColorScheme, States};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -264,6 +264,7 @@ impl Stage {
             title: String::from("morok: event translation"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = Window::open(application, &options, |frame_scheduler, settings| {

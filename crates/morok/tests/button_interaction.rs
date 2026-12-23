@@ -6,7 +6,7 @@ use std::time::Duration;
 use morok::components::Button;
 use morok::core::{ElementId, Point, Size};
 use morok::reactive::Signal;
-use morok::{Application, Styles, Window, WindowOptions};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions};
 use objc2::MainThreadMarker;
 use support::{AccessibleElement, EventSource, Expectations};
 
@@ -53,6 +53,7 @@ impl Stage {
             title: String::from("morok: button interaction"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {

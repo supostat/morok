@@ -15,7 +15,7 @@ use morok_core::{
     TextCommand, TreeFrame, Unobserved,
 };
 use morok_platform::{
-    Application, CoreTextShaper, FocusedText, PasteboardClipboard, SurfaceContent, SurfaceSettings, Window,
+    Application, CoreTextShaper, FocusedText, PasteboardClipboard, SurfaceContent, SurfaceSettings, TitleBar, Window,
     WindowOptions,
 };
 use morok_reactive::{Runtime, Signal};
@@ -215,6 +215,7 @@ impl Stage {
             title: String::from("morok: text input client"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let field_pasteboard = pasteboard.clone();
         let window = Window::open(application, &options, |frame_scheduler, settings| {

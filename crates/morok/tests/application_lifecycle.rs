@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use morok::components::Button;
 use morok::core::Size;
-use morok::{Application, Styles, Window, WindowOptions};
+use morok::{Application, Styles, TitleBar, Window, WindowOptions};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
@@ -334,6 +334,7 @@ fn options(title: &str) -> WindowOptions {
         title: title.to_owned(),
         content_size: CONTENT_SIZE,
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     }
 }
 

@@ -25,6 +25,13 @@ impl Window {
         self.platform.viewport()
     }
 
+    /// The height of the band at the top of the surface that the title bar covers, in CSS
+    /// pixels: 0 under [`TitleBar::Standard`](crate::TitleBar::Standard), where the title bar lies
+    /// above the surface. The application keeps controls out of the band.
+    pub fn title_bar_height(&self) -> f32 {
+        self.platform.title_bar_height()
+    }
+
     /// Resizes the window so that its surface takes `content_size` CSS pixels.
     pub fn set_content_size(&self, content_size: Size) {
         self.platform.set_content_size(content_size);

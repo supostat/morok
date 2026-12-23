@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use morok_platform::{Application, Window, WindowOptions};
+use morok_platform::{Application, TitleBar, Window, WindowOptions};
 
 use crate::bench_error::BenchError;
 use crate::idle_observation::IdleObservation;
@@ -25,6 +25,7 @@ pub(crate) fn observe(
         title: String::from("morok: bench"),
         content_size: scene.viewport(),
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let mut content = SceneContent::new(scene, application.surface_settings(), application.renderer())?;
     let window = Window::open(application, &options, |frame_scheduler, _| {

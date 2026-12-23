@@ -11,7 +11,9 @@ use morok_core::{
     DragStart, ElementId, ElementTree, InputHandler, KeyEvent, Modifiers, Payload, PayloadType, Point, PointerEvent,
     PointerInput, Propagation, Rect, ScrollInput, ShortcutId, Size,
 };
-use morok_platform::{Application, PasteboardClipboard, SurfaceContent, SystemDragRequest, Window, WindowOptions};
+use morok_platform::{
+    Application, PasteboardClipboard, SurfaceContent, SystemDragRequest, TitleBar, Window, WindowOptions,
+};
 use morok_style::{ColorScheme, States};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject};
@@ -294,6 +296,7 @@ impl Stage {
             title: String::from("morok: system drag"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = Window::open(application, &options, |frame_scheduler, settings| {

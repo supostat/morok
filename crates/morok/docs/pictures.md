@@ -13,7 +13,7 @@ one way in for an encoded picture: the application reads its files itself.
 ```rust,no_run
 use morok::components::Image;
 use morok::core::Size;
-use morok::{Application, ApplicationError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, TitleBar, WindowOptions};
 
 fn main() -> Result<(), ApplicationError> {
     let application = Application::new(Styles::of_kit())?;
@@ -27,6 +27,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 480.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, |mount| {
         Image::new(meadow.id(), "A meadow in the morning").mount(mount)
@@ -94,7 +95,7 @@ use std::time::Duration;
 
 use morok::components::Video;
 use morok::core::Size;
-use morok::{Application, ApplicationError, BgraPixels, Styles, VideoFrame, VideoSource, WindowOptions};
+use morok::{Application, ApplicationError, BgraPixels, Styles, VideoFrame, VideoSource, TitleBar, WindowOptions};
 
 /// Ten frames a second that brighten from black to orange and start again.
 struct Pulse {
@@ -129,6 +130,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 360.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, |mount| {
         Video::new(pulse.id(), "An orange pulse").mount(mount)
@@ -211,7 +213,7 @@ its files itself, as it does for images, or puts them into its binary with `incl
 use morok::components::tokens::TOKENS;
 use morok::core::Size;
 use morok::style::{ColorValue, Declaration};
-use morok::{Application, ApplicationError, Styles, WindowOptions};
+use morok::{Application, ApplicationError, Styles, TitleBar, WindowOptions};
 
 const PLAY: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path d="M6 4l10 6-10 6z"/></svg>"#;
 
@@ -225,6 +227,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 320.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, |mount| {
         mount
@@ -260,7 +263,7 @@ application draws through the renderer of the kit. Two things make one:
 use morok::components::tokens::TOKENS;
 use morok::core::{CanvasId, Rect, Size};
 use morok::style::{Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
-use morok::{Application, ApplicationError, CanvasEncoder, CanvasPainter, Styles, WindowOptions};
+use morok::{Application, ApplicationError, CanvasEncoder, CanvasPainter, Styles, TitleBar, WindowOptions};
 
 const LEVEL_METER: CanvasId = CanvasId(1);
 
@@ -296,6 +299,7 @@ fn main() -> Result<(), ApplicationError> {
             height: 80.0,
         },
         blur_behind: false,
+        title_bar: TitleBar::Standard,
     };
     let _window = application.open_window(&options, |mount| {
         mount

@@ -5,8 +5,8 @@ use std::time::Duration;
 use morok::core::Size;
 use morok::reactive::Signal;
 use morok::{
-    Appearance, Application, ApplicationError, MainSender, Picture, Runtime, Styles, Timer, VideoStream, Window,
-    WindowOptions,
+    Appearance, Application, ApplicationError, MainSender, Picture, Runtime, Styles, Timer, TitleBar, VideoStream,
+    Window, WindowOptions,
 };
 
 use crate::catalog_window;
@@ -253,6 +253,7 @@ impl Catalog {
             title: title.clone(),
             content_size: WINDOW_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let window = self
             .shared

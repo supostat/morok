@@ -9,7 +9,7 @@ use morok::core::accesskit::{NodeId, Role as AccessibleRole};
 use morok::core::{ElementId, ImageId, ImageStatus, Rect, Size};
 use morok::reactive::Signal;
 use morok::style::{Declaration, LengthPercentage, LengthPercentageAuto, Pixels};
-use morok::{Application, BgraPixels, FrameImage, Picture, Styles, Window, WindowOptions};
+use morok::{Application, BgraPixels, FrameImage, Picture, Styles, TitleBar, Window, WindowOptions};
 use support::Expectations;
 
 const RED_PNG: &[u8] = include_bytes!("images/red.png");
@@ -83,6 +83,7 @@ impl Stage {
             title: String::from("morok: images"),
             content_size: CONTENT_SIZE,
             blur_behind: false,
+            title_bar: TitleBar::Standard,
         };
         let mut built = None;
         let window = application.open_window(&options, |mount| {
