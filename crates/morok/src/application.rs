@@ -6,8 +6,8 @@ use morok_components::styles::STYLE_SHEET as KIT_STYLE_SHEET;
 use morok_components::view::{Mount, Surfaces};
 use morok_core::{ElementId, FrameScheduler, IconId, ImageId, ImageStatus, VideoId};
 use morok_platform::{
-    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, Display, MainSender, PanelOptions, PasteboardClipboard,
-    Picture, RendererError, StatusItem, SurfaceSettings, Timer, VideoSource, WindowOptions,
+    Appearance, AtlasStatistics, BgraPixels, CanvasPainter, Display, DockPresence, MainSender, PanelOptions,
+    PasteboardClipboard, Picture, RendererError, StatusItem, SurfaceSettings, Timer, VideoSource, WindowOptions,
 };
 use morok_reactive::Runtime;
 use morok_style::Theme;
@@ -234,6 +234,21 @@ impl Application {
     /// before.
     pub fn on_screen_lock_changed(&self, handler: impl Fn(bool) + 'static) {
         self.platform.on_screen_lock_changed(handler);
+    }
+
+    /// Shows the application in the Dock with a menu bar of its own, or in the menu bar of the
+    /// system alone, as an application that lives in its status item does. Its windows stay
+    /// open across the switch; one it opens in the menu bar alone stays behind the windows of
+    /// other applications until [`activate`](Self::activate) brings it to the front.
+    pub fn set_dock_presence(&self, presence: DockPresence) {
+        self.platform.set_dock_presence(presence);
+    }
+
+    /// Asks the system to bring the application to the front, over the windows of other
+    /// applications, as after it showed its main window from the menu bar. The system decides
+    /// whether and when it does.
+    pub fn activate(&self) {
+        self.platform.activate();
     }
 
     /// Names the line of the menu of the application that quits it. The title is whole, in the

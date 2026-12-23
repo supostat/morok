@@ -253,6 +253,9 @@ event ─► signals/effects ─► style(flags) ─► layout(dirty) ─► dis
   icon in the colour of the bar; a click runs a handler or shows a menu of the system built from
   `NativeMenuItem` lines. Its frame is the place of the button along the bar over the band of the
   menu bar of its display, so a panel the application opens there lies under the item.
+- The Dock (`Application::set_dock_presence`) — the activation policy of the application:
+  `Regular` in the Dock, `Accessory` in the menu bar alone, its windows open either way;
+  `Application::activate` asks the system for the front.
 - `ToastStack`, `Dialog` and `Sheet` stay inside the window: toasts stack in the bottom right
   corner of its surface, a dialog and a sheet stand over a scrim that covers it.
 - `ContextMenu`: `native` mode (`NSMenu`, the default) or `custom` (a Metal window).

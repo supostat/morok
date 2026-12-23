@@ -109,6 +109,10 @@ name = "status_item"
 harness = false
 
 [[test]]
+name = "dock_presence"
+harness = false
+
+[[test]]
 name = "video_frames"
 harness = false
 

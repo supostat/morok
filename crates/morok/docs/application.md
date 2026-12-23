@@ -401,6 +401,33 @@ A second call of `on_reopen` takes the place of the handler named before. The wi
 `crates/morok/tests/application_lifecycle.rs` closes the only window, checks the application runs
 on, and sends the event of the Dock to its own process.
 
+An application that lives in its status item leaves the Dock while it has no window to show.
+`Application::set_dock_presence` switches it: `DockPresence::MenuBarOnly` takes away its icon in
+the Dock and its menu bar, and `DockPresence::Shown` gives them back. Its windows stay open across
+the switch. In the menu bar alone the application is not active, so a window it opens there stays
+behind the windows of other applications: `Application::activate` asks the system to bring it to
+the front, and the system decides whether and when it does. An application that leaves the Dock
+once its main window closes, and comes back with it:
+
+```rust,no_run
+use morok::{Application, DockPresence, Window};
+
+fn leave_the_dock_once_closed(application: &Application, main_window: &Window) {
+    let leaving = application.clone();
+    main_window.on_closed(move || leaving.set_dock_presence(DockPresence::MenuBarOnly));
+}
+
+fn come_back_to_the_dock(application: &Application) {
+    application.set_dock_presence(DockPresence::Shown);
+    application.activate();
+}
+```
+
+The window test `crates/morok/tests/dock_presence.rs` switches the application to the menu bar
+alone and back, checks the policy of the system each time and the window it keeps open, and
+prints what `activate` did: in its runs the application stayed inactive, so whether it comes to
+the front a person accepts on the page `Presence` of the catalog.
+
 ## The line that quits
 
 The kit puts one line into the menu the system titles with the name of the application: the line

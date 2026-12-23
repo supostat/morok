@@ -5,12 +5,13 @@ use morok_style::ColorScheme;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSWorkspace};
+use objc2_app_kit::{NSApplication, NSWorkspace};
 use objc2_foundation::{NSDate, NSRunLoop};
 
 use crate::appearance::{Appearance, color_scheme_of};
 use crate::application_delegate::ApplicationDelegate;
 use crate::display::Display;
+use crate::dock_presence::DockPresence;
 use crate::main_queue;
 use crate::main_sender::MainSender;
 use crate::menu_bar;
@@ -39,7 +40,7 @@ impl Application {
     pub fn new() -> Result<Self, RendererError> {
         let main_thread = MainThreadMarker::new().expect("an application is created on the main thread");
         let native = NSApplication::sharedApplication(main_thread);
-        native.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+        native.setActivationPolicy(DockPresence::Shown.activation_policy());
         let delegate = ApplicationDelegate::new(main_thread);
         native.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
         let renderer = Renderer::new()?;
@@ -78,6 +79,18 @@ impl Application {
     /// title at once.
     pub fn set_quit_title(&self, title: &str) {
         menu_bar::set_quit_title(title, self.main_thread);
+    }
+
+    /// Shows the application in the Dock with a menu bar of its own, or in the menu bar of the
+    /// system alone. Its windows stay open across the switch.
+    pub fn set_dock_presence(&self, presence: DockPresence) {
+        self.native.setActivationPolicy(presence.activation_policy());
+    }
+
+    /// Asks the system to bring the application to the front: its windows come over those of
+    /// other applications. The system decides whether and when it does.
+    pub fn activate(&self) {
+        self.native.activate();
     }
 
     /// Every display of the Mac as it is now, the main one first: where the application places
